@@ -33,7 +33,7 @@ final class AppModel {
 
     /// Identifier des Hintergrund-Sync-Tasks (muss in Info.plist unter
     /// BGTaskSchedulerPermittedIdentifiers stehen).
-    static let refreshTaskID = "net.dehlwes.pulse.refresh"
+    static let refreshTaskID = "com.gaborhollbeck.pulse.refresh"
 
     /// App-Sprache; wirkt sofort auf alle Texte (kein Neustart nötig).
     var language: PulseLanguage {

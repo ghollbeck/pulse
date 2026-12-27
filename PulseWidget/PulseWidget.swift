@@ -10,7 +10,7 @@ import SwiftUI
 /// an der App fest, daher wird zusätzlich die umschließende App gelesen
 /// (Pulse.app/PlugIns/PulseWidget.appex).
 private let appGroup: String = {
-    let fallback = "group.net.dehlwes.pulse"
+    let fallback = "group.com.gaborhollbeck.pulse"
     let appURL = Bundle.main.bundleURL.deletingLastPathComponent().deletingLastPathComponent()
     let hostApp = Bundle(url: appURL)
     var candidates = [Bundle.main, hostApp].compactMap { $0 }.flatMap {
