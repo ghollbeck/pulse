@@ -39,6 +39,9 @@ against your own baseline. No server, no subscription, no tracking.
 - **Heart rate, last 12 or 24 h** — at 1-minute resolution, across midnight.
 - **HRV through the night** — every 5-minute reading Google Health provides, with sleep
   stages behind the curve.
+- **Map of your day** — optional all-day GPS recording that shows where you went, with
+  the path coloured by heart rate or pace. For everyday life as well as workouts, so you
+  can see where your pulse was high and where it was low.
 - **Health Monitor** — resting HR, HRV, respiration, SpO₂ and skin temperature shown
   inside your personal baseline band (± 1.65 SD) with a warning status.
 - **Pulse Age** — a biological age estimate from VO₂max, HRV, resting HR, sleep and
@@ -49,8 +52,9 @@ against your own baseline. No server, no subscription, no tracking.
   sticker, rendered on the phone and handed to the system share sheet (Instagram,
   Messages, Save Image). Nothing leaves the app until you pick a target.
 
-All data stays **local on the iPhone** (JSON in Application Support). No account on
-any server, no analytics.
+All data stays **local on the iPhone** (in Application Support). No account on
+any server, no analytics. Recorded routes never leave the phone and are excluded from its
+backup; map images come from Apple Maps, so Apple sees which area you view.
 
 ## Why the Google Health API (not the Fitbit Web API)?
 

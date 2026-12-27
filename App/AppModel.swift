@@ -175,12 +175,21 @@ final class AppModel {
     /// UI nicht sichtbar, weil SwiftUI keine Änderung mitbekommt.
     private(set) var journalEntries: [String: JournalEntry] = [:]
 
+    /// Zuletzt für Tage mit Weg gesicherter Puls, siehe `keepPulseForTracks()`.
+    @ObservationIgnored var savedPulse: [String: [HRSample]] = [:]
+    @ObservationIgnored var pulseSaving: Task<Void, Never>?
+    /// Vor dem ersten Entsperren gestartet: Daten und Einstellungen fehlen in dieser
+    /// Instanz. PulseApp ersetzt sie beim Öffnen, vorher darf sie nichts speichern.
+    let launchedLocked = LocationTracker.launchedBeforeFirstUnlock
+
     private let defaults = UserDefaults.standard
 
+    static let dataDirectory = FileManager.default
+        .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("Pulse", isDirectory: true)
+
     init() {
-        let directory = FileManager.default
-            .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Pulse", isDirectory: true)
+        let directory = Self.dataDirectory
         store = MetricsStore(directory: directory)
         journal = JournalStore(directory: directory)
 
@@ -232,6 +241,7 @@ final class AppModel {
         }
 
         recomputeAll()
+        keepPulseForTracks()
     }
 
     // MARK: - Abgeleitete Konfiguration
@@ -484,6 +494,7 @@ final class AppModel {
     // MARK: - Aktionen
 
     func startDemo() {
+        keepPulseForTracks() // echte Daten werden gleich ersetzt
         store.replaceAll(DemoData.generate(daysBack: 120, seed: 42))
         store.save()
         demoMode = true
@@ -491,6 +502,7 @@ final class AppModel {
         selectedDayKey = DayKey.today()
         lastError = nil
         recomputeAll()
+        LocationTracker.shared.contentChanged()
     }
 
     func connect() async {
@@ -524,6 +536,7 @@ final class AppModel {
             }
             onboarded = true
             recomputeAll()
+            LocationTracker.shared.contentChanged()
             await syncNow()
         } catch let error as AuthError {
             lastError = error.errorDescription
@@ -578,6 +591,7 @@ final class AppModel {
             }
         }
         store.replaceAll(daily.updatedDays)
+        keepPulseForTracks()
         store.save()
         syncLog = daily.log
         profileName = daily.profile?.displayName ?? profileName
@@ -598,10 +612,12 @@ final class AppModel {
             }
         }
         store.replaceAll(hr.updatedDays)
+        keepPulseForTracks()
         store.save()
         syncLog = daily.log + hr.log
         lastSyncAt = Date()
         recomputeAll()
+        LocationTracker.shared.contentChanged()
 
         if daily.hadErrors || hr.hadErrors {
             lastError = "Sync mit Warnungen abgeschlossen – Details im Sync-Protokoll."
@@ -618,7 +634,20 @@ final class AppModel {
         BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Self.refreshTaskID)
     }
 
+    /// „Alle Daten löschen": auch die Wege, und die Aufzeichnung endet.
     func resetAll() {
+        LocationTracker.shared.disable()
+        LocationTracker.shared.deleteAllTracks()
+        resetMetrics()
+    }
+
+    /// Demo beenden: aufgezeichnete Wege sind echt und bleiben.
+    func endDemo() {
+        resetMetrics()
+    }
+
+    private func resetMetrics() {
+        savedPulse = [:]
         store.wipe()
         journal.wipe()
         syncLog = []
@@ -630,6 +659,7 @@ final class AppModel {
         lastError = nil
         PulseNotifications.cancelAll()
         recomputeAll()
+        LocationTracker.shared.contentChanged()
     }
 
     // MARK: - Benachrichtigungen & Hintergrund-Sync
@@ -660,6 +690,7 @@ final class AppModel {
 
     /// Aufgerufen vom `.backgroundTask`-Handler: leichter Sync + Morgen-Notification.
     func performBackgroundRefresh() async {
+        guard !launchedLocked else { return }
         scheduleBackgroundRefresh() // sofort den nächsten Lauf einplanen
         guard isConnected else { return }
         await syncNow(daysBackOverride: 3, hrDaysBackOverride: 1)

@@ -726,6 +726,306 @@ let legacyJSON = Data(#"{"date":"2026-07-17","hrvRmssd":50,"sleepSessions":[],"w
 let legacyRecord = try? JSONDecoder().decode(DayRecord.self, from: legacyJSON)
 check(legacyRecord?.hrvRmssd == 50 && legacyRecord?.hrvSamples == nil, "Alte Tagesdaten ohne hrvSamples bleiben lesbar")
 
+// MARK: GPS-Karte (nur erfundene Koordinaten)
+
+section("GPS: TrackStore")
+let trackDir = FileManager.default.temporaryDirectory
+    .appendingPathComponent("pulse-tracktest-\(UUID().uuidString)")
+let trackStore = TrackStore(directory: trackDir)
+let trackKey = "2026-03-10"
+let trackDay0 = DayKey.date(from: trackKey)!
+let trackFile = trackDir.appendingPathComponent("Tracks/\(trackKey).track")
+
+/// Punkt `north`/`east` Meter neben einem erfundenen Ursprung im Meer.
+func gps(_ seconds: Double, _ north: Double, _ east: Double, speed: Double? = nil, accuracy: Double = 6) -> TrackPoint {
+    TrackPoint(
+        t: trackDay0.addingTimeInterval(seconds),
+        lat: 10 + north / 111_194.9266,
+        lon: -30 + east / (111_194.9266 * cos(10 * Double.pi / 180)),
+        accuracy: accuracy,
+        speed: speed
+    )
+}
+/// Gerade Strecke nach Norden mit festem Tempo, etwa alle 10 m (höchstens 1 Hz).
+func leg(from start: Double, seconds: Double, north: Double, speed: Double, measured: Bool = true) -> [TrackPoint] {
+    let step = max(1, (10 / speed).rounded())
+    return stride(from: 0, through: seconds, by: step).map {
+        gps(start + $0, north + $0 * speed, 0, speed: measured ? speed : nil)
+    }
+}
+
+check(trackStore.dayKeys.isEmpty && trackStore.points(for: trackKey).isEmpty, "Neuer Speicher ist leer")
+trackStore.savePulse([HRSample(t: trackDay0, bpm: 60)], for: trackKey)
+check(trackStore.pulse(for: trackKey).isEmpty, "Puls ohne Spur wird nicht gespeichert")
+let precise = TrackPoint(t: trackDay0.addingTimeInterval(3600.5), lat: -0.000012, lon: 13.1, accuracy: 7, speed: 1.05)
+let speedless = TrackPoint(t: trackDay0.addingTimeInterval(3610), lat: 10.123456, lon: -179.999999, accuracy: 65)
+check(trackStore.append([speedless, precise, precise]), "Anhängen meldet Erfolg")
+check(trackStore.points(for: trackKey) == [precise, speedless], "Roundtrip exakt, sortiert, ohne Duplikate")
+check(trackStore.append([TrackPoint(t: trackDay0, lat: .nan, lon: 0, accuracy: 5)]) && trackStore.points(for: trackKey).count == 2, "Ungültige Punkte werden ignoriert")
+
+for torn in ["1773100000.5,10.12", "177310", "1773100000,10,-30,5,1."] {
+    let handle = try! FileHandle(forWritingTo: trackFile)
+    try! handle.seekToEnd()
+    try! handle.write(contentsOf: Data(torn.utf8))
+    try! handle.close()
+    check(TrackStore(directory: trackDir).points(for: trackKey).count == 2, "Abgerissene Zeile „\(torn)“ wird übersprungen")
+    check(trackStore.append([speedless]) && trackStore.points(for: trackKey) == [precise, speedless], "Nächste Zeile bleibt danach heil")
+}
+let tornText = (try? String(contentsOf: trackFile, encoding: .utf8)) ?? ""
+check(tornText.split(separator: "\n").allSatisfy { $0.filter { $0 == "," }.count == 4 }, "Datei enthält nur vollständige Zeilen")
+try! Data((tornText + "Müll,1,2\n\n1.2.3,1,1,1,1\n99999999999999999999,1,1,1,\n").utf8).write(to: trackFile)
+check(trackStore.points(for: trackKey) == [precise, speedless], "Kaputte Zeilen mitten in der Datei stören nicht")
+try! Data("nur Müll ohne Zeilenende".utf8).write(to: trackFile)
+check(trackStore.append([precise]) && trackStore.points(for: trackKey) == [precise], "Datei ganz ohne gültige Zeile wird repariert")
+
+let nextKey = DayKey.addDays(trackKey, 1)
+let trackMidnight = DayKey.date(from: nextKey)!
+let aroundMidnight = [-20.0, -0.1, 0, 15].map {
+    TrackPoint(t: trackMidnight.addingTimeInterval($0), lat: 1, lon: 2, accuracy: 5)
+}
+trackStore.append(aroundMidnight)
+check(trackStore.points(for: nextKey) == Array(aroundMidnight[2...]) && trackStore.points(for: trackKey).count == 3, "Mitternacht trennt die Tage")
+check(trackStore.dayKeys == [trackKey, nextKey] && TrackStore(directory: trackDir).dayKeys == [trackKey, nextKey], "dayKeys sortiert, auch nach Neustart")
+
+trackStore.savePulse([HRSample(t: trackDay0.addingTimeInterval(60), bpm: 71.25), HRSample(t: trackDay0, bpm: 60)], for: trackKey)
+trackStore.savePulse([HRSample(t: trackDay0.addingTimeInterval(60), bpm: 80)], for: trackKey)
+trackStore.savePulse([], for: trackKey)
+check(trackStore.pulse(for: trackKey) == [HRSample(t: trackDay0, bpm: 60), HRSample(t: trackDay0.addingTimeInterval(60), bpm: 80)], "Puls-Kopie: zusammengeführt, leer ändert nichts")
+trackStore.deleteDay(trackKey)
+check(trackStore.dayKeys == [nextKey] && trackStore.points(for: trackKey).isEmpty && trackStore.pulse(for: trackKey).isEmpty, "Tag löschen entfernt Spur und Puls")
+check(trackStore.points(for: "../\(nextKey)").isEmpty, "Ungültiger Tagesschlüssel liest nichts")
+trackStore.wipe()
+check(trackStore.dayKeys.isEmpty && trackStore.append([precise]) && trackStore.dayKeys == [trackKey], "Nach wipe leer und weiter benutzbar")
+DispatchQueue.concurrentPerform(iterations: 200) { index in
+    trackStore.append([TrackPoint(t: trackDay0.addingTimeInterval(Double(index)), lat: 1, lon: 1, accuracy: 5)])
+    _ = trackStore.points(for: trackKey)
+}
+check(trackStore.points(for: trackKey).count == 201, "Paralleles Anhängen und Lesen verliert nichts")
+try? FileManager.default.removeItem(at: trackDir)
+
+section("GPS: TrackAnalyzer")
+func analyzed(_ points: [TrackPoint], _ pulse: [HRSample] = []) -> TrackDay {
+    TrackAnalyzer.analyze(dayKey: trackKey, points: points, heartRate: pulse)
+}
+func beat(_ seconds: Double, _ bpm: Double) -> HRSample {
+    HRSample(t: trackDay0.addingTimeInterval(seconds), bpm: bpm)
+}
+check(abs(TrackAnalyzer.distance(0, 0, 0, 1) - 111_195) < 1, "Haversine: 1° am Äquator ≈ 111,2 km")
+check(analyzed([]).isEmpty && analyzed([gps(0, 0, 0)]).isEmpty, "Leere und einzelne Punkte ergeben keinen Weg")
+
+// Spaziergang 20 min mit 1,4 m/s.
+let stroll = leg(from: 0, seconds: 1200, north: 0, speed: 1.4)
+let strollDay = analyzed(stroll)
+check(strollDay.runs.count == 1 && strollDay.stays.isEmpty && strollDay.runs.first?.kind == .onFoot, "Spaziergang: ein Weg, kein Aufenthalt")
+check(abs(strollDay.distance - 1680) < 25 && abs(strollDay.movingTime - 1200) < 20, "Gehstrecke und Zeit stimmen (\(Int(strollDay.distance)) m)")
+let unmeasured = analyzed(leg(from: 0, seconds: 1200, north: 0, speed: 1.4, measured: false))
+check(unmeasured.runs.first?.samples.allSatisfy { abs($0.speed - 1.4) < 0.1 } == true, "Ohne GPS-Tempo: Strecke durch Zeit")
+check(analyzed(stroll.reversed() + stroll) == strollDay, "Reihenfolge und Duplikate ändern nichts")
+
+// Pulszuordnung: Minutenwert gilt für die Minutenmitte.
+let hrDay = analyzed(stroll, [beat(0, 100), beat(60, 120), beat(120, 120), beat(180, 120), beat(480, 90)])
+func bpm(at seconds: Double) -> Double? {
+    hrDay.runs.first?.samples.min { abs($0.t.timeIntervalSince(trackDay0) - seconds) < abs($1.t.timeIntervalSince(trackDay0) - seconds) }?.bpm
+}
+check(abs((bpm(at: 63) ?? 0) - 111) < 0.01, "Puls wird zwischen Minutenmitten interpoliert")
+check(bpm(at: 0) == 100 && bpm(at: 301) == 120, "Am Rand und bis 2 min in die Lücke gilt der nächste Wert")
+check(bpm(at: 357) == nil && bpm(at: 700) == nil, "In der Pulslücke bleibt der Puls leer")
+check(strollDay.runs.first?.samples.allSatisfy { $0.bpm == nil } == true, "Ohne Uhr kein Puls")
+
+// Ankommen, 30 min Zittern vor Ort, weitergehen.
+var visitPoints = leg(from: 0, seconds: 600, north: -840, speed: 1.4)
+visitPoints += stride(from: 610.0, to: 2400, by: 20).map { gps($0, 18 * sin($0), 18 * cos($0 * 1.7), speed: 0.1, accuracy: 25) }
+visitPoints += leg(from: 2400, seconds: 600, north: 0, speed: 1.4)
+let visitDay = analyzed(visitPoints, (0..<50).map { beat(Double($0) * 60, $0 >= 10 && $0 < 40 ? 65 : 110) })
+check(visitDay.stays.count == 1 && visitDay.runs.count == 2, "Aufenthalt zwischen zwei Wegen erkannt")
+if let stay = visitDay.stays.first, visitDay.runs.count == 2 {
+    check(abs(stay.minutes - 30) < 2 && TrackAnalyzer.distance(stay.lat, stay.lon, 10, -30) < 12, "Dauer und Ort des Aufenthalts (\(Int(stay.minutes)) min)")
+    check(abs((stay.bpm ?? 0) - 65) < 3, "Mittlerer Puls des Aufenthalts")
+    let end = visitDay.runs[0].samples.last!, start = visitDay.runs[1].samples.first!
+    check(end.lat == stay.lat && end.t == stay.start && start.lon == stay.lon && start.t == stay.end, "Wege schließen am Aufenthalt an")
+    check(abs(visitDay.distance - 1680) < 40, "Zittern zählt nicht zur Strecke (\(Int(visitDay.distance)) m)")
+}
+
+// Stiller Aufenthalt: kein Fix, solange das iPhone liegt, danach 90 m weiter.
+let silent = leg(from: 0, seconds: 600, north: -840, speed: 1.4) + leg(from: 3600, seconds: 600, north: 90, speed: 1.4)
+let silentDay = analyzed(silent, [beat(1800, 58), beat(1860, 62)])
+check(silentDay.stays.count == 1 && silentDay.runs.count == 2, "Stille Phase mit nahem nächsten Fix ist ein Aufenthalt")
+check(abs((silentDay.stays.first?.minutes ?? 0) - 49) < 2 && silentDay.stays.first?.bpm == 60, "Stiller Aufenthalt: Dauer und Puls")
+let awayDay = analyzed(leg(from: 0, seconds: 600, north: -840, speed: 1.4) + leg(from: 3600, seconds: 600, north: 2000, speed: 1.4))
+check(awayDay.stays.isEmpty && awayDay.runs.count == 2, "Lücke mit weitem Sprung trennt den Weg, kein Aufenthalt")
+let distantJump = analyzed(leg(from: 0, seconds: 300, north: 0, speed: 1.4) + leg(from: 400, seconds: 300, north: 900, speed: 1.4))
+check(distantJump.runs.count == 2, "Über 300 m ohne Fix trennen den Weg")
+
+let restDay = analyzed(leg(from: 0, seconds: 300, north: 0, speed: 1.4) + leg(from: 600, seconds: 300, north: 440, speed: 1.4))
+check(restDay.runs.count == 1 && restDay.stays.isEmpty && restDay.movingTime < 660, "Fünf Minuten Rast zerreißen den Weg nicht und zählen nicht als Bewegung")
+let edgeDay = analyzed(
+    [gps(0, 0, 0, speed: 0), gps(700, 5, 5, speed: 0)] + leg(from: 1400, seconds: 600, north: 0, speed: 1.4)
+        + [gps(2010, 842, 0, speed: 0), gps(2200, 838, 4, speed: 0)]
+)
+check(edgeDay.stays.count == 2 && edgeDay.runs.count == 1, "Aufenthalte am ersten und letzten Punkt des Tages zählen")
+let twitchy = analyzed((0..<30).map { gps(Double($0) * 120, $0 == 14 ? 180 : 0, 0, speed: 0, accuracy: 40) })
+check(twitchy.stays.count == 1 && twitchy.runs.isEmpty, "Einzelner Ortungsfehler zerreißt den Aufenthalt nicht")
+
+// So liefert der Tracker es: langsamer Puls von Ruhe-Marken, starkes Zittern dazwischen.
+var restless = leg(from: 0, seconds: 600, north: -840, speed: 1.4)
+restless += (1...60).map { gps(600 + Double($0) * 60, 45 * sin(Double($0) * 2.4), 45 * cos(Double($0) * 1.3), speed: nil, accuracy: 45) }
+restless += (1...10).map { gps(4200 + Double($0) * 240, 0, 0, speed: 0) }
+restless += leg(from: 6700, seconds: 600, north: 0, speed: 1.4)
+let restlessDay = analyzed(restless)
+check(restlessDay.stays.count == 1 && restlessDay.runs.count == 2, "Starkes Zittern in Innenräumen bleibt ein Aufenthalt (\(restlessDay.stays.count) Aufenthalte, \(restlessDay.runs.count) Wege)")
+
+let torn = leg(from: 0, seconds: 600, north: -840, speed: 1.4)
+    + (1...10).map { gps(600 + Double($0) * 60, 0, 0, speed: 0) }
+    + [gps(1210, 70, 0), gps(1220, 72, 0), gps(1230, 5, 0), gps(1330, 0, 5)]
+    + leg(from: 4000, seconds: 600, north: 40, speed: 1.4)
+let tornDay = analyzed(torn)
+check(tornDay.stays.count == 1 && abs((tornDay.stays.first?.minutes ?? 0) - 57) < 2, "Zittern vor einer stillen Phase verkürzt den Aufenthalt nicht (\(Int(tornDay.stays.first?.minutes ?? 0)) min)")
+
+// Ausreißer und schnelle Fahrt.
+var spiked = stroll
+spiked[40] = gps(280, 2500, 1800, speed: 1.4)
+spiked.append(gps(500, 700, 40, speed: 1, accuracy: 120))
+spiked.append(gps(501, 700, 40, speed: 1, accuracy: -1))
+let spikedDay = analyzed(spiked)
+check(spikedDay.runs.count == 1 && abs(spikedDay.distance - strollDay.distance) < 5, "Ausreißer und ungenaue Fixes werden verworfen")
+let stale = analyzed([gps(-5, -900, 0)] + stroll)
+check(stale.runs.count == 1 && abs(stale.distance - strollDay.distance) < 25, "Veraltete Startposition wird verworfen")
+let train = analyzed(stride(from: 0.0, through: 900, by: 5).map { gps($0, $0 * 70, 0, speed: 70) })
+check(train.runs.count == 1 && train.runs.first?.kind == .transport && train.distance == 0, "Schneller Zug bleibt eine Fahrt")
+check((train.runs.first?.samples.last?.lat ?? 0) > 10.56, "Schnelle Fahrt wird nicht als Ausreißer gekappt")
+
+let sprint = analyzed(leg(from: 0, seconds: 300, north: 0, speed: 2.5) + leg(from: 301, seconds: 25, north: 752, speed: 8) + leg(from: 330, seconds: 300, north: 965, speed: 2.5))
+check(sprint.runs.count == 1 && sprint.runs.first?.kind == .onFoot, "Sprint ist keine Fahrt")
+
+// Straßenbahn: 5 Abschnitte mit Halten, davor und danach zu Fuß.
+var tram = leg(from: 0, seconds: 300, north: 0, speed: 1.4)
+var tramTime = 301.0, tramNorth = 421.0
+for _ in 0..<5 {
+    for second in 0..<50 {
+        let speed = min(12, 1.2 * Double(min(second, 50 - second)))
+        tramNorth += speed
+        tram.append(gps(tramTime + Double(second), tramNorth, 0, speed: speed))
+    }
+    tramTime += 50 + 35 // Halt ohne neue Fixes
+}
+tram += leg(from: tramTime, seconds: 300, north: tramNorth + 5, speed: 1.4)
+let tramDay = analyzed(tram)
+check(tramDay.runs.map(\.kind) == [.onFoot, .transport, .onFoot], "Straßenbahn mit Halten bleibt eine Fahrt (\(tramDay.runs.map(\.kind.rawValue)))")
+check(zip(tramDay.runs, tramDay.runs.dropFirst()).allSatisfy { $0.samples.last == $1.samples.first }, "Nachbarwege teilen sich den Grenzpunkt")
+check(abs(tramDay.distance - 840) < 60, "Fahrt zählt nicht zur Gehstrecke (\(Int(tramDay.distance)) m)")
+
+// Zeitleiste
+let visitStay = visitDay.stays.first!
+let scrubbed = TrackAnalyzer.nearest(in: [visitDay], to: trackDay0.addingTimeInterval(1500))
+check(scrubbed?.lat == visitStay.lat && scrubbed?.bpm == visitStay.bpm, "nearest: Aufenthalt zählt")
+check(abs((TrackAnalyzer.nearest(in: [strollDay], to: trackDay0.addingTimeInterval(602))?.t.timeIntervalSince(trackDay0) ?? 0) - 602) <= 4, "nearest: Punkt auf dem Weg")
+check(TrackAnalyzer.nearest(in: [awayDay], to: trackDay0.addingTimeInterval(2000)) == nil, "nearest: leer in langer Lücke")
+check(TrackAnalyzer.nearest(in: [], to: trackDay0) == nil, "nearest: leer ohne Tage")
+
+section("GPS: Farbskala & Tempo")
+func scaleDay(_ kind: TrackRun.Kind, _ speeds: [Double], _ bpms: [Double?], stays: [TrackStay] = []) -> TrackDay {
+    let samples = zip(speeds, bpms).enumerated().map { index, pair in
+        TrackSample(t: trackDay0.addingTimeInterval(Double(index) * 10), lat: 10, lon: -30, speed: pair.0, bpm: pair.1)
+    }
+    return TrackDay(dayKey: trackKey, runs: [TrackRun(kind: kind, samples: samples)], stays: stays, distance: 0, movingTime: 0)
+}
+let spread = scaleDay(.onFoot, (0...100).map { 1 + Double($0) * 0.03 }, (0...100).map { 60 + Double($0) })
+if let pulse = TrackScale(days: [spread], metric: .pulse), let pace = TrackScale(days: [spread], metric: .pace) {
+    check(abs(pulse.low - 65) <= 1 && abs(pulse.high - 155) <= 1, "Pulsskala: 5. bis 95. Perzentil (\(Int(pulse.low))–\(Int(pulse.high)))")
+    check(abs(pace.low - 1.15) < 0.04 && abs(pace.high - 3.85) < 0.04, "Temposkala: 5. bis 95. Perzentil")
+    check(pulse.position(0) == 0 && pulse.position(300) == 1 && abs(pulse.position((pulse.low + pulse.high) / 2) - 0.5) < 1e-9, "Lage auf 0…1 begrenzt")
+} else {
+    check(false, "Farbskala fehlt")
+}
+let calm = TrackScale(days: [scaleDay(.onFoot, [1.4, 1.4, 1.4], [70, 70, 70])], metric: .pulse)
+check(calm?.low == 57.5 && calm?.high == 82.5, "Mindestspanne 25 bpm")
+let slowScale = TrackScale(days: [scaleDay(.onFoot, [1.4, 1.4], [nil, nil])], metric: .pace)
+check(abs((slowScale?.high ?? 0) - (slowScale?.low ?? 0) - 0.8) < 1e-9, "Mindestspanne 0,8 m/s")
+check(TrackScale(days: [scaleDay(.transport, [20, 20], [nil, nil])], metric: .pace) == nil, "Fahrten zählen nicht zum Tempo")
+check(TrackScale(days: [scaleDay(.onFoot, [1, 1], [nil, nil])], metric: .pulse) == nil, "Ohne Puls keine Pulsskala")
+let night = TrackStay(lat: 10, lon: -30, start: trackDay0, end: trackDay0.addingTimeInterval(8 * 3600), bpm: 50)
+let withNight = TrackScale(days: [scaleDay(.onFoot, Array(repeating: 1.4, count: 181), (0...180).map { 90 + Double($0) / 3 }, stays: [night])], metric: .pulse)
+check(withNight?.low == 50 && (withNight?.high ?? 0) > 140, "Langer Aufenthalt erdrückt die Skala nicht")
+
+check(TrackFormat.pace(1000.0 / 342) == "5:42", "Tempo 5:42")
+check(TrackFormat.pace(1000.0 / 299.6) == "5:00" && TrackFormat.pace(1000.0 / 305) == "5:05", "Tempo rundet auf volle Sekunden")
+check(TrackFormat.pace(0.5) == "33:20" && TrackFormat.pace(0.49) == nil && TrackFormat.pace(.nan) == nil, "Kein Tempo im Stehen")
+
+section("GPS: Demo-Spuren")
+let demoNow = Date()
+var demoProblems: [String] = []
+var demoShapes: Set<Int> = []
+var demoMaxCount = 0
+for key in sortedKeys {
+    let record = demoDays[key]!
+    let points = DemoTracks.points(for: record)
+    demoMaxCount = max(demoMaxCount, points.count)
+    if points != DemoTracks.points(for: record) { demoProblems.append("\(key): nicht deterministisch") }
+    if zip(points, points.dropFirst()).contains(where: { $0.t >= $1.t }) { demoProblems.append("\(key): nicht chronologisch") }
+    if points.contains(where: { $0.t > demoNow.addingTimeInterval(60) || DayKey.string(from: $0.t) != key }) { demoProblems.append("\(key): Zeit außerhalb") }
+    if points.contains(where: { !(52.511...52.520).contains($0.lat) || !(13.349...13.379).contains($0.lon) }) { demoProblems.append("\(key): Ort außerhalb") }
+    guard key != sortedKeys.last else { continue }
+    let day = TrackAnalyzer.analyze(dayKey: key, points: points, heartRate: record.hrSamples)
+    demoShapes.insert(Int(day.distance))
+    if day.stays.count < 2 || day.runs.count < 2 { demoProblems.append("\(key): \(day.stays.count) Aufenthalte, \(day.runs.count) Wege") }
+    if let workout = record.workouts.first, !workout.name.contains("Kraft") {
+        let inside = day.runs.filter { $0.samples.first!.t >= workout.start.addingTimeInterval(-90) && $0.samples.last!.t <= workout.end.addingTimeInterval(90) }
+        let covered = inside.reduce(0) { $0 + $1.samples.last!.t.timeIntervalSince($1.samples.first!.t) }
+        if covered < workout.durationMinutes * 60 * 0.95 { demoProblems.append("\(key): \(workout.name) nur \(Int(covered / 60)) von \(Int(workout.durationMinutes)) min") }
+        let kind: TrackRun.Kind = workout.name.hasPrefix("Rad") ? .transport : .onFoot
+        if inside.contains(where: { $0.kind != kind }) { demoProblems.append("\(key): \(workout.name) falsch eingeordnet") }
+    }
+    if !record.hrSamples.isEmpty, day.runs.contains(where: { $0.samples.contains { $0.bpm == nil } }) { demoProblems.append("\(key): Puls fehlt") }
+}
+check(demoProblems.isEmpty, "120 Demo-Tage plausibel \(demoProblems.prefix(8))")
+check(demoShapes.count > 60, "Wege unterscheiden sich von Tag zu Tag")
+check(demoMaxCount < 5000, "Demo-Tag bleibt klein (höchstens \(demoMaxCount) Punkte)")
+check(DemoTracks.points(for: DayRecord(date: DayKey.addDays(DayKey.today(), 1))).isEmpty, "Keine Punkte in der Zukunft")
+check(DemoTracks.points(for: DayRecord(date: "kaputt")).isEmpty, "Ungültiges Datum ergibt keine Spur")
+
+section("GPS: Leistung")
+var longDay: [TrackPoint] = []
+for index in 0..<20_000 {
+    let t = Double(index) * 3
+    longDay.append(gps(t, 3000 * sin(t / 1500), 3000 * cos(t / 1100), speed: 2.5 + sin(t / 90)))
+}
+let longPulse = (0..<1440).map { beat(Double($0) * 60, 110 + 30 * sin(Double($0) / 9)) }
+let loiter = (0..<20_000).map { gps(Double($0) * 3, 38 * sin(Double($0) / 7), 38 * cos(Double($0) / 11), speed: 0.8) }
+var perfStart = Date()
+let longResult = analyzed(longDay, longPulse)
+let longSeconds = Date().timeIntervalSince(perfStart)
+perfStart = Date()
+let loiterResult = analyzed(loiter, longPulse)
+let loiterSeconds = Date().timeIntervalSince(perfStart)
+check(longSeconds < 3 && loiterSeconds < 3, "20.000 Punkte in \(Int(longSeconds * 1000)) ms unterwegs, \(Int(loiterSeconds * 1000)) ms vor Ort (Debug-Build)")
+check(loiterResult.stays.count == 1 && loiterResult.runs.isEmpty, "Herumlaufen am Ort ist ein Aufenthalt")
+let keptSamples = longResult.runs.reduce(0) { $0 + $1.samples.count }
+check(keptSamples < 15_000 && longResult.runs.count == 1, "Lange Wege werden ausgedünnt (\(keptSamples) von 20.000)")
+if let samples = longResult.runs.first?.samples {
+    // Ausdünnen darf Puls und Tempo nicht verfälschen.
+    var worstPace = 0.0, worstPulse = 0.0, next = 1
+    for index in 100..<19_900 {
+        let t = trackDay0.addingTimeInterval(Double(index) * 3)
+        while samples[next].t < t { next += 1 }
+        let a = samples[next - 1], b = samples[next]
+        let f = t.timeIntervalSince(a.t) / b.t.timeIntervalSince(a.t)
+        let seconds = Double(index) * 3
+        worstPace = max(worstPace, abs(a.speed + (b.speed - a.speed) * f - (2.5 + sin(seconds / 90))))
+        worstPulse = max(worstPulse, abs(a.bpm! + (b.bpm! - a.bpm!) * f - (110 + 30 * sin((seconds - 30) / 540))))
+    }
+    check(worstPace < 0.25 && worstPulse < 2.5, "Puls und Tempo bleiben beim Ausdünnen erhalten (±\((worstPace * 100).rounded() / 100) m/s, ±\((worstPulse * 10).rounded() / 10) bpm)")
+}
+let perfDir = FileManager.default.temporaryDirectory.appendingPathComponent("pulse-trackperf-\(UUID().uuidString)")
+let perfStore = TrackStore(directory: perfDir)
+perfStore.append(longDay)
+perfStart = Date()
+for index in 0..<200 { perfStore.append([gps(70_000 + Double(index), 0, 0)]) }
+let appendSeconds = Date().timeIntervalSince(perfStart)
+perfStart = Date()
+let perfCount = perfStore.points(for: trackKey).count
+check(appendSeconds < 2 && perfCount == 20_200, "200× Anhängen in \(Int(appendSeconds * 1000)) ms, Laden in \(Int(Date().timeIntervalSince(perfStart) * 1000)) ms")
+try? FileManager.default.removeItem(at: perfDir)
+
 // MARK: Store-Roundtrip
 
 section("MetricsStore")

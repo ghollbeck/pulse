@@ -32,6 +32,8 @@ struct MainTabs: View {
         TabView {
             DashboardView()
                 .tabItem { Label(model.loc("Heute", "Today"), systemImage: "gauge.with.needle") }
+            TrackMapView()
+                .tabItem { Label(model.loc("Karte", "Map"), systemImage: "map.fill") }
             TrendsView()
                 .tabItem { Label("Trends", systemImage: "chart.xyaxis.line") }
             HealthMonitorView()

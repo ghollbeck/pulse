@@ -98,6 +98,29 @@ realistic sample data.
 
 ---
 
+## Route recording (optional)
+
+Turn it on under *More → Map → Record routes*. iOS asks twice: first allow access *While
+Using the App*, then change it to *Always*. Keep **Precise Location** on, a rough area is
+not enough to draw a path. No Google setup is needed for the route itself; the heart-rate
+colours appear after the next sync.
+
+- **How it records:** full GPS accuracy with a point about every 10 m while you move. After
+  about 4 minutes within 40 m Pulse drops to a coarser, cheaper mode until you leave again.
+- **Battery:** all-day GPS costs noticeably more battery, mostly on days you are out a lot.
+  *Settings → Battery* shows how much it is for you.
+- **Indicator:** iOS shows its location indicator while Pulse records in the background.
+  Without it iOS may pause the updates.
+- **Gaps:** if iOS closes the app, it starts it again after you have moved roughly 500 m
+  (only with *Always*). If **you** swipe the app away in the app switcher, recording stops
+  until you open Pulse again.
+- **Privacy:** routes are stored only on the iPhone and left out of iCloud and computer
+  backups, so they do not move to a new phone. The map itself comes from Apple Maps, so
+  Apple sees which area you view. *Delete all routes* removes them; ending demo mode or
+  connecting Google does not.
+
+---
+
 ## Project structure
 
 ```
@@ -107,12 +130,14 @@ pulse/
 ├── App/                 # iOS-specific: SwiftUI, OAuth browser flow, assets
 │   ├── PulseApp.swift / AppModel.swift (central @Observable model)
 │   ├── Auth/WebAuthenticator.swift    (ASWebAuthenticationSession)
+│   ├── Location/        # all-day route recording (LocationTracker)
 │   └── UI/              # dashboard, detail pages, trends, health, settings,
 │                        # onboarding, charts, theme
 ├── Core/                # platform-neutral, no UIKit/SwiftUI
 │   ├── Models/          # DayRecord, SleepSession, Workout, MetricsStore, Journal
 │   ├── Metrics/         # RecoveryEngine, StrainEngine, SleepEngine, AgeEngine,
 │   │                    # HealthMonitor
+│   ├── Location/        # TrackStore, TrackAnalyzer
 │   ├── API/             # GoogleAuth (PKCE, Keychain), HealthAPIClient, JSONExtract
 │   ├── Sync/SyncEngine.swift
 │   ├── Demo/DemoData.swift
@@ -240,6 +265,8 @@ throttled to stay under Google's limit of 300 requests per minute per user.
 
 ## Troubleshooting
 
+- **Gaps in the recorded route**: check *More → Map* for the status, access must be
+  *Always* with Precise Location on, and do not swipe the app away in the app switcher.
 - **"Sign-in expired, please reconnect"**: normal in testing mode (7 days), just
   reconnect.
 - **HTTP 403 during sync**: the Google Health API is not enabled in your cloud project,

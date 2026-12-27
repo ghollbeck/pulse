@@ -1,10 +1,13 @@
 import SwiftUI
+import UIKit
 
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @State private var showConnectSheet = false
     @State private var confirmReset = false
     @State private var confirmDemoEnd = false
+    @State private var confirmDeleteTracks = false
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         @Bindable var model = model
@@ -14,6 +17,7 @@ struct SettingsView: View {
                 connectionSection
                 syncSection
                 notificationsSection
+                locationSection
                 ProfileFields(model: model)
                 calculationSection(model: $model)
                 demoSection
@@ -129,6 +133,90 @@ struct SettingsView: View {
         }
     }
 
+    // MARK: - Karte & Standort
+
+    private var locationSection: some View {
+        let tracker = LocationTracker.shared
+        return Section {
+            Toggle(model.loc("Wege aufzeichnen", "Record routes"), isOn: Binding(
+                get: { tracker.isEnabled },
+                set: { on in
+                    if on { tracker.enable() } else { tracker.disable() }
+                }
+            ))
+            if tracker.isEnabled {
+                LabeledContent("Status") {
+                    HStack(spacing: 6) {
+                        Circle()
+                            .fill(tracker.status == .recording ? Theme.green : Theme.yellow)
+                            .frame(width: 8, height: 8)
+                        Text(trackingStatusLabel(tracker.status))
+                    }
+                }
+                if let hint = trackingHint(tracker.status) {
+                    Text(hint)
+                        .font(.footnote)
+                        .foregroundStyle(Theme.textSecondary)
+                }
+                switch tracker.status {
+                case .needsPermission:
+                    Button(model.loc("Standortzugriff erlauben", "Allow location access")) {
+                        tracker.enable()
+                    }
+                case .denied, .whenInUseOnly, .reducedAccuracy:
+                    Button(model.loc("Einstellungen öffnen", "Open Settings")) {
+                        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                    }
+                case .off, .recording:
+                    EmptyView()
+                }
+            }
+            Button(model.loc("Alle Wege löschen", "Delete all routes"), role: .destructive) {
+                confirmDeleteTracks = true
+            }
+            .confirmationDialog(
+                model.loc("Alle aufgezeichneten Wege löschen? Das lässt sich nicht rückgängig machen. Eine eingeschaltete Aufzeichnung läuft weiter.", "Delete all recorded routes? This cannot be undone. Recording stays on if it is on."),
+                isPresented: $confirmDeleteTracks,
+                titleVisibility: .visible
+            ) {
+                Button(model.loc("Wege löschen", "Delete routes"), role: .destructive) {
+                    tracker.deleteAllTracks()
+                }
+                Button(model.loc("Abbrechen", "Cancel"), role: .cancel) {}
+            }
+        } header: {
+            Text(model.loc("Karte", "Map"))
+        } footer: {
+            Text(model.loc("Pulse zeichnet deinen Weg den ganzen Tag auf, auch bei geschlossener App. iOS zeigt dabei die Standortanzeige. Das braucht spürbar mehr Akku, vor allem unterwegs; bleibst du an einem Ort, ortet Pulse sparsamer. Wischst du die App im App-Umschalter weg, pausiert die Aufzeichnung, bis du sie wieder öffnest.\n\nWege bleiben auf diesem iPhone und sind auch nicht im Backup. Die Kartenbilder kommen von Apple Maps, Apple sieht also, welchen Ausschnitt du dir ansiehst.", "Pulse records your route all day, even when the app is closed. iOS shows its location indicator meanwhile. This uses noticeably more battery, mostly while you are out; when you stay in one place, Pulse locates you more sparingly. If you swipe the app away in the app switcher, recording pauses until you open it again.\n\nRoutes stay on this iPhone and are not part of its backup. Map images come from Apple Maps, so Apple sees which area you view."))
+        }
+    }
+
+    private func trackingStatusLabel(_ status: LocationTracker.Status) -> String {
+        switch status {
+        case .off: return model.loc("Aus", "Off")
+        case .needsPermission: return model.loc("Zugriff fehlt", "Needs permission")
+        case .denied: return model.loc("Zugriff verweigert", "Access denied")
+        case .whenInUseOnly: return model.loc("Eingeschränkt", "Limited")
+        case .reducedAccuracy: return model.loc("Zu ungenau", "Not precise enough")
+        case .recording: return model.loc("Zeichnet auf", "Recording")
+        }
+    }
+
+    private func trackingHint(_ status: LocationTracker.Status) -> String? {
+        switch status {
+        case .off, .recording:
+            return nil
+        case .needsPermission:
+            return model.loc("iOS fragt zuerst nach dem Zugriff beim Verwenden der App und danach nach „Immer“.", "iOS first asks for access while using the app, then for Always.")
+        case .denied:
+            return model.loc("Ohne Standortzugriff wird nichts aufgezeichnet. Erlaube in den iOS-Einstellungen unter Standort „Immer“.", "Nothing is recorded without location access. In iOS Settings, set Location to Always.")
+        case .whenInUseOnly:
+            return model.loc("Pulse zeichnet auf, aber beendet iOS die App im Hintergrund, startet sie nicht von selbst neu. Stelle Standort auf „Immer“, damit keine Lücken entstehen.", "Pulse is recording, but if iOS closes the app in the background it won't restart by itself. Set Location to Always to avoid gaps.")
+        case .reducedAccuracy:
+            return model.loc("„Genauer Standort“ ist aus. iOS liefert dann nur eine grobe Gegend, daraus entsteht kein Weg.", "Precise Location is off. iOS then only provides a rough area, which is not enough for a route.")
+        }
+    }
+
     // MARK: - Berechnung
 
     private func calculationSection(model: Bindable<AppModel>) -> some View {
@@ -165,9 +253,9 @@ struct SettingsView: View {
                 Button(model.loc("Demo beenden & Daten löschen", "End demo & delete data"), role: .destructive) {
                     confirmDemoEnd = true
                 }
-                .confirmationDialog(model.loc("Demo-Daten wirklich löschen?", "Really delete demo data?"), isPresented: $confirmDemoEnd, titleVisibility: .visible) {
+                .confirmationDialog(model.loc("Demo-Daten wirklich löschen? Aufgezeichnete Wege bleiben erhalten.", "Really delete demo data? Recorded routes are kept."), isPresented: $confirmDemoEnd, titleVisibility: .visible) {
                     Button(model.loc("Löschen", "Delete"), role: .destructive) {
-                        model.resetAll()
+                        model.endDemo()
                     }
                     Button(model.loc("Abbrechen", "Cancel"), role: .cancel) {}
                 }
@@ -188,7 +276,7 @@ struct SettingsView: View {
                 confirmReset = true
             }
             .confirmationDialog(
-                model.loc("Alle lokalen Daten und die Google-Verbindung löschen?", "Delete all local data and the Google connection?"),
+                model.loc("Alle lokalen Daten, aufgezeichneten Wege und die Google-Verbindung löschen? Die Wegaufzeichnung wird ausgeschaltet.", "Delete all local data, recorded routes and the Google connection? Route recording is turned off."),
                 isPresented: $confirmReset,
                 titleVisibility: .visible
             ) {
@@ -199,7 +287,7 @@ struct SettingsView: View {
                 Button(model.loc("Abbrechen", "Cancel"), role: .cancel) {}
             }
         } footer: {
-            Text(model.loc("Alle Daten liegen ausschließlich lokal auf diesem iPhone (JSON in Application Support). Es gibt keinen Server.", "All data lives exclusively on this iPhone (JSON in Application Support). There is no server."))
+            Text(model.loc("Alle Daten liegen ausschließlich lokal auf diesem iPhone (in Application Support). Es gibt keinen Server.", "All data lives exclusively on this iPhone (in Application Support). There is no server."))
         }
     }
 
