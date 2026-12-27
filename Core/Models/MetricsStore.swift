@@ -9,6 +9,8 @@ public final class MetricsStore {
 
     /// Intraday-HR wird nur für die letzten N Tage aufbewahrt, um die Datei klein zu halten.
     public var hrRetentionDays: Int = 28
+    /// HRV hat nur rund 100 Werte je Nacht und bleibt deshalb länger erhalten.
+    public var hrvRetentionDays: Int = 90
 
     public init(directory: URL, filename: String = "days.json") {
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -27,7 +29,7 @@ public final class MetricsStore {
 
     @discardableResult
     public func save() -> Bool {
-        pruneHeartRateSamples()
+        pruneSamples()
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.sortedKeys]
@@ -91,10 +93,15 @@ public final class MetricsStore {
 
     // MARK: - Pflege
 
-    private func pruneHeartRateSamples() {
+    private func pruneSamples() {
         let cutoff = DayKey.addDays(DayKey.today(), -hrRetentionDays)
         for (key, var record) in days where key < cutoff && !record.hrSamples.isEmpty {
             record.hrSamples = []
+            days[key] = record
+        }
+        let hrvCutoff = DayKey.addDays(DayKey.today(), -hrvRetentionDays)
+        for (key, var record) in days where key < hrvCutoff && record.hrvSamples != nil {
+            record.hrvSamples = nil
             days[key] = record
         }
     }

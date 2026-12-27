@@ -6,7 +6,9 @@ import SwiftUI
 /// werden in den Einstellungen persistiert.
 enum DashboardModule: String, CaseIterable, Codable, Identifiable {
     case overview
+    case heartRate
     case recovery
+    case overnightHRV
     case age
     case sleep
     case strain
@@ -21,7 +23,11 @@ enum DashboardModule: String, CaseIterable, Codable, Identifiable {
         switch (self, lang) {
         case (.overview, .de): return "Tages-Übersicht"
         case (.overview, .en): return "Daily overview"
+        case (.heartRate, .de): return "Herzfrequenz (12/24 h)"
+        case (.heartRate, .en): return "Heart rate (12/24 h)"
         case (.recovery, _): return "Recovery"
+        case (.overnightHRV, .de): return "HRV über die Nacht"
+        case (.overnightHRV, .en): return "HRV through the night"
         case (.age, .de): return "Pulse Alter"
         case (.age, .en): return "Pulse Age"
         case (.sleep, .de): return "Schlaf"
@@ -41,7 +47,9 @@ enum DashboardModule: String, CaseIterable, Codable, Identifiable {
     var symbol: String {
         switch self {
         case .overview: return "circle.circle"
+        case .heartRate: return "heart"
         case .recovery: return "arrow.clockwise.heart"
+        case .overnightHRV: return "waveform.path.ecg"
         case .age: return "person.text.rectangle"
         case .sleep: return "bed.double"
         case .strain: return "flame"

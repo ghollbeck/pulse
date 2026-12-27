@@ -19,6 +19,7 @@ struct SleepDetailView: View {
                                 StageDistributionView(stageMinutes: sleep.stageMinutes)
                             }
                         }
+                        OvernightHRVCard()
                         napsCard
                         trendCard
                     } else {

@@ -36,6 +36,9 @@ against your own baseline. No server, no subscription, no tracking.
   logarithmic scale (Whoop-style), including strain per workout.
 - **Sleep** — need, debt, performance, consistency and efficiency, with a phase
   hypnogram.
+- **Heart rate, last 12 or 24 h** — at 1-minute resolution, across midnight.
+- **HRV through the night** — every 5-minute reading Google Health provides, with sleep
+  stages behind the curve.
 - **Health Monitor** — resting HR, HRV, respiration, SpO₂ and skin temperature shown
   inside your personal baseline band (± 1.65 SD) with a warning status.
 - **Pulse Age** — a biological age estimate from VO₂max, HRV, resting HR, sleep and

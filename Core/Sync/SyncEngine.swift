@@ -145,13 +145,16 @@ public final class SyncEngine: @unchecked Sendable {
             let result = try await client.fetchSamplesDetailed(
                 type: "heart-rate-variability",
                 payloadKey: "heartRateVariability",
-                valueKeys: ["rmssd", "rmssdMilliseconds", "milliseconds", "dailyRmssd", "value"],
+                valueKeys: Self.hrvSampleKeys,
                 start: windowStart.addingTimeInterval(-12 * 3600),
                 end: windowEnd
             )
-            let grouped = Self.groupByNight(result.samples)
-            for (key, values) in grouped {
-                update(key) { $0.hrvRmssd = Stats.mean(values) }
+            let grouped = Self.hrvByNight(result.samples)
+            for (key, samples) in grouped {
+                update(key) {
+                    $0.hrvSamples = samples
+                    $0.hrvRmssd = Stats.mean(samples.map(\.rmssd))
+                }
             }
             if grouped.isEmpty {
                 // Wichtig für die Diagnose: kamen überhaupt Datenpunkte an?
@@ -164,7 +167,7 @@ public final class SyncEngine: @unchecked Sendable {
                     let daily = try await client.fetchDailyValues(
                         type: "daily-heart-rate-variability",
                         payloadKey: "dailyHeartRateVariability",
-                        valueKeys: ["rmssdMilliseconds", "rmssd", "milliseconds", "value"],
+                        valueKeys: Self.hrvDailyKeys,
                         start: windowStart,
                         end: windowEnd
                     )
@@ -457,6 +460,26 @@ public final class SyncEngine: @unchecked Sendable {
     }
 
     // MARK: - Helfer
+
+    /// Wertfelder laut Google-Health-Referenz (v4) zuerst, danach Fallbacks.
+    public static let hrvSampleKeys = [
+        "rootMeanSquareOfSuccessiveDifferencesMilliseconds",
+        "rmssd", "rmssdMilliseconds", "milliseconds", "dailyRmssd", "value",
+    ]
+    public static let hrvDailyKeys = [
+        "averageHeartRateVariabilityMilliseconds",
+        "rmssdMilliseconds", "rmssd", "milliseconds", "value",
+    ]
+
+    /// HRV-Messfenster je Aufwach-Tag, chronologisch und ohne Verdichtung.
+    public static func hrvByNight(_ samples: [SamplePoint]) -> [String: [HRVSample]] {
+        var result: [String: [HRVSample]] = [:]
+        for sample in samples.sorted(by: { $0.time < $1.time }) {
+            result[DayKey.nightKey(for: sample.time), default: []]
+                .append(HRVSample(t: sample.time, rmssd: sample.value))
+        }
+        return result
+    }
 
     /// Gruppiert Samples nach Aufwach-Tag (Nacht-Zuordnung via +6h-Verschiebung).
     public static func groupByNight(_ samples: [SamplePoint]) -> [String: [Double]] {

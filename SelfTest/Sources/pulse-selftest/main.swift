@@ -623,6 +623,23 @@ let nightSamples = [
 let grouped = SyncEngine.groupByNight(nightSamples)
 check(grouped["2026-07-17"]?.count == 2, "Nacht-Gruppierung fasst Abend + Morgen zusammen")
 
+// HRV: echte Feldnamen der Google-Health-Referenz, volle 5-min-Auflösung.
+let hrvPoint = jsonDict(#"""
+{ "heartRateVariability": { "sampleTime": { "physicalTime": "2026-07-17T01:05:00Z", "utcOffset": "7200s" },
+  "rootMeanSquareOfSuccessiveDifferencesMilliseconds": 44.2, "standardDeviationMilliseconds": 51.0 } }
+"""#)
+check(JSONExtract.firstDouble(in: hrvPoint, keys: SyncEngine.hrvSampleKeys) == 44.2, "HRV-Sample: RMSSD-Feld dekodiert")
+let hrvDailyPoint = jsonDict(#"""
+{ "dailyHeartRateVariability": { "date": { "year": 2026, "month": 7, "day": 17 },
+  "averageHeartRateVariabilityMilliseconds": 47.5, "entropy": 2.1 } }
+"""#)
+check(JSONExtract.firstDouble(in: hrvDailyPoint, keys: SyncEngine.hrvDailyKeys) == 47.5, "HRV-Tageswert dekodiert")
+let hrvNightStart = DayKey.date(from: "2026-07-16")!.addingTimeInterval(23 * 3600)
+let hrvRaw = (0..<96).map { SamplePoint(time: hrvNightStart.addingTimeInterval(Double($0) * 300), value: 40 + Double($0 % 7)) }
+let hrvNights = SyncEngine.hrvByNight(hrvRaw.reversed())
+check(hrvNights["2026-07-17"]?.count == 96, "Alle 96 HRV-Fenster der Nacht bleiben erhalten")
+check(hrvNights["2026-07-17"]?.first?.t == hrvNightStart, "HRV-Fenster chronologisch sortiert")
+
 // Rate-Limit-Backoff (Google: 300 Requests/min/Nutzer).
 check(HealthAPIClient.retryDelay(attempt: 0, retryAfterHeader: "7") == 7, "Retry-After-Header wird respektiert")
 check(HealthAPIClient.retryDelay(attempt: 0, retryAfterHeader: nil) == 2, "Ohne Header: exponentiell ab 2 s")
@@ -664,6 +681,51 @@ let rampSamples = [60.0, 105, 150, 175].enumerated().map {
 }
 check(SyncEngine.removeSpikes(rampSamples).map(\.bpm) == rampSamples.map(\.bpm), "Monotoner Anstieg bleibt unangetastet")
 
+// MARK: Verlaufsreihen
+
+section("Verlaufsreihen (12/24 h, Nacht-HRV)")
+let seriesDay = "2026-07-17"
+let seriesStart = DayKey.date(from: seriesDay)!
+let seriesNow = seriesStart.addingTimeInterval(9 * 3600)
+var seriesDays: [String: DayRecord] = [:]
+for key in ["2026-07-16", seriesDay] {
+    var record = DayRecord(date: key)
+    let start = DayKey.date(from: key)!
+    record.hrSamples = (0..<1440).map { HRSample(t: start.addingTimeInterval(Double($0) * 60), bpm: 60) }
+        .filter { $0.t <= seriesNow }
+    seriesDays[key] = record
+}
+let window12 = IntradaySeries.window(dayKey: seriesDay, hours: 12, now: seriesNow)!
+let window24 = IntradaySeries.window(dayKey: seriesDay, hours: 24, now: seriesNow)!
+check(window12.end == seriesNow && window12.duration == 12 * 3600, "12-h-Fenster endet heute bei jetzt")
+check(IntradaySeries.heartRate(days: seriesDays, in: window12).count == 721, "12 h über Mitternacht: jede Minute vorhanden")
+check(IntradaySeries.heartRate(days: seriesDays, in: window24).count == 1441, "24 h über Mitternacht: jede Minute vorhanden")
+let pastWindow = IntradaySeries.window(dayKey: "2026-07-16", hours: 24, now: seriesNow)!
+check(pastWindow.end == seriesStart, "Vergangener Tag: Fenster endet um Mitternacht")
+check(IntradaySeries.window(dayKey: "2026-07-18", hours: 24, now: seriesNow) == nil, "Zukünftiger Tag → kein Fenster")
+
+let gapPoints = IntradaySeries.points(
+    [0.0, 300, 600, 2400, 2700].map { (t: seriesStart.addingTimeInterval($0), value: 50) }, maxGap: 660)
+check(gapPoints.map(\.segment) == [0, 0, 0, 1, 1], "Lücke trennt die Linie in Abschnitte")
+check(IntradaySeries.nearest(gapPoints, to: seriesStart.addingTimeInterval(1500), within: 300) == nil, "In der Lücke wird kein Wert abgelesen")
+check(IntradaySeries.nearest(gapPoints, to: seriesStart.addingTimeInterval(650), within: 300)?.t == seriesStart.addingTimeInterval(600), "Nächster Messwert wird abgelesen")
+
+var hrvRecord = DayRecord(date: seriesDay)
+hrvRecord.hrvSamples = hrvNights[seriesDay]
+check(IntradaySeries.nightHRV(hrvRecord).count == 96, "Ohne Schlaf-Session: alle HRV-Werte der Nacht")
+hrvRecord.sleepSessions = [SleepSession(id: "s", start: hrvNightStart, end: hrvNightStart.addingTimeInterval(4 * 3600), minutesAsleep: 230, minutesAwake: 10)]
+check(IntradaySeries.nightHRV(hrvRecord).count == 49, "HRV auf den Hauptschlaf begrenzt")
+if let demoRecord = demoDays[sortedKeys.last!], let nightly = demoRecord.hrvRmssd {
+    let night = IntradaySeries.nightHRV(demoRecord)
+    check(night.count > 40, "Demo: HRV-Verlauf über die ganze Nacht (\(night.count) Werte)")
+    check(abs(Stats.mean(night.map(\.rmssd)) - nightly) < 1, "Demo: HRV-Verlauf passt zum Nachtwert")
+}
+
+// Alte Dateien ohne hrvSamples müssen lesbar bleiben, sonst wäre der Verlauf weg.
+let legacyJSON = Data(#"{"date":"2026-07-17","hrvRmssd":50,"sleepSessions":[],"workouts":[],"hrSamples":[]}"#.utf8)
+let legacyRecord = try? JSONDecoder().decode(DayRecord.self, from: legacyJSON)
+check(legacyRecord?.hrvRmssd == 50 && legacyRecord?.hrvSamples == nil, "Alte Tagesdaten ohne hrvSamples bleiben lesbar")
+
 // MARK: Store-Roundtrip
 
 section("MetricsStore")
@@ -680,6 +742,7 @@ if let lastKey = sortedKeys.last {
     let original = store.days[lastKey]
     let restored = reloaded.days[lastKey]
     check(original?.hrvRmssd == restored?.hrvRmssd, "HRV übersteht Roundtrip")
+    check(original?.hrvSamples?.count == restored?.hrvSamples?.count && restored?.hrvSamples != nil, "HRV-Verlauf übersteht Roundtrip")
     // ISO-8601-Encoding rundet Dates auf ganze Sekunden → tolerant vergleichen.
     let hrStampDelta = abs((original?.hrSyncedAt?.timeIntervalSince1970 ?? -1) - (restored?.hrSyncedAt?.timeIntervalSince1970 ?? -2))
     check(hrStampDelta < 1, "hrSyncedAt übersteht Roundtrip (Sekunden-Präzision)")

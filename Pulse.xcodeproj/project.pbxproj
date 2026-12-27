@@ -13,6 +13,7 @@
 		110651CAE6A100737CD218BF /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = F231EA7C76B1EDAF59639639 /* Components.swift */; };
 		122F1853F8F0C52505BC563C /* Language.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DA57AA4C7C8C2A1127BAEC0 /* Language.swift */; };
 		1EDE98A9D5739386FE2DE321 /* HealthMonitorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D670DA4B03F9FC5EE6E2539D /* HealthMonitorView.swift */; };
+		1FCAF475EDFE683BCADEE7A8 /* OvernightHRVCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = B68FEE110DE96004716F5D9C /* OvernightHRVCard.swift */; };
 		2847C00B7557C5C61FAF6E0E /* StrainDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 461184189D2B77CBD1167571 /* StrainDetailView.swift */; };
 		3578B8E54A9714C1B45C6894 /* PulseWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = AA7985208FEB4FC2224BE44C /* PulseWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		3663F574FB938BB03103BFCB /* Stats.swift in Sources */ = {isa = PBXBuildFile; fileRef = 491374AA030D97B9F78136C9 /* Stats.swift */; };
@@ -27,6 +28,7 @@
 		642AA1726B6C77966FB9E84E /* JSONExtract.swift in Sources */ = {isa = PBXBuildFile; fileRef = F78899CFEA8EA90A27B91BB3 /* JSONExtract.swift */; };
 		67D32E84ACA4B05AC113C3EF /* MetricsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 895376FBBDD366114CEE92ED /* MetricsStore.swift */; };
 		7A661333AFE517CFACF23E33 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E05EF3D7412CEB8BA8BE5C0 /* SettingsView.swift */; };
+		7B5B35748E5945885E1D6BFA /* HeartRateCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6D38375649708826A223501 /* HeartRateCard.swift */; };
 		80E4FC20B1EE981660151DBA /* PulseWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A4E7A7781EC8B1FA863F151 /* PulseWidget.swift */; };
 		810961A1DA08A38121AE77B8 /* WebAuthenticator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55E887EC643DBA11B85A6BA0 /* WebAuthenticator.swift */; };
 		899E899CA9FAA76276ECF727 /* SyncEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = E69451E7721F715968D044D7 /* SyncEngine.swift */; };
@@ -38,6 +40,7 @@
 		BBF3625290CAFE7C5AF8F0EA /* DashboardCustomize.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3131905506688A1135561139 /* DashboardCustomize.swift */; };
 		BD97DCCA139ABD7624D298D9 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9C11BCA7D6467713DB530A3 /* RootView.swift */; };
 		C1B0639E080FBE55D5B39D70 /* ShareCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = 93CE5C6CEA5DC672EE448E65 /* ShareCards.swift */; };
+		C295FB79D5A580A05C2C8125 /* IntradaySeries.swift in Sources */ = {isa = PBXBuildFile; fileRef = 502C4A59F2728FB8E7A9C34F /* IntradaySeries.swift */; };
 		C4FB17FC40BE009DAEC62C7F /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 6686E0D964EC9CDBB06E5359 /* PrivacyInfo.xcprivacy */; };
 		D4B0AE05AB3F44713127E6BE /* DemoData.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5F869CF6E95224BAE15673B /* DemoData.swift */; };
 		D5BECFFBF93D3F8D5F5AC10C /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB9FC82DCD4912AC0B64BA6B /* AppModel.swift */; };
@@ -100,6 +103,7 @@
 		461184189D2B77CBD1167571 /* StrainDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StrainDetailView.swift; sourceTree = "<group>"; };
 		491374AA030D97B9F78136C9 /* Stats.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Stats.swift; sourceTree = "<group>"; };
 		4E6ACEAE2D4B3B2FDB5838E3 /* PulseApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PulseApp.swift; sourceTree = "<group>"; };
+		502C4A59F2728FB8E7A9C34F /* IntradaySeries.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IntradaySeries.swift; sourceTree = "<group>"; };
 		55E887EC643DBA11B85A6BA0 /* WebAuthenticator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebAuthenticator.swift; sourceTree = "<group>"; };
 		5FE9F9906ED3D0642B14A78F /* AgeEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgeEngine.swift; sourceTree = "<group>"; };
 		6319E208A395EA35175BD9AE /* GoogleAuth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoogleAuth.swift; sourceTree = "<group>"; };
@@ -116,8 +120,10 @@
 		A56BF79E8BA4F4E96472577E /* HealthAPIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthAPIClient.swift; sourceTree = "<group>"; };
 		AA7985208FEB4FC2224BE44C /* PulseWidget.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = PulseWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		AB7F9DC4414E2D205F93F472 /* SleepEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SleepEngine.swift; sourceTree = "<group>"; };
+		B68FEE110DE96004716F5D9C /* OvernightHRVCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OvernightHRVCard.swift; sourceTree = "<group>"; };
 		C0B58F4D6CFB8CD7BFBF8591 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
 		C15BE4A5649F7868205DF9A4 /* HealthMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthMonitor.swift; sourceTree = "<group>"; };
+		C6D38375649708826A223501 /* HeartRateCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeartRateCard.swift; sourceTree = "<group>"; };
 		C9C11BCA7D6467713DB530A3 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 		D5F869CF6E95224BAE15673B /* DemoData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DemoData.swift; sourceTree = "<group>"; };
 		D670DA4B03F9FC5EE6E2539D /* HealthMonitorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthMonitorView.swift; sourceTree = "<group>"; };
@@ -202,6 +208,7 @@
 			children = (
 				5FE9F9906ED3D0642B14A78F /* AgeEngine.swift */,
 				C15BE4A5649F7868205DF9A4 /* HealthMonitor.swift */,
+				502C4A59F2728FB8E7A9C34F /* IntradaySeries.swift */,
 				09EC24598F0BAC1D376F5AD8 /* RecoveryEngine.swift */,
 				AB7F9DC4414E2D205F93F472 /* SleepEngine.swift */,
 				491374AA030D97B9F78136C9 /* Stats.swift */,
@@ -239,7 +246,9 @@
 				3131905506688A1135561139 /* DashboardCustomize.swift */,
 				3198D4F823C6CD532863510E /* DashboardView.swift */,
 				D670DA4B03F9FC5EE6E2539D /* HealthMonitorView.swift */,
+				C6D38375649708826A223501 /* HeartRateCard.swift */,
 				217E306BD7099FDFEC77F4A8 /* OnboardingView.swift */,
+				B68FEE110DE96004716F5D9C /* OvernightHRVCard.swift */,
 				6B00016197AC3A939C45C072 /* OverviewDetailView.swift */,
 				30303E2382307A7D3041DF57 /* RecoveryDetailView.swift */,
 				C9C11BCA7D6467713DB530A3 /* RootView.swift */,
@@ -396,6 +405,8 @@
 				63CD41B3B7D1FC0231CDB59B /* HealthAPIClient.swift in Sources */,
 				E587D02744EF7F3692CAC175 /* HealthMonitor.swift in Sources */,
 				1EDE98A9D5739386FE2DE321 /* HealthMonitorView.swift in Sources */,
+				7B5B35748E5945885E1D6BFA /* HeartRateCard.swift in Sources */,
+				C295FB79D5A580A05C2C8125 /* IntradaySeries.swift in Sources */,
 				642AA1726B6C77966FB9E84E /* JSONExtract.swift in Sources */,
 				027B518C9608DF010E689DE3 /* Journal.swift in Sources */,
 				10B4B2C82CEA82D437C5E531 /* Keychain.swift in Sources */,
@@ -404,6 +415,7 @@
 				5C919A7C7F8231B11746F567 /* Models.swift in Sources */,
 				D8E7B10D0D41F1A632F600AE /* NotificationManager.swift in Sources */,
 				4ABDC7476087C37238839FAB /* OnboardingView.swift in Sources */,
+				1FCAF475EDFE683BCADEE7A8 /* OvernightHRVCard.swift in Sources */,
 				3B5A925F694AA781FF4C318B /* OverviewDetailView.swift in Sources */,
 				FFFF9D3D8DA18F8EEC886614 /* PulseApp.swift in Sources */,
 				615B138B3D2D44E5EDB16214 /* RecoveryDetailView.swift in Sources */,

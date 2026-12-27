@@ -102,7 +102,9 @@ struct DashboardView: View {
     private func moduleView(_ module: DashboardModule) -> some View {
         switch module {
         case .overview: TodayOverviewCard()
+        case .heartRate: HeartRateCard()
         case .recovery: recoveryCard
+        case .overnightHRV: OvernightHRVCard()
         case .age: ageCard
         case .sleep: sleepCard
         case .strain: strainCard
