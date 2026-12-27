@@ -26,11 +26,16 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>With Always, Pulse keeps recording your route when the app is closed, so the map covers your whole day. Routes stay on this iPhone.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Pulse records your route on this iPhone to show it on the map, coloured by heart rate or pace.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Pulse saves the image you chose to share to your photo library.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>fetch</string>
+		<string>location</string>
 	</array>
 	<key>UILaunchScreen</key>
 	<dict/>

@@ -44,9 +44,12 @@ targets:
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
         ITSAppUsesNonExemptEncryption: false
+        NSLocationAlwaysAndWhenInUseUsageDescription: "With Always, Pulse keeps recording your route when the app is closed, so the map covers your whole day. Routes stay on this iPhone."
+        NSLocationWhenInUseUsageDescription: "Pulse records your route on this iPhone to show it on the map, coloured by heart rate or pace."
         NSPhotoLibraryAddUsageDescription: Pulse saves the image you chose to share to your photo library.
         UIBackgroundModes:
           - fetch
+          - location
         BGTaskSchedulerPermittedIdentifiers:
           - net.dehlwes.pulse.refresh
     settings:

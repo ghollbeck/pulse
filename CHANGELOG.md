@@ -8,6 +8,9 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- **Map of your day**: optional all-day GPS recording, also in the background, with the
+  path coloured by heart rate or pace. Routes stay on the iPhone. Switch, status and
+  *Delete all routes* are under *More → Map*.
 - **Heart rate over the last 12 or 24 hours** on Today and on the strain page, at
   1-minute resolution and across midnight.
 - **Overnight HRV curve** with every 5-minute reading Google Health provides, on Today,
