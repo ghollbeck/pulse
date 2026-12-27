@@ -18,7 +18,7 @@ struct StrainDetailView: View {
                     if let strain = model.strain(for: model.selectedDayKey) {
                         heroCard(strain)
                         zonesCard(strain)
-                        hrCard
+                        HeartRateCard()
                         workoutsCard
                         trendCard
                     } else {
@@ -161,15 +161,6 @@ struct StrainDetailView: View {
         case ..<14: return "Solid training – prioritize sleep tonight."
         case ..<18: return "Hard effort – your sleep need rises noticeably."
         default: return "Maximum effort – actively plan recovery."
-        }
-    }
-
-    @ViewBuilder
-    private var hrCard: some View {
-        if let record = model.selectedRecord, !record.hrSamples.isEmpty {
-            SectionCard(model.loc("Herzfrequenz-Tagesverlauf", "Heart rate throughout the day")) {
-                HRDayChart(samples: record.hrSamples)
-            }
         }
     }
 

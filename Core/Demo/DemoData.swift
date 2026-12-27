@@ -76,6 +76,7 @@ public enum DemoData {
             let bed = wake.addingTimeInterval(-inBedMinutes * 60)
             let session = makeSleepSession(id: "demo-\(key)", bed: bed, wake: wake, rng: &rng)
             record.sleepSessions = [session]
+            record.hrvSamples = makeHRVSamples(session: session, mean: hrv, seed: seed &+ UInt64(offset) &+ 1)
             if Double.random(in: 0...1, using: &rng) < 0.06 {
                 let napStart = dayStart.addingTimeInterval(14.2 * 3600)
                 let napMinutes = Double.random(in: 18...40, using: &rng)
@@ -198,6 +199,31 @@ public enum DemoData {
             stages: stages,
             isMainSleep: true
         )
+    }
+
+    /// HRV in 5-min-Fenstern über die Nacht, mit vereinzelten Lücken. Eigener
+    /// Zufallsgenerator, damit der übrige Demo-Datensatz unverändert bleibt.
+    private static func makeHRVSamples(session: SleepSession, mean: Double, seed: UInt64) -> [HRVSample] {
+        var rng = SeededRNG(seed: seed &* 0x9E37_79B9_7F4A_7C15)
+        let duration = session.end.timeIntervalSince(session.start)
+        var raw: [HRVSample] = []
+        var elapsed = 0.0
+        while elapsed + 300 <= duration {
+            let t = session.start.addingTimeInterval(elapsed)
+            let stage = session.stages.first { t >= $0.start && t < $0.end }?.stage ?? .light
+            let wave = sin(elapsed / 5400 * 2 * .pi) * 5
+            let noise = Double.random(in: -8...8, using: &rng)
+            let dropped = Double.random(in: 0...1, using: &rng) < 0.06
+            if stage != .awake, !dropped {
+                let stageShift = stage == .deep ? 6.0 : (stage == .rem ? -5.0 : 0)
+                raw.append(HRVSample(t: t, rmssd: mean + stageShift + wave + noise))
+            }
+            elapsed += 300
+        }
+        guard !raw.isEmpty else { return [] }
+        // Auf den Nachtwert zentrieren, damit Kurve und Tageswert zusammenpassen.
+        let shift = mean - Stats.mean(raw.map(\.rmssd))
+        return raw.map { HRVSample(t: $0.t, rmssd: max(5, $0.rmssd + shift)) }
     }
 
     private static func makeHRSamples(

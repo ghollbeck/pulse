@@ -207,17 +207,29 @@ final class AppModel {
         connectedAt = (defaults.object(forKey: Keys.connectedAt) as? Double).map(Date.init(timeIntervalSince1970:))
         selectedDayKey = DayKey.today()
 
-        // Modul-Reihenfolge laden; neue Module (künftiger Versionen) hinten anfügen.
+        // Modul-Reihenfolge laden; neue Module hinter ihrem Vorgänger aus
+        // der Standardreihenfolge einfügen, damit sie nicht ganz unten landen.
         var order = (defaults.stringArray(forKey: Keys.moduleOrder) ?? [])
             .compactMap(DashboardModule.init(rawValue:))
-        for module in DashboardModule.allCases where !order.contains(module) {
-            order.append(module)
+        let defaultOrder = DashboardModule.allCases
+        for (index, module) in defaultOrder.enumerated() where !order.contains(module) {
+            if index > 0, let previous = order.firstIndex(of: defaultOrder[index - 1]) {
+                order.insert(module, at: previous + 1)
+            } else {
+                order.append(module)
+            }
         }
         moduleOrder = order
         hiddenModules = Set(
             (defaults.stringArray(forKey: Keys.hiddenModules) ?? [])
                 .compactMap(DashboardModule.init(rawValue:))
         )
+
+        // Demo-Daten älterer Versionen enthalten noch keinen HRV-Verlauf.
+        if demoMode, !store.days.values.contains(where: { $0.hrvSamples != nil }) {
+            store.replaceAll(DemoData.generate(daysBack: 120, seed: 42))
+            store.save()
+        }
 
         recomputeAll()
     }

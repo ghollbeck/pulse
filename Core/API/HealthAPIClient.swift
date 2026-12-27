@@ -147,7 +147,7 @@ public final class HealthAPIClient: @unchecked Sendable {
         repeat {
             var query: [URLQueryItem] = [
                 URLQueryItem(name: "filter", value: filter),
-                URLQueryItem(name: "pageSize", value: "1000"),
+                URLQueryItem(name: "pageSize", value: "10000"),
             ]
             if let pageToken {
                 query.append(URLQueryItem(name: "pageToken", value: pageToken))

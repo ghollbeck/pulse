@@ -11,6 +11,7 @@ struct RecoveryDetailView: View {
                     if let recovery = model.recovery(for: model.selectedDayKey) {
                         heroCard(recovery)
                         componentsCard(recovery)
+                        OvernightHRVCard()
                         hrvCard(recovery)
                         rhrCard(recovery)
                     } else {

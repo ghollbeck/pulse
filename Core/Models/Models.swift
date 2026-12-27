@@ -104,6 +104,19 @@ public struct HRSample: Codable, Hashable, Sendable {
     }
 }
 
+// MARK: - Herzfrequenzvariabilität
+
+public struct HRVSample: Codable, Hashable, Sendable {
+    /// Beginn des Messfensters (Fitbit: 5 Minuten, nur im Schlaf)
+    public var t: Date
+    public var rmssd: Double // ms
+
+    public init(t: Date, rmssd: Double) {
+        self.t = t
+        self.rmssd = rmssd
+    }
+}
+
 // MARK: - Workouts
 
 public struct Workout: Codable, Hashable, Sendable {
@@ -194,6 +207,9 @@ public struct DayRecord: Codable, Sendable {
 
     // Nächtliche Recovery-Metriken
     public var hrvRmssd: Double?          // ms, nächtlicher Mittelwert
+    /// Alle HRV-Messfenster der Nacht in voller Auflösung. Optional, damit
+    /// ältere days.json-Dateien ohne dieses Feld lesbar bleiben.
+    public var hrvSamples: [HRVSample]?
     public var restingHR: Double?         // Schläge/min
     public var respiratoryRate: Double?   // Atemzüge/min
     public var spo2Avg: Double?           // %

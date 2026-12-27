@@ -216,7 +216,7 @@ proof.
 | Metric | dataType (URL) | Payload key | Note |
 | --- | --- | --- | --- |
 | Heart rate intraday | `heart-rate` | `heartRate` | ~5 s resolution, reduced to 1 min |
-| HRV | `heart-rate-variability` | `heartRateVariability` | nightly mean; fallback `daily-heart-rate-variability` |
+| HRV | `heart-rate-variability` | `heartRateVariability` | every 5-min window of the night, plus the nightly mean; fallback `daily-heart-rate-variability` |
 | Sleep | `sleep` | `sleep` | sessions with `stages[]` + `summary`, time in `interval` |
 | Respiration | `daily-respiratory-rate` | `dailyRespiratoryRate` | daily value (`date` filter), `breathsPerMinute` |
 | SpO₂ | `oxygen-saturation` | `oxygenSaturation` | average + minimum per night |

@@ -8,6 +8,10 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- **Heart rate over the last 12 or 24 hours** on Today and on the strain page, at
+  1-minute resolution and across midnight.
+- **Overnight HRV curve** with every 5-minute reading Google Health provides, on Today,
+  recovery and sleep.
 - **Ready-made `Pulse.ipa`** on every GitHub release, built by GitHub Actions, for
   installing with SideStore, AltStore or iloader without a Mac. Guide in
   [`SIDELOADING.md`](SIDELOADING.md) ([#1](https://github.com/Luraxx/pulse/issues/1)).
@@ -21,6 +25,8 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- HRV is read from the field names in the current Google Health reference
+  (`rootMeanSquareOfSuccessiveDifferencesMilliseconds`).
 - The home-screen widget keeps working after sideloading: the App Group is taken from
   what the signing tool registered instead of a fixed name.
 - The app version follows the release tag instead of a fixed 1.0.
