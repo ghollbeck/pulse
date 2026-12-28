@@ -23,7 +23,8 @@ public final class MetricsStore {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         if let decoded = try? decoder.decode([String: DayRecord].self, from: data) {
-            days = decoded
+            // Ältere Versionen haben ungültige Messwerte mitgespeichert.
+            days = Self.cleaned(decoded)
         }
     }
 
@@ -70,7 +71,15 @@ public final class MetricsStore {
     }
 
     public func replaceAll(_ newDays: [String: DayRecord]) {
-        days = newDays
+        days = Self.cleaned(newDays)
+    }
+
+    private static func cleaned(_ days: [String: DayRecord]) -> [String: DayRecord] {
+        days.mapValues { record in
+            var record = record
+            record.removeInvalidValues()
+            return record
+        }
     }
 
     public var sortedKeys: [String] {

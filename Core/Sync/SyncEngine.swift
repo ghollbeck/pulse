@@ -472,9 +472,11 @@ public final class SyncEngine: @unchecked Sendable {
     ]
 
     /// HRV-Messfenster je Aufwach-Tag, chronologisch und ohne Verdichtung.
+    /// Fenster ohne gültigen Wert (0, negativ, nicht endlich) werden übersprungen.
     public static func hrvByNight(_ samples: [SamplePoint]) -> [String: [HRVSample]] {
         var result: [String: [HRVSample]] = [:]
-        for sample in samples.sorted(by: { $0.time < $1.time }) {
+        for sample in samples.sorted(by: { $0.time < $1.time })
+        where sample.value.isFinite && sample.value > 0 {
             result[DayKey.nightKey(for: sample.time), default: []]
                 .append(HRVSample(t: sample.time, rmssd: sample.value))
         }

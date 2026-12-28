@@ -45,9 +45,15 @@ public enum RecoveryEngine {
         history: [DayRecord],
         sleepPerformance: Double?
     ) -> RecoveryResult? {
-        guard today.hrvRmssd != nil || today.restingHR != nil else { return nil }
+        // log() braucht positive Werte: log(0) = −∞ macht die Baseline zu NaN.
+        func validHRV(_ record: DayRecord) -> Double? {
+            guard let hrv = record.hrvRmssd, hrv.isFinite, hrv > 0 else { return nil }
+            return hrv
+        }
+        let hrvToday = validHRV(today)
+        guard hrvToday != nil || today.restingHR != nil else { return nil }
 
-        let hrvHistory = history.compactMap { $0.hrvRmssd }.suffix(30).map { log($0) }
+        let hrvHistory = history.compactMap { validHRV($0) }.suffix(30).map { log($0) }
         let rhrHistory = history.compactMap { $0.restingHR }.suffix(30)
         let respHistory = history.compactMap { $0.respiratoryRate }.suffix(30)
         let tempHistory = history.compactMap { $0.bodyTemp }.suffix(30)
@@ -59,7 +65,7 @@ public enum RecoveryEngine {
 
         var raw: [(key: String, label: String, score: Double, detail: String)] = []
 
-        if let hrv = today.hrvRmssd {
+        if let hrv = hrvToday {
             let score: Double
             var detail = String(format: "%.0f ms", hrv)
             if let baseline = hrvBaseline {
@@ -103,6 +109,9 @@ public enum RecoveryEngine {
             raw.append(("resp", "Atemfrequenz", score, detail))
         }
 
+        // Int(NaN) stürzt ab: Komponenten ohne endlichen Score zählen nicht mit.
+        raw.removeAll { !$0.score.isFinite }
+
         let totalWeight = raw.reduce(0) { $0 + (weights[$1.key] ?? 0) }
         guard totalWeight > 0 else { return nil }
 
@@ -135,7 +144,7 @@ public enum RecoveryEngine {
         // Kalibrierend nur bezogen auf Metriken, die überhaupt Daten liefern.
         // Fehlt z. B. HRV komplett (liefert die API bei manchen Geräten nicht),
         // darf das die Kalibrierung nicht für immer blockieren.
-        let hrvUncalibrated = today.hrvRmssd != nil && !(hrvBaseline?.isReliable ?? false)
+        let hrvUncalibrated = hrvToday != nil && !(hrvBaseline?.isReliable ?? false)
         let rhrUncalibrated = today.restingHR != nil && !(rhrBaseline?.isReliable ?? false)
         let calibrating = hrvUncalibrated || rhrUncalibrated
 
@@ -145,7 +154,7 @@ public enum RecoveryEngine {
             zone: zone,
             components: components,
             calibrating: calibrating,
-            hrvValue: today.hrvRmssd,
+            hrvValue: hrvToday,
             hrvBaseline: hrvBaseline,
             rhrValue: today.restingHR,
             rhrBaseline: rhrBaseline

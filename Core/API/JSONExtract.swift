@@ -29,7 +29,14 @@ public enum JSONExtract {
         return nil
     }
 
+    /// Nur endliche Werte: `Double("NaN")` und `Double("inf")` gelingen in Swift,
+    /// sind aber keine Messwerte.
     public static func double(from any: Any?) -> Double? {
+        guard let value = rawDouble(from: any), value.isFinite else { return nil }
+        return value
+    }
+
+    private static func rawDouble(from any: Any?) -> Double? {
         if let d = any as? Double { return d }
         if let i = any as? Int { return Double(i) }
         if let n = any as? NSNumber { return n.doubleValue }

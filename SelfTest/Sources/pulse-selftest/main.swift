@@ -562,6 +562,60 @@ let earlyNoHrv = RecoveryEngine.compute(
 )
 check(earlyNoHrv?.calibrating == true, "Unter 5 RHR-Nächten kalibriert weiterhin")
 
+// MARK: Ungültige Messwerte
+
+section("Ungültige Messwerte")
+func nightRecord(_ key: String, hrv: Double?, rhr: Double = 55) -> DayRecord {
+    var r = rhrOnly(key, rhr: rhr)
+    r.hrvRmssd = hrv
+    return r
+}
+func nightHistory(badNight: Double?) -> [DayRecord] {
+    (0..<10).map { nightRecord(DayKey.addDays("2026-06-01", $0), hrv: $0 == 4 ? badNight : 45 + Double($0 % 4)) }
+}
+func nightScore(today: Double?, history: [DayRecord], sleep: Double? = 85) -> RecoveryResult? {
+    RecoveryEngine.compute(
+        dateKey: "2026-06-11", today: nightRecord("2026-06-11", hrv: today), history: history, sleepPerformance: sleep
+    )
+}
+let cleanHistory = nightHistory(badNight: 46)
+var historyWithoutNight = cleanHistory
+historyWithoutNight.remove(at: 4)
+let scoreWithoutNight = nightScore(today: 47, history: historyWithoutNight)?.score
+check(scoreWithoutNight != nil, "Vergleichswert ohne die Nacht berechenbar")
+for bad in [0, -5, Double.nan, .infinity] {
+    let past = nightScore(today: 47, history: nightHistory(badNight: bad))
+    check(past?.score == scoreWithoutNight, "HRV \(bad) in der Historie zählt wie eine fehlende Nacht")
+    let current = nightScore(today: bad, history: cleanHistory)
+    check(current != nil && current?.hrvValue == nil, "HRV \(bad) heute: Score ohne HRV")
+}
+let nanSleep = nightScore(today: 47, history: cleanHistory, sleep: .nan)
+check(nanSleep.map { (1...99).contains($0.score) } ?? true, "Schlafperformance NaN stürzt nicht ab")
+
+check(JSONExtract.double(from: "NaN") == nil && JSONExtract.double(from: "inf") == nil, "JSONExtract verwirft NaN und inf")
+check(JSONExtract.double(from: "42.5") == 42.5 && JSONExtract.double(from: 0) == 0, "JSONExtract behält 42.5 und 0")
+
+let windowStartTime = DayKey.date(from: "2026-07-17")!.addingTimeInterval(2 * 3600)
+let mixedWindows = [40.0, 0, 50].enumerated().map {
+    SamplePoint(time: windowStartTime.addingTimeInterval(Double($0.offset) * 300), value: $0.element)
+}
+check(SyncEngine.hrvByNight(mixedWindows)["2026-07-17"]?.map(\.rmssd) == [40, 50], "hrvByNight überspringt ein Messfenster mit 0")
+
+let badDir = FileManager.default.temporaryDirectory.appendingPathComponent("pulse-invalid-\(UUID().uuidString)")
+try? FileManager.default.createDirectory(at: badDir, withIntermediateDirectories: true)
+let badJSON = #"{"2026-07-16":{"date":"2026-07-16","hrvRmssd":0,"restingHR":55,"sleepSessions":[],"workouts":[],"hrSamples":[]},"2026-07-17":{"date":"2026-07-17","hrvRmssd":30,"hrvSamples":[{"t":"2026-07-17T01:00:00Z","rmssd":40},{"t":"2026-07-17T01:05:00Z","rmssd":0},{"t":"2026-07-17T01:10:00Z","rmssd":50}],"restingHR":56,"bodyTemp":-0.4,"sleepSessions":[],"workouts":[],"hrSamples":[]}}"#
+try? Data(badJSON.utf8).write(to: badDir.appendingPathComponent("days.json"))
+let badStore = MetricsStore(directory: badDir)
+let zeroDay = badStore.days["2026-07-16"]
+check(zeroDay != nil && zeroDay?.hrvRmssd == nil && zeroDay?.restingHR == 55, "Gespeicherte HRV 0 wird beim Laden verworfen, Ruhepuls bleibt")
+let mixedDay = badStore.days["2026-07-17"]
+check(mixedDay?.hrvRmssd == 45 && mixedDay?.hrvSamples?.count == 2, "Mittelwert wird ohne ungültige Messfenster neu gebildet")
+check(mixedDay?.bodyTemp == -0.4, "Negative Temperaturabweichung bleibt erhalten")
+badStore.replaceAll(["2026-07-18": nightRecord("2026-07-18", hrv: .nan, rhr: 57)])
+check(badStore.days["2026-07-18"]?.hrvRmssd == nil && badStore.days["2026-07-18"]?.restingHR == 57, "replaceAll bereinigt neue Daten")
+check(badStore.save(), "Bereinigte Daten sind speicherbar")
+try? FileManager.default.removeItem(at: badDir)
+
 // MARK: Zubettgeh-Empfehlung
 
 section("Zubettgeh-Empfehlung")

@@ -46,8 +46,10 @@ public enum Stats {
         return sorted[lower] * (1 - fraction) + sorted[upper] * fraction
     }
 
-    /// Baseline aus einer Werteliste; nil bei weniger als 3 Punkten.
-    public static func baseline(_ values: [Double]) -> Baseline? {
+    /// Baseline aus einer Werteliste; nil bei weniger als 3 endlichen Punkten.
+    public static func baseline(_ rawValues: [Double]) -> Baseline? {
+        // Ein einziges NaN oder ±∞ würde Mittelwert und Streuung unbrauchbar machen.
+        let values = rawValues.filter { $0.isFinite }
         guard values.count >= 3 else { return nil }
         return Baseline(mean: mean(values), sd: standardDeviation(values), count: values.count)
     }

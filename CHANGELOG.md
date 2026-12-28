@@ -28,6 +28,9 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- Crash right after connecting Google Health, caused by a recovery score that was not a
+  finite number. Zero and non-finite readings are now ignored, also in data that is
+  already saved.
 - HRV is read from the field names in the current Google Health reference
   (`rootMeanSquareOfSuccessiveDifferencesMilliseconds`).
 - The home-screen widget keeps working after sideloading: the App Group is taken from

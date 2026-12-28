@@ -254,4 +254,27 @@ public struct DayRecord: Codable, Sendable {
     public var totalSleepMinutes: Double {
         sleepSessions.reduce(0) { $0 + $1.minutesAsleep }
     }
+
+    /// Verwirft Messwerte, die keine sein können (0, negativ, NaN, ±∞).
+    public mutating func removeInvalidValues() {
+        func valid(_ value: Double?) -> Double? {
+            guard let value, value.isFinite, value > 0 else { return nil }
+            return value
+        }
+        if let samples = hrvSamples {
+            let usable = samples.filter { valid($0.rmssd) != nil }
+            if usable.count < samples.count {
+                hrvSamples = usable.isEmpty ? nil : usable
+                hrvRmssd = usable.isEmpty ? nil : Stats.mean(usable.map(\.rmssd))
+            }
+        }
+        hrvRmssd = valid(hrvRmssd)
+        restingHR = valid(restingHR)
+        respiratoryRate = valid(respiratoryRate)
+        spo2Avg = valid(spo2Avg)
+        spo2Min = valid(spo2Min)
+        vo2max = valid(vo2max)
+        // Kann eine Abweichung sein, also auch 0 oder negativ.
+        if let temp = bodyTemp, !temp.isFinite { bodyTemp = nil }
+    }
 }
