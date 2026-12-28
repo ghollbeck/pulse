@@ -29,13 +29,7 @@ struct OnboardingView: View {
 
             ZStack {
                 Circle()
-                    .fill(
-                        LinearGradient(
-                            colors: [Theme.teal.opacity(0.25), Theme.sleepPurple.opacity(0.2)],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    )
+                    .fill(Theme.teal.opacity(0.16))
                     .frame(width: 130, height: 130)
                 Image(systemName: "waveform.path.ecg")
                     .font(.system(size: 54, weight: .semibold))

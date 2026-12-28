@@ -164,6 +164,7 @@ struct BaselineLineChart: View {
 // MARK: - Recovery + Strain kombiniert
 
 struct RecoveryStrainChart: View {
+    @Environment(\.colorScheme) private var colorScheme
     let recovery: [TrendPoint] // 0–100
     let strain: [TrendPoint]   // 0–21
     /// Optionale geglättete Recovery-Linie (7-Tage-Durchschnitt).
@@ -184,7 +185,7 @@ struct RecoveryStrainChart: View {
                         x: .value("Tag", point.date, unit: barUnit),
                         y: .value("Recovery", point.value)
                     )
-                    .foregroundStyle(Theme.recoveryColor(score: Int(point.value)).opacity(barOpacity))
+                    .foregroundStyle(Theme.recoveryColor(score: Int(point.value)).opacity(colorScheme == .light ? max(barOpacity, 0.4) : barOpacity))
                     .cornerRadius(3)
                 }
                 ForEach(recoveryTrend) { point in

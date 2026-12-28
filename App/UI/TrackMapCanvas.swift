@@ -88,7 +88,10 @@ private final class TrackLayer {
     var opacity: CGFloat = 1
 }
 
-private final class TrackDim: MKPolygon {}
+/// Deckt die ganze Karte ab: entweder entfärbend oder abdunkelnd.
+private final class TrackDim: MKPolygon {
+    var desaturates = false
+}
 
 private final class TrackPlaceAnnotation: MKPointAnnotation {
     var place = TrackPlace(lat: 0, lon: 0, minutes: 0, pulseLevel: nil)
@@ -155,7 +158,7 @@ extension TrackMapCanvas {
         private var shownKey: String?
         private var metric: TrackMetric?
         private var isDark: Bool?
-        private var dim: TrackDim?
+        private var dims: [TrackDim] = []
         private var layer: TrackLayer?
         private var fading: TrackLayer?
         private var fadeLink: CADisplayLink?
@@ -234,19 +237,25 @@ extension TrackMapCanvas {
         private func applyStyle(isDark: Bool) {
             guard let map else { return }
             map.overrideUserInterfaceStyle = isDark ? .dark : .light
-            if let dim { map.removeOverlay(dim) }
-            dim = nil
-            // Nimmt der dunklen Karte das Grau, damit die Linie die einzige
-            // Lichtquelle ist. Die helle Karte ist schon ruhig genug.
+            map.removeOverlays(dims)
+            dims = []
+            // Apples dunkle Karte ist nachtblau. Erst entfärben, damit sie zum
+            // neutralen Grau der App passt, dann dämpfen, damit die Linie die
+            // einzige Lichtquelle ist. Die helle Karte ist schon ruhig genug.
             guard isDark else { return }
             let world = MKMapRect.world
             let corners = [
                 MKMapPoint(x: world.minX, y: world.minY), MKMapPoint(x: world.maxX, y: world.minY),
                 MKMapPoint(x: world.maxX, y: world.maxY), MKMapPoint(x: world.minX, y: world.maxY),
             ]
-            let overlay = TrackDim(points: corners, count: corners.count)
-            map.insertOverlay(overlay, at: 0, level: .aboveRoads)
-            dim = overlay
+            dims = [true, false].map { desaturates in
+                let overlay = TrackDim(points: corners, count: corners.count)
+                overlay.desaturates = desaturates
+                return overlay
+            }
+            for (index, overlay) in dims.enumerated() {
+                map.insertOverlay(overlay, at: index, level: .aboveRoads)
+            }
         }
 
         // MARK: Linien
@@ -360,7 +369,13 @@ extension TrackMapCanvas {
         func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
             if let dim = overlay as? TrackDim {
                 let renderer = MKPolygonRenderer(polygon: dim)
-                renderer.fillColor = UIColor.black.withAlphaComponent(0.28)
+                if dim.desaturates {
+                    // Grau hat keine Sättigung: übrig bleibt nur die Helligkeit der Karte.
+                    renderer.fillColor = UIColor(white: 0.5, alpha: 1)
+                    renderer.blendMode = .saturation
+                } else {
+                    renderer.fillColor = UIColor.black.withAlphaComponent(0.28)
+                }
                 return renderer
             }
             guard let line = overlay as? TrackPolyline else { return MKOverlayRenderer(overlay: overlay) }

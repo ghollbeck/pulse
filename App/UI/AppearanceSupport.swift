@@ -40,6 +40,17 @@ extension PulseAppearance {
     }
 }
 
+enum SystemControls {
+    /// UIKits Segmentauswahl ist im dunklen Modus bläulich und lässt sich nur
+    /// über den Appearance-Proxy einfärben. Einmal beim Start aufrufen.
+    @MainActor
+    static func neutralize() {
+        let segmented = UISegmentedControl.appearance()
+        segmented.backgroundColor = UIColor(Theme.cardElevated)
+        segmented.selectedSegmentTintColor = UIColor(Color(light: 0xFFFFFF, dark: 0x5A5A5A))
+    }
+}
+
 extension View {
     /// Neutrale Flächen für Form und List statt der bläulichen Systemgraus.
     func themedList() -> some View {

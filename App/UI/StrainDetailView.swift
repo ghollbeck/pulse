@@ -111,8 +111,8 @@ struct StrainDetailView: View {
             return model.loc("Du bist genau im Zielbereich für deine heutige Recovery.",
                              "You are right in the target zone for today\u{2019}s recovery.")
         }
-        return String(format: model.loc("Der weiße Strich markiert dein Tagesziel (%.1f) – basierend auf deiner Recovery.",
-                                        "The white tick marks your daily target (%.1f) – based on your recovery."), target)
+        return String(format: model.loc("Der Strich markiert dein Tagesziel (%.1f) – basierend auf deiner Recovery.",
+                                        "The tick marks your daily target (%.1f) – based on your recovery."), target)
     }
 
     private func zonesCard(_ strain: StrainResult) -> some View {
