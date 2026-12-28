@@ -353,10 +353,11 @@ struct TrackScene: Sendable, Identifiable {
         return result
     }
 
-    /// Nur Werte, zu denen es auch einen Ort gibt.
+    /// Nur gültige Werte, zu denen es auch einen Ort gibt.
     private static func located(_ samples: [HRSample], in spans: [Span]) -> [HRSample] {
         var index = 0
-        return samples.sorted { $0.t < $1.t }.filter { sample in
+        let valid = samples.filter { $0.bpm > 0 && $0.bpm.isFinite }
+        return valid.sorted { $0.t < $1.t }.filter { sample in
             let end = sample.t.addingTimeInterval(60)
             while index < spans.count, spans[index].end < sample.t { index += 1 }
             return index < spans.count && spans[index].start < end
