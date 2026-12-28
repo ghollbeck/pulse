@@ -94,10 +94,10 @@ struct DashboardCustomizeSheet: View {
                 } footer: {
                     Text(model.loc("Ziehen zum Sortieren, Schalter zum Ein-/Ausblenden. Gilt für die Heute-Seite.", "Drag to reorder, toggle to show/hide. Applies to the Today page."))
                 }
+                .themedRows()
             }
             .environment(\.editMode, .constant(.active))
-            .scrollContentBackground(.hidden)
-            .background(Theme.bg)
+            .themedList()
             .navigationTitle(model.loc("Heute anpassen", "Customize Today"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -106,7 +106,6 @@ struct DashboardCustomizeSheet: View {
                 }
             }
         }
-        .preferredColorScheme(.dark)
     }
 }
 

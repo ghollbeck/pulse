@@ -29,6 +29,7 @@ final class AppModel {
         static let moduleOrder = "dashboard.moduleOrder"
         static let hiddenModules = "dashboard.hiddenModules"
         static let language = "app.language"
+        static let appearance = "app.appearance"
     }
 
     /// Identifier des Hintergrund-Sync-Tasks (muss in Info.plist unter
@@ -41,6 +42,15 @@ final class AppModel {
             defaults.set(language.rawValue, forKey: Keys.language)
             Fmt.language = language
             recomputeAll() // AgeEngine-Komponenten tragen lokalisierte Texte
+        }
+    }
+
+    /// Hell, Dunkel oder wie iOS; wirkt sofort in der App und im Widget.
+    var appearance: PulseAppearance {
+        didSet {
+            guard appearance != oldValue else { return }
+            defaults.set(appearance.rawValue, forKey: Keys.appearance)
+            WidgetBridge.publish(appearance: appearance)
         }
     }
 
@@ -199,6 +209,7 @@ final class AppModel {
             ?? .systemDefault
         language = initialLanguage
         Fmt.language = initialLanguage
+        appearance = PulseAppearance(stored: defaults.string(forKey: Keys.appearance))
 
         clientID = defaults.string(forKey: Keys.clientID) ?? ""
         onboarded = defaults.bool(forKey: Keys.onboarded)
@@ -479,7 +490,8 @@ final class AppModel {
             sleepPerformance: (todaySleep?.hasData == true) ? todaySleep?.performance : nil,
             strain: strainResults[today]?.strain,
             strainTarget: todayRecovery.map { StrainEngine.targetStrain(forRecovery: $0.score) },
-            language: language
+            language: language,
+            appearance: appearance
         )
     }
 

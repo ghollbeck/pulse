@@ -531,7 +531,7 @@ struct DayChips: View {
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .stroke(isSelected ? Theme.teal : .clear, lineWidth: 1.5)
+                    .strokeBorder(isSelected ? Theme.teal : Theme.stroke, lineWidth: isSelected ? 1.5 : 0.5)
             )
         }
         .buttonStyle(.plain)

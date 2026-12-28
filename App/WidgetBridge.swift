@@ -31,6 +31,7 @@ enum WidgetBridge {
         static let strainTarget = "strain.target"
         static let updatedAt = "recovery.updatedAt"
         static let language = "app.language"
+        static let appearance = "app.appearance"
     }
 
     static func publish(
@@ -38,7 +39,8 @@ enum WidgetBridge {
         sleepPerformance: Double?,
         strain: Double?,
         strainTarget: Double?,
-        language: PulseLanguage
+        language: PulseLanguage,
+        appearance: PulseAppearance
     ) {
         // Nil, wenn die App-Group (noch) nicht bereitsteht → stiller No-Op.
         guard let defaults = UserDefaults(suiteName: appGroup) else { return }
@@ -53,7 +55,15 @@ enum WidgetBridge {
         setOrRemove(defaults, strain, Key.strain)
         setOrRemove(defaults, strainTarget, Key.strainTarget)
         defaults.set(language.rawValue, forKey: Key.language)
+        defaults.set(appearance.rawValue, forKey: Key.appearance)
         defaults.set(Date().timeIntervalSince1970, forKey: Key.updatedAt)
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    /// Nur das Erscheinungsbild, wenn es in den Einstellungen wechselt.
+    static func publish(appearance: PulseAppearance) {
+        guard let defaults = UserDefaults(suiteName: appGroup) else { return }
+        defaults.set(appearance.rawValue, forKey: Key.appearance)
         WidgetCenter.shared.reloadAllTimelines()
     }
 

@@ -88,7 +88,7 @@ struct OnboardingView: View {
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 15)
                     .background(RoundedRectangle(cornerRadius: 16).fill(Theme.teal))
-                    .foregroundStyle(Color.black)
+                    .foregroundStyle(Theme.onAccent)
             }
             .padding(.horizontal, 24)
             .padding(.bottom, 28)
@@ -145,9 +145,9 @@ struct ProfileSetupView: View {
 
             Form {
                 ProfileFields(model: model)
+                    .themedRows()
             }
-            .scrollContentBackground(.hidden)
-            .background(Theme.bg)
+            .themedList()
 
             VStack(spacing: 12) {
                 Button {
@@ -158,7 +158,7 @@ struct ProfileSetupView: View {
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 15)
                         .background(RoundedRectangle(cornerRadius: 16).fill(Theme.teal))
-                        .foregroundStyle(Color.black)
+                        .foregroundStyle(Theme.onAccent)
                 }
                 Button {
                     onDemo()
@@ -227,63 +227,67 @@ struct ConnectSheet: View {
         @Bindable var model = model
         NavigationStack {
             Form {
-                Section {
-                    TextField(model.loc("z. B. 1234567890-abc.apps.googleusercontent.com", "e.g. 1234567890-abc.apps.googleusercontent.com"), text: $model.clientID, axis: .vertical)
-                        .font(.footnote.monospaced())
-                        .autocorrectionDisabled()
-                        .textInputAutocapitalization(.never)
-                } header: {
-                    Text(model.loc("iOS-Client-ID (Google Cloud)", "iOS client ID (Google Cloud)"))
-                } footer: {
-                    Text(model.loc("Einmalig nötig: In der Google Cloud Console die **Google Health API** aktivieren, einen OAuth-Client vom Typ **iOS** anlegen und die Client-ID hier einfügen. Schritt-für-Schritt-Anleitung in der README des Projekts.", "One-time setup: enable the **Google Health API** in the Google Cloud Console, create an **iOS** OAuth client and paste the client ID here. Step-by-step guide in the project README."))
-                }
-
-                // Nach Sideloading weicht die Bundle-ID vom Standard ab (das Tool hängt
-                // die Team-ID an), der iOS-Client muss aber genau diese bekommen.
-                Section {
-                    Text(Bundle.main.bundleIdentifier ?? "–")
-                        .font(.footnote.monospaced())
-                        .textSelection(.enabled)
-                } header: {
-                    Text(model.loc("Bundle-ID dieser App", "Bundle ID of this app"))
-                } footer: {
-                    Text(model.loc("Genau diese Bundle-ID beim Anlegen des iOS-Clients eintragen. Lange drücken zum Kopieren.", "Enter exactly this bundle ID when creating the iOS client. Long-press to copy."))
-                }
-
-                Section {
-                    Button {
-                        working = true
-                        Task {
-                            await model.connect()
-                            working = false
-                            if model.isConnected {
-                                dismiss()
-                            }
-                        }
-                    } label: {
-                        HStack {
-                            if working {
-                                ProgressView().padding(.trailing, 6)
-                            }
-                            Text(working ? model.loc("Verbinde…", "Connecting…") : model.loc("Bei Google anmelden", "Sign in with Google"))
-                        }
-                    }
-                    .disabled(working || !model.oauthConfig.isValid)
-                } footer: {
-                    if !model.clientID.isEmpty && !model.oauthConfig.isValid {
-                        Text(model.loc("Die Client-ID muss auf .apps.googleusercontent.com enden.", "The client ID must end in .apps.googleusercontent.com."))
-                            .foregroundStyle(Theme.red)
-                    }
-                }
-
-                if let error = model.lastError {
+                Group {
                     Section {
-                        Text(error)
-                            .font(.footnote)
-                            .foregroundStyle(Theme.red)
+                        TextField(model.loc("z. B. 1234567890-abc.apps.googleusercontent.com", "e.g. 1234567890-abc.apps.googleusercontent.com"), text: $model.clientID, axis: .vertical)
+                            .font(.footnote.monospaced())
+                            .autocorrectionDisabled()
+                            .textInputAutocapitalization(.never)
+                    } header: {
+                        Text(model.loc("iOS-Client-ID (Google Cloud)", "iOS client ID (Google Cloud)"))
+                    } footer: {
+                        Text(model.loc("Einmalig nötig: In der Google Cloud Console die **Google Health API** aktivieren, einen OAuth-Client vom Typ **iOS** anlegen und die Client-ID hier einfügen. Schritt-für-Schritt-Anleitung in der README des Projekts.", "One-time setup: enable the **Google Health API** in the Google Cloud Console, create an **iOS** OAuth client and paste the client ID here. Step-by-step guide in the project README."))
+                    }
+
+                    // Nach Sideloading weicht die Bundle-ID vom Standard ab (das Tool hängt
+                    // die Team-ID an), der iOS-Client muss aber genau diese bekommen.
+                    Section {
+                        Text(Bundle.main.bundleIdentifier ?? "–")
+                            .font(.footnote.monospaced())
+                            .textSelection(.enabled)
+                    } header: {
+                        Text(model.loc("Bundle-ID dieser App", "Bundle ID of this app"))
+                    } footer: {
+                        Text(model.loc("Genau diese Bundle-ID beim Anlegen des iOS-Clients eintragen. Lange drücken zum Kopieren.", "Enter exactly this bundle ID when creating the iOS client. Long-press to copy."))
+                    }
+
+                    Section {
+                        Button {
+                            working = true
+                            Task {
+                                await model.connect()
+                                working = false
+                                if model.isConnected {
+                                    dismiss()
+                                }
+                            }
+                        } label: {
+                            HStack {
+                                if working {
+                                    ProgressView().padding(.trailing, 6)
+                                }
+                                Text(working ? model.loc("Verbinde…", "Connecting…") : model.loc("Bei Google anmelden", "Sign in with Google"))
+                            }
+                        }
+                        .disabled(working || !model.oauthConfig.isValid)
+                    } footer: {
+                        if !model.clientID.isEmpty && !model.oauthConfig.isValid {
+                            Text(model.loc("Die Client-ID muss auf .apps.googleusercontent.com enden.", "The client ID must end in .apps.googleusercontent.com."))
+                                .foregroundStyle(Theme.red)
+                        }
+                    }
+
+                    if let error = model.lastError {
+                        Section {
+                            Text(error)
+                                .font(.footnote)
+                                .foregroundStyle(Theme.red)
+                        }
                     }
                 }
+                .themedRows()
             }
+            .themedList()
             .navigationTitle("Google Health")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -292,6 +296,5 @@ struct ConnectSheet: View {
                 }
             }
         }
-        .preferredColorScheme(.dark)
     }
 }

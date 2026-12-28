@@ -160,6 +160,16 @@ if let baseline = Stats.baseline([60, 62, 64, 66, 68]) {
 }
 check(Stats.baseline([1, 2]) == nil, "Baseline braucht mindestens 3 Werte")
 
+// MARK: Erscheinungsbild
+
+section("Erscheinungsbild")
+check(PulseAppearance(stored: nil) == .dark, "Ohne gespeicherten Wert bleibt die App dunkel")
+check(PulseAppearance(stored: "sepia") == .dark, "Unbekannter Wert fällt auf Dunkel zurück")
+check(PulseAppearance.allCases.allSatisfy { PulseAppearance(stored: $0.rawValue) == $0 }, "Jede Auswahl übersteht Speichern und Laden")
+// Das Widget liest genau diese Rohwerte aus der App Group.
+check(PulseAppearance.allCases.map(\.rawValue) == ["system", "light", "dark"], "Rohwerte passen zum Widget")
+check(PulseAppearance.light.label(.de) == "Hell" && PulseAppearance.light.label(.en) == "Light", "Erscheinungsbild zweisprachig")
+
 // MARK: Sprachen
 
 section("Sprachen (DE/EN)")

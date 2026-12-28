@@ -39,11 +39,16 @@ struct PulseEntry: TimelineEntry {
     let sleepPerformance: Double?
     let strain: Double?
     let strainTarget: Double?
+    /// "light", "dark" oder "system", wie in der App gewählt.
+    let appearance: String
 }
 
 struct PulseProvider: TimelineProvider {
     func placeholder(in context: Context) -> PulseEntry {
-        PulseEntry(date: Date(), score: 72, zone: "green", sleepPerformance: 88, strain: 9.5, strainTarget: 14.4)
+        PulseEntry(
+            date: Date(), score: 72, zone: "green", sleepPerformance: 88, strain: 9.5, strainTarget: 14.4,
+            appearance: UserDefaults(suiteName: appGroup)?.string(forKey: "app.appearance") ?? "dark"
+        )
     }
 
     func getSnapshot(in context: Context, completion: @escaping (PulseEntry) -> Void) {
@@ -64,24 +69,54 @@ struct PulseProvider: TimelineProvider {
             zone: defaults?.string(forKey: "recovery.zone") ?? "none",
             sleepPerformance: defaults?.object(forKey: "sleep.performance") as? Double,
             strain: defaults?.object(forKey: "strain.value") as? Double,
-            strainTarget: defaults?.object(forKey: "strain.target") as? Double
+            strainTarget: defaults?.object(forKey: "strain.target") as? Double,
+            appearance: defaults?.string(forKey: "app.appearance") ?? "dark"
         )
     }
 }
 
 // MARK: - Farben & Bausteine
 
-private func zoneColor(_ zone: String) -> Color {
-    switch zone {
-    case "green": return Color(red: 0.184, green: 0.839, blue: 0.451)
-    case "yellow": return Color(red: 0.961, green: 0.773, blue: 0.259)
-    case "red": return Color(red: 0.937, green: 0.325, blue: 0.314)
-    default: return Color(red: 0.54, green: 0.59, blue: 0.65)
+/// Farben des Widgets, gleiche Werte wie `Theme` in der App (synchron halten).
+/// Fest aufgelöst statt dynamisch: das in der App gewählte Erscheinungsbild
+/// kann vom System abweichen.
+private struct WidgetPalette {
+    let isDark: Bool
+
+    /// `appearance` ist "light", "dark" oder "system" (dann zählt iOS).
+    init(appearance: String, system: ColorScheme) {
+        switch appearance {
+        case "light": isDark = false
+        case "system": isDark = system == .dark
+        default: isDark = true
+        }
+    }
+
+    private func pick(_ light: UInt32, _ dark: UInt32) -> Color {
+        let hex = isDark ? dark : light
+        return Color(
+            .sRGB,
+            red: Double((hex >> 16) & 0xFF) / 255,
+            green: Double((hex >> 8) & 0xFF) / 255,
+            blue: Double(hex & 0xFF) / 255
+        )
+    }
+
+    var background: Color { pick(0xFFFFFF, 0x191919) }
+    var textPrimary: Color { pick(0x1A1A1A, 0xF2F2F2) }
+    var textSecondary: Color { pick(0x666666, 0xA0A0A0) }
+    var sleepPurple: Color { pick(0x6350D0, 0x9B8CFF) }
+    var strainBlue: Color { pick(0x1A64C8, 0x4A9DFF) }
+
+    func zone(_ zone: String) -> Color {
+        switch zone {
+        case "green": return pick(0x0E7339, 0x2FD673)
+        case "yellow": return pick(0x855D00, 0xF5C542)
+        case "red": return pick(0xC02424, 0xEF5350)
+        default: return textSecondary
+        }
     }
 }
-
-private let sleepPurple = Color(red: 0.608, green: 0.549, blue: 1.0)
-private let strainBlue = Color(red: 0.290, green: 0.616, blue: 1.0)
 
 private struct WidgetRing: View {
     var value: Double? // 0–1
@@ -108,38 +143,43 @@ private struct WidgetRing: View {
 // MARK: - Kleines Widget: Recovery-Ring
 
 struct RecoveryWidgetView: View {
+    @Environment(\.colorScheme) private var colorScheme
     var entry: PulseEntry
+
+    private var palette: WidgetPalette {
+        WidgetPalette(appearance: entry.appearance, system: colorScheme)
+    }
 
     var body: some View {
         ZStack {
             if let score = entry.score {
                 Circle()
-                    .stroke(zoneColor(entry.zone).opacity(0.16), lineWidth: 10)
+                    .stroke(palette.zone(entry.zone).opacity(0.16), lineWidth: 10)
                 Circle()
                     .trim(from: 0, to: CGFloat(max(0.01, min(1, Double(score) / 100))))
-                    .stroke(zoneColor(entry.zone), style: StrokeStyle(lineWidth: 10, lineCap: .round))
+                    .stroke(palette.zone(entry.zone), style: StrokeStyle(lineWidth: 10, lineCap: .round))
                     .rotationEffect(.degrees(-90))
                 VStack(spacing: 0) {
                     Text("\(score)")
                         .font(.system(size: 34, weight: .bold, design: .rounded))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(palette.textPrimary)
                     Text("Recovery")
                         .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.6))
+                        .foregroundStyle(palette.textSecondary)
                 }
             } else {
                 VStack(spacing: 6) {
                     Image(systemName: "waveform.path.ecg")
                         .font(.title2)
-                        .foregroundStyle(zoneColor("none"))
+                        .foregroundStyle(palette.zone("none"))
                     Text(widgetIsGerman ? "Öffne Pulse" : "Open Pulse")
                         .font(.caption2)
-                        .foregroundStyle(.white.opacity(0.6))
+                        .foregroundStyle(palette.textSecondary)
                 }
             }
         }
         .padding(14)
-        .containerBackground(Color.black, for: .widget)
+        .containerBackground(palette.background, for: .widget)
     }
 }
 
@@ -157,7 +197,12 @@ struct PulseRecoveryWidget: Widget {
 // MARK: - Mittleres Widget: Tages-Übersicht (3 Ringe)
 
 struct OverviewWidgetView: View {
+    @Environment(\.colorScheme) private var colorScheme
     var entry: PulseEntry
+
+    private var palette: WidgetPalette {
+        WidgetPalette(appearance: entry.appearance, system: colorScheme)
+    }
 
     private var strainOfTarget: Double? {
         guard let strain = entry.strain, let target = entry.strainTarget, target > 0 else { return nil }
@@ -167,24 +212,24 @@ struct OverviewWidgetView: View {
     var body: some View {
         HStack(spacing: 16) {
             ZStack {
-                WidgetRing(value: entry.score.map { Double($0) / 100 }, color: zoneColor(entry.zone), lineWidth: 9, inset: 0)
-                WidgetRing(value: entry.sleepPerformance.map { $0 / 100 }, color: sleepPurple, lineWidth: 9, inset: 12)
-                WidgetRing(value: strainOfTarget, color: strainBlue, lineWidth: 9, inset: 24)
+                WidgetRing(value: entry.score.map { Double($0) / 100 }, color: palette.zone(entry.zone), lineWidth: 9, inset: 0)
+                WidgetRing(value: entry.sleepPerformance.map { $0 / 100 }, color: palette.sleepPurple, lineWidth: 9, inset: 12)
+                WidgetRing(value: strainOfTarget, color: palette.strainBlue, lineWidth: 9, inset: 24)
             }
             .frame(width: 108, height: 108)
 
             VStack(alignment: .leading, spacing: 8) {
-                row(color: zoneColor(entry.zone), label: "Recovery",
+                row(color: palette.zone(entry.zone), label: "Recovery",
                     value: entry.score.map { "\($0) %" } ?? "–")
-                row(color: sleepPurple, label: widgetIsGerman ? "Schlaf" : "Sleep",
+                row(color: palette.sleepPurple, label: widgetIsGerman ? "Schlaf" : "Sleep",
                     value: entry.sleepPerformance.map { "\(Int($0.rounded())) %" } ?? "–")
-                row(color: strainBlue, label: "Strain",
+                row(color: palette.strainBlue, label: "Strain",
                     value: strainText)
             }
             Spacer(minLength: 0)
         }
         .padding(14)
-        .containerBackground(Color.black, for: .widget)
+        .containerBackground(palette.background, for: .widget)
     }
 
     private var strainText: String {
@@ -200,11 +245,11 @@ struct OverviewWidgetView: View {
             Circle().fill(color).frame(width: 7, height: 7)
             Text(label)
                 .font(.system(size: 12))
-                .foregroundStyle(.white.opacity(0.6))
+                .foregroundStyle(palette.textSecondary)
             Spacer(minLength: 4)
             Text(value)
                 .font(.system(size: 13, weight: .semibold, design: .rounded).monospacedDigit())
-                .foregroundStyle(.white)
+                .foregroundStyle(palette.textPrimary)
         }
     }
 }

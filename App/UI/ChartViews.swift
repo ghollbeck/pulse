@@ -101,7 +101,7 @@ struct SleepTrendChart: View {
                     x: .value("Tag", point.date, unit: .day),
                     y: .value("Bedarf", point.value / 60)
                 )
-                .foregroundStyle(.white.opacity(0.7))
+                .foregroundStyle(Theme.textPrimary.opacity(0.7))
                 .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [4, 4]))
             }
         }

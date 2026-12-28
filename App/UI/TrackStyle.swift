@@ -1,22 +1,33 @@
 import SwiftUI
 import UIKit
 
-/// Farbskala der Karte: ein Farbton, monoton heller. Hell = hoch bzw. schnell.
+/// Farbskala der Karte: ein Farbton, dessen Helligkeit gleichmäßig läuft. Auf der
+/// dunklen Karte ist hell = hoch bzw. schnell, auf der hellen Karte umgekehrt
+/// dunkel, damit die hohen Werte in beiden Modi am stärksten hervortreten.
 enum TrackRamp {
-    static let neutral = UIColor(white: 0.52, alpha: 1)
+    private static let pulseDark = table([0x7A2F4C, 0xC22E55, 0xFF4D67, 0xFF9C90, 0xFFE3DA])
+    private static let paceDark = table([0x1C5A54, 0x1F8F82, 0x35D0BA, 0x97EEDD, 0xE6FFF9])
+    private static let pulseLight = table([0xE795A6, 0xE65A78, 0xCC2450, 0x961240, 0x560A2A])
+    private static let paceLight = table([0x6CC2B6, 0x2BA193, 0x0E7F74, 0x0A5A54, 0x063835])
 
-    private static let pulse = table([0x7A2F4C, 0xC22E55, 0xFF4D67, 0xFF9C90, 0xFFE3DA])
-    private static let pace = table([0x1C5A54, 0x1F8F82, 0x35D0BA, 0x97EEDD, 0xE6FFF9])
+    /// Weg ohne Messwert.
+    static func neutral(isDark: Bool) -> UIColor {
+        UIColor(white: isDark ? 0.52 : 0.45, alpha: 1)
+    }
 
-    /// `level` 0–1.
-    static func uiColor(_ level: Double, _ metric: TrackMetric) -> UIColor {
-        let colors = metric == .pulse ? pulse : pace
+    /// Feste Farbe für MapKit, das dynamische Farben nicht nachzieht. `level` 0–1.
+    static func uiColor(_ level: Double, _ metric: TrackMetric, isDark: Bool) -> UIColor {
+        let colors: [UIColor]
+        switch metric {
+        case .pulse: colors = isDark ? pulseDark : pulseLight
+        case .pace: colors = isDark ? paceDark : paceLight
+        }
         let index = Int((min(max(level, 0), 1) * Double(colors.count - 1)).rounded())
         return colors[index]
     }
 
     static func color(_ level: Double, _ metric: TrackMetric) -> Color {
-        Color(uiColor: uiColor(level, metric))
+        Color(light: uiColor(level, metric, isDark: false), dark: uiColor(level, metric, isDark: true))
     }
 
     static func gradient(_ metric: TrackMetric) -> LinearGradient {
@@ -60,8 +71,8 @@ extension View {
 
     private func trackMaterial<S: InsettableShape>(in shape: S) -> some View {
         background(.ultraThinMaterial, in: shape)
-            .overlay(shape.strokeBorder(Color.white.opacity(0.12), lineWidth: 0.5).allowsHitTesting(false))
-            .shadow(color: .black.opacity(0.3), radius: 17, y: 10)
+            .overlay(shape.strokeBorder(Theme.textPrimary.opacity(0.12), lineWidth: 0.5).allowsHitTesting(false))
+            .shadow(color: .black.opacity(0.2), radius: 17, y: 10)
     }
 }
 

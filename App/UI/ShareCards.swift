@@ -186,15 +186,7 @@ private struct ShareCardFrame<Content: View>: View {
             .padding(.vertical, 40)
             .frame(width: 360, height: 640)
             .background {
-                ZStack {
-                    Theme.bg
-                    RadialGradient(
-                        colors: [Theme.strainBlue.opacity(0.22), .clear],
-                        center: .top,
-                        startRadius: 0,
-                        endRadius: 440
-                    )
-                }
+                Theme.bg
             }
         case .sticker:
             VStack(spacing: 16) {
@@ -427,7 +419,8 @@ struct RenderedShare {
 }
 
 enum ShareRenderer {
-    /// Rendert mit Faktor 3: aus der 360 × 640-pt-Karte werden 1080 × 1920 px.
+    /// Das Bild bleibt in beiden Erscheinungsbildern dunkel (weiße Schrift auf
+    /// dem Sticker). Rendert mit Faktor 3: aus der 360 × 640-pt-Karte werden 1080 × 1920 px.
     @MainActor
     static func render<V: View>(_ view: V, fileName: String) -> RenderedShare? {
         let renderer = ImageRenderer(content: view
@@ -497,6 +490,7 @@ struct ShareCardSheet: View {
                          : model.loc("Transparentes PNG. Im Teilen-Menü „Kopieren“ wählen und in der Instagram-Story einfügen, dann liegt es über deinem eigenen Foto.",
                                      "Transparent PNG. Choose Copy in the share menu and paste it into your Instagram Story to place it on your own photo."))
                 }
+                .themedRows()
 
                 Section {
                     if let rendered {
@@ -509,7 +503,9 @@ struct ShareCardSheet: View {
                         }
                     }
                 }
+                .themedRows()
             }
+            .themedList()
             .navigationTitle(model.loc("Als Bild teilen", "Share as image"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -521,7 +517,6 @@ struct ShareCardSheet: View {
                 render()
             }
         }
-        .preferredColorScheme(.dark)
     }
 
     @ViewBuilder
@@ -585,6 +580,6 @@ private struct CheckerboardView: View {
                 }
             }
         }
-        .background(Color(hex: 0x3A4450))
+        .background(Color(uiColor: UIColor(hex: 0x444444)))
     }
 }

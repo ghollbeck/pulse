@@ -153,7 +153,7 @@ struct SleepDetailView: View {
                         Text(model.loc("Geschlafen", "Slept"))
                     }
                     HStack(spacing: 5) {
-                        Capsule().fill(.white.opacity(0.7)).frame(width: 12, height: 2)
+                        Capsule().fill(Theme.textPrimary.opacity(0.7)).frame(width: 12, height: 2)
                         Text(model.loc("Bedarf", "Need"))
                     }
                 }

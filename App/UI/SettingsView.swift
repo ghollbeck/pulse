@@ -13,19 +13,22 @@ struct SettingsView: View {
         @Bindable var model = model
         NavigationStack {
             Form {
-                languageSection
-                connectionSection
-                syncSection
-                notificationsSection
-                locationSection
-                ProfileFields(model: model)
-                calculationSection(model: $model)
-                demoSection
-                dataSection
-                aboutSection
+                Group {
+                    languageSection
+                    appearanceSection
+                    connectionSection
+                    syncSection
+                    notificationsSection
+                    locationSection
+                    ProfileFields(model: model)
+                    calculationSection(model: $model)
+                    demoSection
+                    dataSection
+                    aboutSection
+                }
+                .themedRows()
             }
-            .scrollContentBackground(.hidden)
-            .background(Theme.bg)
+            .themedList()
             .navigationTitle(model.loc("Mehr", "More"))
             .sheet(isPresented: $showConnectSheet) {
                 ConnectSheet()
@@ -45,6 +48,25 @@ struct SettingsView: View {
             }
         } header: {
             Text(model.loc("Sprache", "Language"))
+        }
+    }
+
+    // MARK: - Erscheinungsbild
+
+    private var appearanceSection: some View {
+        @Bindable var model = model
+        return Section {
+            Picker(model.loc("Erscheinungsbild", "Appearance"), selection: $model.appearance) {
+                ForEach(PulseAppearance.allCases) { appearance in
+                    Text(appearance.label(model.language)).tag(appearance)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+        } header: {
+            Text(model.loc("Erscheinungsbild", "Appearance"))
+        } footer: {
+            Text(model.loc("„System“ folgt der Einstellung von iOS. Gilt auch für das Widget.", "System follows the iOS setting. Also applies to the widget."))
         }
     }
 
@@ -311,27 +333,29 @@ struct SyncLogView: View {
 
     var body: some View {
         List {
-            if model.syncLog.isEmpty {
-                Text(model.loc("Noch kein Sync in dieser Sitzung.", "No sync in this session yet."))
-                    .foregroundStyle(Theme.textSecondary)
-            } else {
-                ForEach(model.syncLog) { entry in
-                    HStack(alignment: .top, spacing: 10) {
-                        Image(systemName: entry.isError ? "exclamationmark.circle.fill" : "checkmark.circle.fill")
-                            .foregroundStyle(entry.isError ? Theme.yellow : Theme.green)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(entry.metric)
-                                .font(.subheadline.weight(.semibold))
-                            Text(entry.detail)
-                                .font(.caption)
-                                .foregroundStyle(Theme.textSecondary)
+            Group {
+                if model.syncLog.isEmpty {
+                    Text(model.loc("Noch kein Sync in dieser Sitzung.", "No sync in this session yet."))
+                        .foregroundStyle(Theme.textSecondary)
+                } else {
+                    ForEach(model.syncLog) { entry in
+                        HStack(alignment: .top, spacing: 10) {
+                            Image(systemName: entry.isError ? "exclamationmark.circle.fill" : "checkmark.circle.fill")
+                                .foregroundStyle(entry.isError ? Theme.yellow : Theme.green)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(entry.metric)
+                                    .font(.subheadline.weight(.semibold))
+                                Text(entry.detail)
+                                    .font(.caption)
+                                    .foregroundStyle(Theme.textSecondary)
+                            }
                         }
                     }
                 }
             }
+            .themedRows()
         }
-        .scrollContentBackground(.hidden)
-        .background(Theme.bg)
+        .themedList()
         .navigationTitle(model.loc("Sync-Protokoll", "Sync log"))
         .navigationBarTitleDisplayMode(.inline)
     }

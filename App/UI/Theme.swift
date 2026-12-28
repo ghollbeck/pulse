@@ -1,20 +1,35 @@
 import SwiftUI
+import UIKit
 
+/// Alle Farben passen sich dem Erscheinungsbild an. Flächen und Texte sind
+/// reine Graustufen (R = G = B), Farbe tragen nur Daten und Akzente. Im hellen
+/// Modus sind Akzente dunkler, damit sie auf Weiß als Text lesbar bleiben.
 enum Theme {
-    static let bg = Color(hex: 0x0B0F14)
-    static let card = Color(hex: 0x141A22)
-    static let cardElevated = Color(hex: 0x1C242E)
-    static let stroke = Color(hex: 0x232D38)
-    static let textPrimary = Color(hex: 0xF0F4F8)
-    static let textSecondary = Color(hex: 0x8A97A5)
+    // Flächen
+    static let bg = Color(light: 0xF5F5F5, dark: 0x191919)
+    /// Sheets und große Flächen über dem Hintergrund.
+    static let panel = Color(light: 0xFAFAFA, dark: 0x1E1E1E)
+    static let card = Color(light: 0xFFFFFF, dark: 0x232323)
+    static let bar = Color(light: 0xFFFFFF, dark: 0x262626)
+    /// Spuren, Chips und Bedienelemente auf einer Karte.
+    static let cardElevated = Color(light: 0xEBEBEB, dark: 0x323232)
+    /// Haarlinien, Trenner und Diagrammraster.
+    static let stroke = Color(light: 0xE2E2E2, dark: 0x323232)
 
-    static let green = Color(hex: 0x2FD673)
-    static let yellow = Color(hex: 0xF5C542)
-    static let red = Color(hex: 0xEF5350)
-    static let strainBlue = Color(hex: 0x4A9DFF)
-    static let sleepPurple = Color(hex: 0x9B8CFF)
-    static let teal = Color(hex: 0x35D0BA)
-    static let orange = Color(hex: 0xFF9F4A)
+    // Texte
+    static let textPrimary = Color(light: 0x1A1A1A, dark: 0xF2F2F2)
+    static let textSecondary = Color(light: 0x666666, dark: 0xA0A0A0)
+    /// Text auf einer Fläche in Akzentfarbe.
+    static let onAccent = Color(light: 0xFFFFFF, dark: 0x000000)
+
+    // Daten und Akzente
+    static let green = Color(light: 0x0E7339, dark: 0x2FD673)
+    static let yellow = Color(light: 0x855D00, dark: 0xF5C542)
+    static let red = Color(light: 0xC02424, dark: 0xEF5350)
+    static let strainBlue = Color(light: 0x1A64C8, dark: 0x4A9DFF)
+    static let sleepPurple = Color(light: 0x6350D0, dark: 0x9B8CFF)
+    static let teal = Color(light: 0x0A7468, dark: 0x35D0BA)
+    static let orange = Color(light: 0xA84A00, dark: 0xFF9F4A)
 
     static func recoveryColor(zone: RecoveryZone) -> Color {
         switch zone {
@@ -32,10 +47,10 @@ enum Theme {
 
     static func stageColor(_ stage: SleepStage) -> Color {
         switch stage {
-        case .awake: return Color(hex: 0xF2617A) // Koralle/Rot – wie „Wach"
-        case .rem: return Color(hex: 0x35D0BA)   // Cyan/Teal – wie „REM"
-        case .light: return Color(hex: 0x5B8CFF) // klares Blau – wie „Leicht"
-        case .deep: return Color(hex: 0x6B4BE0)  // sattes Lila – wie „Tief"
+        case .awake: return Color(light: 0xD0324F, dark: 0xF2617A) // Koralle/Rot – wie „Wach"
+        case .rem: return Color(light: 0x0E8C7D, dark: 0x35D0BA) // Cyan/Teal – wie „REM"
+        case .light: return Color(light: 0x3F74F0, dark: 0x5B8CFF) // klares Blau – wie „Leicht"
+        case .deep: return Color(light: 0x6B4BE0, dark: 0x6B4BE0) // sattes Lila – wie „Tief"
         case .unknown: return textSecondary
         }
     }
@@ -71,15 +86,25 @@ enum Theme {
     }
 }
 
-extension Color {
-    init(hex: UInt32) {
+extension UIColor {
+    convenience init(hex: UInt32) {
         self.init(
-            .sRGB,
-            red: Double((hex >> 16) & 0xFF) / 255,
-            green: Double((hex >> 8) & 0xFF) / 255,
-            blue: Double(hex & 0xFF) / 255,
-            opacity: 1
+            red: CGFloat((hex >> 16) & 0xFF) / 255,
+            green: CGFloat((hex >> 8) & 0xFF) / 255,
+            blue: CGFloat(hex & 0xFF) / 255,
+            alpha: 1
         )
+    }
+}
+
+extension Color {
+    /// Farbe, die dem hellen bzw. dunklen Erscheinungsbild folgt.
+    init(light: UInt32, dark: UInt32) {
+        self.init(light: UIColor(hex: light), dark: UIColor(hex: dark))
+    }
+
+    init(light: UIColor, dark: UIColor) {
+        self.init(uiColor: UIColor { $0.userInterfaceStyle == .light ? light : dark })
     }
 }
 

@@ -106,7 +106,7 @@ struct TrackMapView: View {
                 .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: hasMoved)
             }
         }
-        .background(Color.black.ignoresSafeArea())
+        .background(Theme.bg.ignoresSafeArea())
         .sheet(isPresented: $showsCalendar) {
             TrackDaySheet(day: day, range: range, span: $span) { go(to: $0) }
         }
@@ -386,6 +386,7 @@ struct TrackMapView: View {
 
 /// Liest die Auswahl selbst, damit Scrubben nicht den ganzen Tab neu berechnet.
 private struct TrackMapLayer: View {
+    @Environment(\.colorScheme) private var colorScheme
     let scene: TrackScene?
     let metric: TrackMetric
     let selection: TrackSelection
@@ -399,6 +400,7 @@ private struct TrackMapLayer: View {
         TrackMapCanvas(
             scene: scene,
             metric: metric,
+            isDark: colorScheme == .dark,
             pick: selection.pick,
             isScrubbing: selection.isScrubbing,
             obscured: obscured,
@@ -458,7 +460,7 @@ private struct TrackDaySheet: View {
         .tint(Theme.teal)
         .presentationDetents([.height(480), .large])
         .presentationDragIndicator(.visible)
-        .preferredColorScheme(.dark)
+        .presentationBackground(Theme.panel)
     }
 
     private var bounds: ClosedRange<Date> {

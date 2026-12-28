@@ -12,7 +12,7 @@ struct RootView: View {
                 OnboardingView()
             }
         }
-        .preferredColorScheme(.dark)
+        .background(AppearanceApplier(appearance: model.appearance))
         .tint(Theme.teal)
         .sheet(isPresented: Binding(
             get: { model.journalPromptDay != nil },
@@ -41,7 +41,7 @@ struct MainTabs: View {
             SettingsView()
                 .tabItem { Label(model.loc("Mehr", "More"), systemImage: "gearshape.fill") }
         }
-        .toolbarBackground(Theme.bg, for: .tabBar)
+        .toolbarBackground(Theme.bar, for: .tabBar)
         .toolbarBackground(.visible, for: .tabBar)
     }
 }

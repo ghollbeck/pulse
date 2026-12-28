@@ -5,6 +5,7 @@ import SwiftUI
 struct TrackMapCanvas: UIViewRepresentable {
     let scene: TrackScene?
     let metric: TrackMetric
+    let isDark: Bool
     let pick: TrackPick?
     let isScrubbing: Bool
     /// Fläche, die Kapsel und Panel verdecken.
@@ -45,7 +46,7 @@ final class TrackMapHost: UIView {
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        backgroundColor = .black
+        backgroundColor = UIColor(Theme.bg)
         addSubview(map)
     }
 
@@ -95,17 +96,18 @@ private final class TrackPlaceAnnotation: MKPointAnnotation {
 
 private final class TrackMarkerAnnotation: MKPointAnnotation {}
 
-/// Runder Punkt mit dunklem Ring für einen Aufenthalt.
+/// Runder Punkt mit Ring in Kartenfarbe für einen Aufenthalt.
 private final class TrackPlaceView: MKAnnotationView {
-    func show(_ place: TrackPlace, metric: TrackMetric) {
+    func show(_ place: TrackPlace, metric: TrackMetric, isDark: Bool) {
         // 9 pt für einen kurzen Halt, 18 pt ab etwa acht Stunden.
         let size = 9 + 9 * CGFloat(min(1, (place.minutes / 480).squareRoot()))
         bounds = CGRect(x: 0, y: 0, width: size + 4, height: size + 4)
         layer.cornerRadius = bounds.width / 2
         layer.borderWidth = 2
-        layer.borderColor = UIColor(white: 0.04, alpha: 1).cgColor
+        layer.borderColor = UIColor(white: isDark ? 0.04 : 1, alpha: 1).cgColor
         let level = metric == .pulse ? place.pulseLevel : nil
-        backgroundColor = level.map { TrackRamp.uiColor($0, .pulse) } ?? TrackRamp.neutral
+        backgroundColor = level.map { TrackRamp.uiColor($0, .pulse, isDark: isDark) }
+            ?? TrackRamp.neutral(isDark: isDark)
     }
 }
 
@@ -152,6 +154,8 @@ extension TrackMapCanvas {
         private var sceneID: UUID?
         private var shownKey: String?
         private var metric: TrackMetric?
+        private var isDark: Bool?
+        private var dim: TrackDim?
         private var layer: TrackLayer?
         private var fading: TrackLayer?
         private var fadeLink: CADisplayLink?
@@ -177,21 +181,12 @@ extension TrackMapCanvas {
             configuration.pointOfInterestFilter = .excludingAll
             configuration.showsTraffic = false
             map.preferredConfiguration = configuration
-            map.overrideUserInterfaceStyle = .dark
             map.showsCompass = false
             map.showsScale = false
             map.isPitchEnabled = false
             map.isRotateEnabled = false
             map.insetsLayoutMarginsFromSafeArea = false
             map.delegate = self
-
-            // Nimmt der Karte das Grau, damit die Linie die einzige Lichtquelle ist.
-            let world = MKMapRect.world
-            let corners = [
-                MKMapPoint(x: world.minX, y: world.minY), MKMapPoint(x: world.maxX, y: world.minY),
-                MKMapPoint(x: world.maxX, y: world.maxY), MKMapPoint(x: world.minX, y: world.maxY),
-            ]
-            map.addOverlay(TrackDim(points: corners, count: corners.count), level: .aboveRoads)
 
             let tap = UITapGestureRecognizer(target: self, action: #selector(tapped))
             let pan = UIPanGestureRecognizer(target: self, action: #selector(moved))
@@ -218,24 +213,48 @@ extension TrackMapCanvas {
 
             let sceneChanged = sceneID != new.scene?.id
             let metricChanged = metric != new.metric
-            if sceneChanged || metricChanged {
-                let isLiveUpdate = !metricChanged && shownKey != nil && shownKey == new.scene?.frameKey
+            let styleChanged = isDark != new.isDark
+            if styleChanged {
+                isDark = new.isDark
+                applyStyle(isDark: new.isDark)
+            }
+            if sceneChanged || metricChanged || styleChanged {
+                let isLiveUpdate = !metricChanged && !styleChanged && shownKey != nil && shownKey == new.scene?.frameKey
                 shownKey = new.scene?.frameKey
                 sceneID = new.scene?.id
                 metric = new.metric
-                install(new.scene, metric: new.metric, isLiveUpdate: isLiveUpdate, animated: !new.reduceMotion)
-                showPlaces(new.scene?.places ?? [], metric: new.metric, animated: !sceneChanged && !new.reduceMotion)
+                install(new.scene, metric: new.metric, isDark: new.isDark, isLiveUpdate: isLiveUpdate, animated: !new.reduceMotion && !styleChanged)
+                showPlaces(new.scene?.places ?? [], metric: new.metric, isDark: new.isDark, animated: !sceneChanged && !new.reduceMotion)
             }
             showMarker(new)
             updateCamera(new)
         }
 
+        /// Kacheln und Dämpfung. Die Linien baut `install` in den passenden Farben neu.
+        private func applyStyle(isDark: Bool) {
+            guard let map else { return }
+            map.overrideUserInterfaceStyle = isDark ? .dark : .light
+            if let dim { map.removeOverlay(dim) }
+            dim = nil
+            // Nimmt der dunklen Karte das Grau, damit die Linie die einzige
+            // Lichtquelle ist. Die helle Karte ist schon ruhig genug.
+            guard isDark else { return }
+            let world = MKMapRect.world
+            let corners = [
+                MKMapPoint(x: world.minX, y: world.minY), MKMapPoint(x: world.maxX, y: world.minY),
+                MKMapPoint(x: world.maxX, y: world.maxY), MKMapPoint(x: world.minX, y: world.maxY),
+            ]
+            let overlay = TrackDim(points: corners, count: corners.count)
+            map.insertOverlay(overlay, at: 0, level: .aboveRoads)
+            dim = overlay
+        }
+
         // MARK: Linien
 
-        private func install(_ scene: TrackScene?, metric: TrackMetric, isLiveUpdate: Bool, animated: Bool) {
+        private func install(_ scene: TrackScene?, metric: TrackMetric, isDark: Bool, isLiveUpdate: Bool, animated: Bool) {
             guard let map else { return }
             finishFade()
-            let incoming = Self.makeLayer(scene, metric: metric)
+            let incoming = Self.makeLayer(scene, metric: metric, isDark: isDark)
             let outgoing = layer
             layer = incoming
 
@@ -300,7 +319,7 @@ extension TrackMapCanvas {
 
         private static func ease(_ x: Double) -> Double { x * x * (3 - 2 * x) }
 
-        private static func makeLayer(_ scene: TrackScene?, metric: TrackMetric) -> TrackLayer {
+        private static func makeLayer(_ scene: TrackScene?, metric: TrackMetric, isDark: Bool) -> TrackLayer {
             let layer = TrackLayer()
             guard let scene, let lines = scene.lines[metric] else { return layer }
 
@@ -313,7 +332,7 @@ extension TrackMapCanvas {
                 polyline.baseAlpha = alpha
                 polyline.layer = layer
                 if style != .neutral {
-                    polyline.colors = line.points.map { TrackRamp.uiColor($0.level ?? 0, metric) }
+                    polyline.colors = line.points.map { TrackRamp.uiColor($0.level ?? 0, metric, isDark: isDark) }
                     polyline.locations = line.locations.map { CGFloat($0) }
                 }
                 return polyline
@@ -349,7 +368,7 @@ extension TrackMapCanvas {
             let renderer: MKPolylineRenderer
             if line.style == .neutral {
                 renderer = MKPolylineRenderer(polyline: line)
-                renderer.strokeColor = TrackRamp.neutral
+                renderer.strokeColor = TrackRamp.neutral(isDark: isDark ?? true)
             } else {
                 let gradient = MKGradientPolylineRenderer(polyline: line)
                 gradient.setColors(line.colors, locations: line.locations)
@@ -365,7 +384,7 @@ extension TrackMapCanvas {
 
         // MARK: Orte und Markierung
 
-        private func showPlaces(_ places: [TrackPlace], metric: TrackMetric, animated: Bool) {
+        private func showPlaces(_ places: [TrackPlace], metric: TrackMetric, isDark: Bool, animated: Bool) {
             guard let map else { return }
             if placeAnnotations.map(\.place) != places {
                 map.removeAnnotations(placeAnnotations)
@@ -380,7 +399,7 @@ extension TrackMapCanvas {
             }
             UIView.animate(withDuration: animated ? 0.35 : 0) {
                 for annotation in self.placeAnnotations {
-                    (map.view(for: annotation) as? TrackPlaceView)?.show(annotation.place, metric: metric)
+                    (map.view(for: annotation) as? TrackPlaceView)?.show(annotation.place, metric: metric, isDark: isDark)
                 }
             }
         }
@@ -413,8 +432,8 @@ extension TrackMapCanvas {
 
         private func markerColor(_ canvas: TrackMapCanvas) -> UIColor {
             guard let value = canvas.pick?.value(for: canvas.metric),
-                  let scale = canvas.scene?.scales[canvas.metric] else { return TrackRamp.neutral }
-            return TrackRamp.uiColor(scale.position(value), canvas.metric)
+                  let scale = canvas.scene?.scales[canvas.metric] else { return TrackRamp.neutral(isDark: canvas.isDark) }
+            return TrackRamp.uiColor(scale.position(value), canvas.metric, isDark: canvas.isDark)
         }
 
         func mapView(_ mapView: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
@@ -425,7 +444,7 @@ extension TrackMapCanvas {
                 view.isEnabled = false
                 view.displayPriority = .required
                 view.zPriority = .min
-                view.show(annotation.place, metric: current?.metric ?? .pulse)
+                view.show(annotation.place, metric: current?.metric ?? .pulse, isDark: current?.isDark ?? true)
                 return view
             }
             if let annotation = annotation as? TrackMarkerAnnotation {

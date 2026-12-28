@@ -23,7 +23,11 @@ struct SectionCard<Content: View>: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Theme.card))
+        .background(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(Theme.card)
+                .strokeBorder(Theme.stroke, lineWidth: 0.5)
+        )
     }
 }
 
@@ -50,7 +54,7 @@ struct RingGauge<Center: View>: View {
 }
 
 /// 270°-Bogen für die Strain-Skala (0–21). `marker` (0–1) zeichnet einen
-/// weißen Ziel-Strich auf den Bogen (wie Whoops Strain Target).
+/// Ziel-Strich in Textfarbe auf den Bogen (wie Whoops Strain Target).
 struct ArcGauge<Center: View>: View {
     var fraction: Double // 0–1
     var color: Color
@@ -72,7 +76,7 @@ struct ArcGauge<Center: View>: View {
                 GeometryReader { geo in
                     let radius = min(geo.size.width, geo.size.height) / 2
                     Capsule()
-                        .fill(Color.white.opacity(0.9))
+                        .fill(Theme.textPrimary.opacity(0.9))
                         .frame(width: 3, height: lineWidth + 8)
                         .position(x: geo.size.width / 2, y: geo.size.height / 2 - radius)
                         // 12-Uhr-Position → Startpunkt (135°) + Anteil des 270°-Bogens.
@@ -358,7 +362,7 @@ struct JournalPromptSheet: View {
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 14)
                             .background(RoundedRectangle(cornerRadius: 14).fill(Theme.teal))
-                            .foregroundStyle(Color.black)
+                            .foregroundStyle(Theme.onAccent)
                     }
                     .padding(.top, 6)
                 }
@@ -369,7 +373,6 @@ struct JournalPromptSheet: View {
             .navigationBarTitleDisplayMode(.inline)
         }
         .presentationDetents([.medium, .large])
-        .preferredColorScheme(.dark)
     }
 }
 

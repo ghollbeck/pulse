@@ -221,9 +221,9 @@ struct TrackCard: View {
                 } label: {
                     Text(button)
                         .font(.headline)
-                        .foregroundStyle(Color.black)
+                        .foregroundStyle(Theme.bg)
                         .frame(maxWidth: .infinity, minHeight: 50)
-                        .background(Capsule().fill(Color.white))
+                        .background(Capsule().fill(Theme.textPrimary))
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
@@ -275,7 +275,7 @@ private struct TrackReadout: View {
                         .foregroundStyle(Theme.textSecondary)
                         .padding(.horizontal, 7)
                         .padding(.vertical, 2)
-                        .background(Capsule().fill(Color.white.opacity(0.1)))
+                        .background(Capsule().fill(Theme.textPrimary.opacity(0.1)))
                 }
             }
         }
@@ -312,9 +312,9 @@ private struct TrackStripView: View {
                                 Rectangle().frame(width: width * CGFloat(fraction))
                             }
                         Capsule()
-                            .fill(Color.white)
+                            .fill(Theme.textPrimary)
                             .frame(width: 2, height: height + 8)
-                            .shadow(color: .black.opacity(0.5), radius: 3)
+                            .shadow(color: Theme.bg.opacity(0.5), radius: 3)
                             .offset(x: width * CGFloat(fraction) - 1)
                     }
                 }
@@ -387,7 +387,7 @@ private struct TrackBars: View, Equatable {
             let width = pitch * 0.6
             for (index, bar) in bars.enumerated() {
                 var height: CGFloat = 3
-                var color = Color.white.opacity(0.2)
+                var color = Theme.textPrimary.opacity(0.2)
                 switch bar {
                 case .gap:
                     continue
