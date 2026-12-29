@@ -55,7 +55,7 @@ final class CalendarModel {
     @ObservationIgnored private var days: [String: DayRecord] = [:]
     @ObservationIgnored private var impactTask: Task<Void, Never>?
 
-    /// So weit reichen Termine zurück; der Puls selbst nur 28 Tage.
+    /// So weit reichen Termine zurück.
     private static let daysBack = 366
 
     var isConnected: Bool { source != nil }

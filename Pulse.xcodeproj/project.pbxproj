@@ -32,6 +32,7 @@
 		3663F574FB938BB03103BFCB /* Stats.swift in Sources */ = {isa = PBXBuildFile; fileRef = 491374AA030D97B9F78136C9 /* Stats.swift */; };
 		38A676CCED665F25CCC1EB79 /* SleepEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB7F9DC4414E2D205F93F472 /* SleepEngine.swift */; };
 		39D2A69D615FFE8E8126EA73 /* TrackLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11476430AE2752756B04D719 /* TrackLoader.swift */; };
+		39E460FD4636C914C1193A5F /* SampleArchive.swift in Sources */ = {isa = PBXBuildFile; fileRef = E441A7473DE4B474DDB37B7D /* SampleArchive.swift */; };
 		3B5A925F694AA781FF4C318B /* OverviewDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B00016197AC3A939C45C072 /* OverviewDetailView.swift */; };
 		42CFB70231D15479D9CCACD1 /* ChatMarkdown.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41B40A9B62F6F4D3DDC8C4D5 /* ChatMarkdown.swift */; };
 		434B5FEBB7EB488928ACA955 /* CalendarViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2BFFF02B0558F29B8B4E3527 /* CalendarViews.swift */; };
@@ -119,6 +120,7 @@
 		ED9EF59191B866E0E01E9F34 /* MapSettingsSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99F9C0E0CFA54AE35206B627 /* MapSettingsSection.swift */; };
 		EE3C3B863D563A938028499B /* TrackAnalyzer.swift in Sources */ = {isa = PBXBuildFile; fileRef = C433CCD359765A84CA26B424 /* TrackAnalyzer.swift */; };
 		F1ABF7BAB79C5AD2D86B9B9E /* TrendsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C1D271C269F20FB33EF4875 /* TrendsView.swift */; };
+		F27A5F941F244C82F6F34F7D /* PulseHistogram.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6FA703DF3CB7DCC6631917E6 /* PulseHistogram.swift */; };
 		F773463D4535656B27CA7479 /* CoachDataTools.swift in Sources */ = {isa = PBXBuildFile; fileRef = F649FEB8691BCC50BBDDF165 /* CoachDataTools.swift */; };
 		F96811EEEE530A1895B4457E /* CoachSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEBA6FE436133F4055EAA263 /* CoachSnapshot.swift */; };
 		FA60A10A4C2B40A0FFA169F1 /* WidgetBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 315207469E6BFA6F5FCD2B24 /* WidgetBridge.swift */; };
@@ -212,6 +214,7 @@
 		684C00FDD100514CFAE99548 /* CoachMarkdownView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachMarkdownView.swift; sourceTree = "<group>"; };
 		68989B1A7E3EAB4984336278 /* TrackStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackStore.swift; sourceTree = "<group>"; };
 		6B00016197AC3A939C45C072 /* OverviewDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverviewDetailView.swift; sourceTree = "<group>"; };
+		6FA703DF3CB7DCC6631917E6 /* PulseHistogram.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PulseHistogram.swift; sourceTree = "<group>"; };
 		73135A5B728A1B5E74B2EF70 /* BodyBatteryEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BodyBatteryEngine.swift; sourceTree = "<group>"; };
 		754E7BAD3AC2192B8C6529A1 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		7815A8398AD4E34260EBFDBF /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
@@ -266,6 +269,7 @@
 		DD6FFC72C06EBA6B4954179D /* ResponsesClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResponsesClient.swift; sourceTree = "<group>"; };
 		E0ABD60D8D81744704329291 /* JSONValue.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JSONValue.swift; sourceTree = "<group>"; };
 		E3F9D857B45330D5183949EC /* ChartMetrics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChartMetrics.swift; sourceTree = "<group>"; };
+		E441A7473DE4B474DDB37B7D /* SampleArchive.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SampleArchive.swift; sourceTree = "<group>"; };
 		E5AF890CC9A98AA8775590C5 /* ChartSeries.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChartSeries.swift; sourceTree = "<group>"; };
 		E69451E7721F715968D044D7 /* SyncEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncEngine.swift; sourceTree = "<group>"; };
 		E7F3F9A865EC7B28E6E09AEE /* ChatGPTSignIn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatGPTSignIn.swift; sourceTree = "<group>"; };
@@ -457,6 +461,7 @@
 				5FE9F9906ED3D0642B14A78F /* AgeEngine.swift */,
 				C15BE4A5649F7868205DF9A4 /* HealthMonitor.swift */,
 				502C4A59F2728FB8E7A9C34F /* IntradaySeries.swift */,
+				6FA703DF3CB7DCC6631917E6 /* PulseHistogram.swift */,
 				09EC24598F0BAC1D376F5AD8 /* RecoveryEngine.swift */,
 				AB7F9DC4414E2D205F93F472 /* SleepEngine.swift */,
 				491374AA030D97B9F78136C9 /* Stats.swift */,
@@ -488,6 +493,7 @@
 				3DA57AA4C7C8C2A1127BAEC0 /* Language.swift */,
 				895376FBBDD366114CEE92ED /* MetricsStore.swift */,
 				C0B58F4D6CFB8CD7BFBF8591 /* Models.swift */,
+				E441A7473DE4B474DDB37B7D /* SampleArchive.swift */,
 			);
 			path = Models;
 			sourceTree = "<group>";
@@ -776,11 +782,13 @@
 				1FCAF475EDFE683BCADEE7A8 /* OvernightHRVCard.swift in Sources */,
 				3B5A925F694AA781FF4C318B /* OverviewDetailView.swift in Sources */,
 				FFFF9D3D8DA18F8EEC886614 /* PulseApp.swift in Sources */,
+				F27A5F941F244C82F6F34F7D /* PulseHistogram.swift in Sources */,
 				615B138B3D2D44E5EDB16214 /* RecoveryDetailView.swift in Sources */,
 				FD9920AE7B13545DD789281C /* RecoveryEngine.swift in Sources */,
 				8CF79150F28ECFCD108FD68C /* ResponsesClient.swift in Sources */,
 				BD97DCCA139ABD7624D298D9 /* RootView.swift in Sources */,
 				6EF9A8B6EBFB4EF91D5D0EA9 /* SSEParser.swift in Sources */,
+				39E460FD4636C914C1193A5F /* SampleArchive.swift in Sources */,
 				7A661333AFE517CFACF23E33 /* SettingsView.swift in Sources */,
 				C1B0639E080FBE55D5B39D70 /* ShareCards.swift in Sources */,
 				8B51D72E85E4E170757ED6D0 /* SleepDetailView.swift in Sources */,
@@ -888,7 +896,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 7;
+				CURRENT_PROJECT_VERSION = 8;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = 8G43MM2B7H;
 				ENABLE_NS_ASSERTIONS = NO;
@@ -1007,7 +1015,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 7;
+				CURRENT_PROJECT_VERSION = 8;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = 8G43MM2B7H;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;

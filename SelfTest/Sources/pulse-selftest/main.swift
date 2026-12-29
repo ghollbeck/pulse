@@ -715,9 +715,11 @@ check(HealthAPIClient.retryDelay(attempt: 0, retryAfterHeader: "120") == 60, "Re
 let oldKey = DayKey.addDays(DayKey.today(), -3)
 var oldFull = DayRecord(date: oldKey)
 oldFull.hrSamples = [HRSample(t: DayKey.date(from: oldKey)!, bpm: 60)]
+oldFull.hrVersion = DayRecord.currentHRVersion
 oldFull.hrSyncedAt = Date() // nach Tagesende geprüft
 check(SyncEngine.isIntradayComplete(oldFull, dayKey: oldKey), "Alter Tag mit Daten, nach Tagesende geprüft → übersprungen")
 var oldEmpty = DayRecord(date: oldKey)
+oldEmpty.hrVersion = DayRecord.currentHRVersion
 oldEmpty.hrSyncedAt = Date() // leer, aber geprüft
 check(SyncEngine.isIntradayComplete(oldEmpty, dayKey: oldKey), "Alter LEERER Tag, einmal geprüft → wird NICHT erneut geladen")
 let yesterdayKey = DayKey.addDays(DayKey.today(), -1)
@@ -1117,6 +1119,7 @@ let historyCheck = reloaded.history(before: sortedKeys.last!, days: 30)
 check(historyCheck.count == 30, "history(before:) liefert 30 Tage")
 try? FileManager.default.removeItem(at: tempDir)
 
+runHistoryTests()
 runChartTests()
 runCalendarTests()
 

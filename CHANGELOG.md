@@ -8,6 +8,8 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- **Full history**: loads everything Google Health still has, in the background of the first sync,
+  and keeps it. *More → History* shows how far each kind of data reaches back.
 - **Backup of everything**: routes, 5-minute stress and Body Battery, step timing, journal and
   calendar events go into the private GitHub backup, each with its own switch.
 - **Vitals under the names Garmin uses**: Training Readiness, Body Battery, Stress, HRV Status,

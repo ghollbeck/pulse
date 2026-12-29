@@ -39,6 +39,14 @@ public struct SyncOutcome: Sendable {
     }
 }
 
+public struct HistoryChunk: Sendable {
+    public let days: [String: DayRecord]
+    public let daysWithData: Int
+    /// Netz oder Anmeldung: hier später weitermachen.
+    public let failed: Bool
+    public let log: [SyncLogEntry]
+}
+
 /// Orchestriert alle API-Abrufe für ein Zeitfenster. Jede Metrik wird isoliert
 /// geladen — ein Fehler (z.B. ein noch nicht verfügbarer Datentyp) blockiert
 /// die übrigen Metriken nicht, sondern landet nur im Sync-Log.
@@ -72,18 +80,20 @@ public final class SyncEngine: @unchecked Sendable {
     public func syncDailyMetrics(
         existingDays: [String: DayRecord],
         daysBack: Int,
+        endingAt endKey: String? = nil,
         progress: (@Sendable (SyncProgress) -> Void)? = nil
     ) async -> SyncOutcome {
         var days = existingDays
         var log: [SyncLogEntry] = []
         var profile: UserProfile?
 
-        let todayKey = DayKey.today()
+        // Für den Verlauf endet das Fenster an einem früheren Tag.
+        let todayKey = min(endKey ?? DayKey.today(), DayKey.today())
         let startKey = DayKey.addDays(todayKey, -(max(1, daysBack) - 1))
         guard let windowStart = DayKey.date(from: startKey) else {
             return SyncOutcome(updatedDays: days, log: [SyncLogEntry(metric: "Sync", detail: "Ungültiges Zeitfenster", isError: true)], profile: nil)
         }
-        let windowEnd = Date()
+        let windowEnd = min(Date(), DayKey.date(from: DayKey.addDays(todayKey, 1)) ?? Date())
         let syncStamp = Date()
 
         func note(_ metric: String, _ detail: String, error: Bool = false) {
@@ -343,25 +353,25 @@ public final class SyncEngine: @unchecked Sendable {
     ///   getragene Vergangenheitstage bei jedem Sync erneut abgefragt.
     public static func isIntradayComplete(_ record: DayRecord?, dayKey: String) -> Bool {
         if dayKey >= DayKey.addDays(DayKey.today(), -1) { return false }
-        guard let record, let hrSyncedAt = record.hrSyncedAt,
+        guard let record, record.hrVersion == DayRecord.currentHRVersion, let hrSyncedAt = record.hrSyncedAt,
               let dayStart = DayKey.date(from: dayKey) else { return false }
         return hrSyncedAt >= dayStart.addingTimeInterval(24 * 3600)
     }
 
-    /// Phase 2: lädt die Intraday-HF fehlender Tage — bis zu `maxConcurrent`
-    /// Tage parallel (je Tag viele paginierte Requests, deshalb der Engpass).
+    /// Phase 2: lädt den Minutenpuls fehlender Tage, bis zu `maxConcurrent`
+    /// Abschnitte von sechs Tagen parallel.
     public func syncIntradayHeartRate(
         existingDays: [String: DayRecord],
         hrDaysBack: Int,
-        maxConcurrent: Int = 4,
+        endingAt endKey: String? = nil,
+        maxConcurrent: Int = 3,
         progress: (@Sendable (SyncProgress) -> Void)? = nil
     ) async -> SyncOutcome {
         var days = existingDays
         var log: [SyncLogEntry] = []
-        let todayKey = DayKey.today()
+        let todayKey = min(endKey ?? DayKey.today(), DayKey.today())
         let startKey = DayKey.addDays(todayKey, -(max(1, hrDaysBack) - 1))
         let syncStamp = Date()
-        let windowEnd = Date()
 
         let allKeys = DayKey.keys(from: startKey, to: todayKey)
         let keysToLoad = allKeys.filter { !Self.isIntradayComplete(days[$0], dayKey: $0) }
@@ -381,57 +391,48 @@ public final class SyncEngine: @unchecked Sendable {
         var done = 0
         var firstError: String?
 
-        await withTaskGroup(of: (String, Result<[SamplePoint], Error>).self) { group in
-            @Sendable func fetchDay(_ key: String) async -> (String, Result<[SamplePoint], Error>) {
-                guard let dayStart = DayKey.date(from: key) else { return (key, .success([])) }
-                let dayEnd = min(dayStart.addingTimeInterval(24 * 3600), windowEnd)
-                guard dayEnd > dayStart else { return (key, .success([])) }
-                do {
-                    let samples = try await client.fetchSamples(
-                        type: "heart-rate",
-                        payloadKey: "heartRate",
-                        valueKeys: ["beatsPerMinute", "bpm", "value"],
-                        start: dayStart,
-                        end: dayEnd
-                    )
-                    return (key, .success(samples))
-                } catch {
-                    return (key, .failure(error))
-                }
+        await withTaskGroup(of: [(String, Result<[HRSample], Error>)].self) { group in
+            var iterator = Self.spans(keysToLoad).makeIterator()
+            func next() {
+                guard let span = iterator.next() else { return }
+                // Uhr getragen, aber kein Puls im Rollup: dann die Einzelwerte fragen.
+                let worn = Set(span.filter { key in
+                    guard let day = days[key] else { return false }
+                    return day.restingHR != nil || day.hrvSamples?.isEmpty == false || !day.workouts.isEmpty
+                        || day.sleepSessions.contains { !$0.stages.isEmpty }
+                })
+                group.addTask { await Self.fetch(span, worn: worn, client: client, now: syncStamp) }
             }
-
-            var iterator = keysToLoad.makeIterator()
-            for _ in 0..<min(maxConcurrent, keysToLoad.count) {
-                if let key = iterator.next() {
-                    group.addTask { await fetchDay(key) }
-                }
-            }
-            for await (key, result) in group {
-                switch result {
-                case .success(let samples):
-                    var record = days[key] ?? DayRecord(date: key)
-                    if !samples.isEmpty {
-                        record.hrSamples = Self.removeSpikes(Self.downsampleToMinutes(samples))
-                        record.syncedAt = syncStamp
-                        loaded += 1
+            for _ in 0..<maxConcurrent { next() }
+            for await results in group {
+                for (key, result) in results {
+                    switch result {
+                    case .success(let samples):
+                        done += 1
+                        if samples.isEmpty, days[key] == nil { continue }
+                        var record = days[key] ?? DayRecord(date: key)
+                        // Eine dünnere Antwort ersetzt keinen volleren Tag.
+                        if !samples.isEmpty, samples.count * 10 >= record.hrSamples.count * 9 {
+                            record.hrSamples = samples
+                            record.syncedAt = syncStamp
+                            loaded += 1
+                        }
+                        // Auch leere Tage stempeln, damit sie nicht bei jedem Sync
+                        // erneut abgefragt werden (heute/gestern laufen immer).
+                        record.hrSyncedAt = syncStamp
+                        record.hrVersion = DayRecord.currentHRVersion
+                        days[key] = record
+                    case .failure(let error):
+                        done += 1
+                        failed += 1
+                        if firstError == nil { firstError = Self.describe(error) }
                     }
-                    // Auch leere Tage stempeln → vergangene, nie getragene Tage
-                    // werden nicht bei jedem Sync erneut abgefragt (heute/gestern
-                    // laufen ohnehin immer, siehe isIntradayComplete).
-                    record.hrSyncedAt = syncStamp
-                    days[key] = record
-                case .failure(let error):
-                    failed += 1
-                    if firstError == nil { firstError = Self.describe(error) }
                 }
-                done += 1
                 progress?(SyncProgress(
                     message: "Herzfrequenz laden… (\(done)/\(keysToLoad.count) Tage)",
                     fraction: Double(done) / Double(keysToLoad.count)
                 ))
-                if let key = iterator.next() {
-                    group.addTask { await fetchDay(key) }
-                }
+                next()
             }
         }
 
@@ -461,6 +462,73 @@ public final class SyncEngine: @unchecked Sendable {
 
         progress?(SyncProgress(message: "Fertig", fraction: 1))
         return SyncOutcome(updatedDays: days, log: log, profile: nil)
+    }
+
+    /// Fasst aufeinanderfolgende Tage zu Anfragen zusammen, die neuesten zuerst.
+    public static func spans(_ keys: [String], length: Int = HealthAPIClient.rollupDays) -> [[String]] {
+        var result: [[String]] = []
+        for key in keys.sorted() {
+            if let last = result.last, last.count < length, DayKey.addDays(last[last.count - 1], 1) == key {
+                result[result.count - 1].append(key)
+            } else {
+                result.append([key])
+            }
+        }
+        return result.reversed()
+    }
+
+    private static func fetch(
+        _ keys: [String], worn: Set<String>, client: HealthAPIClient, now: Date
+    ) async -> [(String, Result<[HRSample], Error>)] {
+        guard let first = keys.first, let last = keys.last, let start = DayKey.date(from: first),
+              let after = DayKey.date(from: DayKey.addDays(last, 1)) else { return [] }
+        var byDay: [String: [HRSample]]?
+        // Ein Fehler hier ist nicht das Ende: Die Einzelwerte entscheiden.
+        if let minutes = try? await client.fetchHeartRateMinutes(start: start, end: min(after, now)) {
+            byDay = Dictionary(grouping: minutes) { DayKey.string(from: $0.t) }
+        }
+        var results: [(String, Result<[HRSample], Error>)] = []
+        for key in keys {
+            if let byDay {
+                let samples = byDay[key] ?? []
+                if !samples.isEmpty || !worn.contains(key) {
+                    results.append((key, .success(removeSpikes(samples))))
+                    continue
+                }
+            }
+            guard let dayStart = DayKey.date(from: key), let next = DayKey.date(from: DayKey.addDays(key, 1)),
+                  min(next, now) > dayStart else { continue }
+            do {
+                let samples = try await client.fetchSamples(
+                    type: "heart-rate",
+                    payloadKey: "heartRate",
+                    valueKeys: ["beatsPerMinute", "bpm", "value"],
+                    start: dayStart,
+                    end: min(next, now)
+                )
+                results.append((key, .success(removeSpikes(downsampleToMinutes(samples)))))
+            } catch {
+                results.append((key, .failure(error)))
+            }
+        }
+        return results
+    }
+
+    // MARK: - Ganzer Verlauf
+
+    /// Ein Abschnitt des Verlaufs: `days` Tage bis `endKey`.
+    public func syncHistory(
+        existingDays: [String: DayRecord], endingAt endKey: String, days count: Int,
+        progress: (@Sendable (Double) -> Void)? = nil
+    ) async -> HistoryChunk {
+        let daily = await syncDailyMetrics(existingDays: existingDays, daysBack: count, endingAt: endKey) { progress?($0.fraction * 0.6) }
+        let hr = await syncIntradayHeartRate(existingDays: daily.updatedDays, hrDaysBack: count, endingAt: endKey) { progress?(0.6 + $0.fraction * 0.4) }
+        let startKey = DayKey.addDays(endKey, -(count - 1))
+        let found = hr.updatedDays.values.filter { $0.date >= startKey && $0.date <= endKey && $0.hasMeasurements }.count
+        // Profil und einzelne nicht unterstützte Typen dürfen scheitern.
+        let errors = (daily.log + hr.log).filter { $0.isError && $0.metric != "Profil" }
+        let failed = errors.count >= 6 || errors.contains { $0.metric == "Herzfrequenz" }
+        return HistoryChunk(days: hr.updatedDays, daysWithData: found, failed: failed, log: daily.log + hr.log)
     }
 
     // MARK: - Helfer

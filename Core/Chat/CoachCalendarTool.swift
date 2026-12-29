@@ -3,7 +3,7 @@ import Foundation
 /// Termine mit ihrer Wirkung auf den Puls. Titel und Zeiten, sonst nichts.
 struct CalendarEventsTool: CoachTool {
     let name = "get_calendar_events"
-    let description = "The user's calendar events with their heart rate during each event compared with the hours around it: bpm_delta (mean during minus usual), peak, 15 minutes before, and level (calm, raised, high). Use it for questions about meetings, nerves, busy days or what caused stress. null means there were too few readings or a workout or sleep overlapped; heart rate per event exists for about 28 days. A raised heart rate has many causes, so do not claim the user was nervous."
+    let description = "The user's calendar events with their heart rate during each event compared with the hours around it: bpm_delta (mean during minus usual), peak, 15 minutes before, and level (calm, raised, high). Use it for questions about meetings, nerves, busy days or what caused stress. null means there were too few readings or a workout or sleep overlapped; heart rate per event exists only for days with the watch worn. A raised heart rate has many causes, so do not claim the user was nervous."
     let parameters: [CoachParameter] = [
         .startDate, .endDate,
         CoachParameter("sort", .oneOf(["time", "impact"]), "impact: strongest heart rate rise first. null = time.", optional: true),

@@ -168,6 +168,17 @@ enum Fmt {
         return dayTitleFormatter.string(from: date)
     }
 
+    static func dayMonthYear(_ key: String) -> String {
+        guard let date = DayKey.date(from: key) else { return key }
+        return date.formatted(.dateTime.day().month(.abbreviated).year().locale(locale))
+    }
+
+    /// „März 2024“
+    static func monthYear(_ key: String) -> String {
+        guard let date = DayKey.date(from: key) else { return key }
+        return date.formatted(.dateTime.month(.wide).year().locale(locale))
+    }
+
     static func dayShort(_ key: String) -> String {
         guard let date = DayKey.date(from: key) else { return key }
         return dayShortFormatter.string(from: date)
