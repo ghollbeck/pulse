@@ -179,6 +179,8 @@ final class AppModel {
     private(set) var sleepAnalyses: [String: SleepAnalysis] = [:]
     private(set) var recoveryResults: [String: RecoveryResult] = [:]
     private(set) var ageResults: [String: AgeResult] = [:]
+    /// Body Battery, Stress, Trainingsbereitschaft … je Tag, siehe VitalsEngine.
+    private(set) var vitals: [String: VitalsDay] = [:]
     private(set) var journalInsights: [FactorInsight] = []
     /// Observabler Spiegel der Journal-Einträge. JournalStore ist eine normale
     /// Klasse (nicht @Observable) — ohne diesen Spiegel würden Toggles in der
@@ -476,6 +478,11 @@ final class AppModel {
             ages[key] = AgeEngine.compute(dateKey: key, inputs: inputs, language: language)
         }
         ageResults = ages
+        vitals = VitalsEngine.compute(VitalsInputs(
+            days: store.days, sleep: sleepAnalyses, strain: strainResults,
+            recovery: recoveryResults, ages: ages,
+            maxHR: strainConfig.maxHR, age: age, sex: sex
+        ))
 
         if store.days[selectedDayKey] == nil, let last = keys.last {
             selectedDayKey = last
