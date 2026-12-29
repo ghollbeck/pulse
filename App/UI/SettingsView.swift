@@ -20,6 +20,7 @@ struct SettingsView: View {
                     syncSection
                     notificationsSection
                     locationSection
+                    MapSettingsSection()
                     ProfileFields(model: model)
                     calculationSection(model: $model)
                     demoSection
