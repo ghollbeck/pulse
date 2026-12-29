@@ -1120,6 +1120,10 @@ try? FileManager.default.removeItem(at: tempDir)
 runChartTests()
 runCalendarTests()
 
+// MARK: Vitalwerte
+
+runVitalsTests()
+
 // MARK: Ergebnis
 
 print("")
