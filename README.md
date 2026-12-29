@@ -52,7 +52,8 @@ against your own baseline. No server, no subscription, no tracking.
   sticker, rendered on the phone and handed to the system share sheet (Instagram,
   Messages, Save Image). Nothing leaves the app until you pick a target.
 
-All data stays **local on the iPhone** (in Application Support). No account on
+All data stays **local on the iPhone** (in Application Support), with one opt-in exception: the
+coach chat sends health data to OpenAI, only after you agree and only when you send a message. No account on
 any server, no analytics. Recorded routes never leave the phone and are excluded from its
 backup; map images come from Apple Maps, so Apple sees which area you view.
 
