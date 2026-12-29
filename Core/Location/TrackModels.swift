@@ -9,20 +9,18 @@ public struct TrackPoint: Hashable, Sendable {
     public var accuracy: Double
     /// Vom GPS gemessene Geschwindigkeit in m/s, falls gültig.
     public var speed: Double?
+    /// Höhe über dem Meer in Metern; nil bei Wegen aus älteren Versionen und
+    /// wenn das iPhone keine brauchbare Höhe hatte.
+    public var altitude: Double?
 
-    public init(t: Date, lat: Double, lon: Double, accuracy: Double, speed: Double? = nil) {
+    public init(t: Date, lat: Double, lon: Double, accuracy: Double, speed: Double? = nil, altitude: Double? = nil) {
         self.t = t
         self.lat = lat
         self.lon = lon
         self.accuracy = accuracy
         self.speed = speed
+        self.altitude = altitude
     }
-}
-
-/// Wonach die Karte eingefärbt wird.
-public enum TrackMetric: String, CaseIterable, Sendable {
-    case pulse
-    case pace
 }
 
 /// Aufbereiteter Punkt: geglättete Geschwindigkeit, zugeordneter Puls.
@@ -32,13 +30,20 @@ public struct TrackSample: Hashable, Sendable {
     public var lon: Double
     public var speed: Double // m/s, geglättet
     public var bpm: Double?  // nil = Uhr nicht getragen / noch nicht synchronisiert
+    public var altitude: Double? // Meter, geglättet; nil = nicht aufgezeichnet
+    public var slope: Double?    // Steigung in Prozent, bergab negativ
 
-    public init(t: Date, lat: Double, lon: Double, speed: Double, bpm: Double?) {
+    public init(
+        t: Date, lat: Double, lon: Double, speed: Double, bpm: Double?,
+        altitude: Double? = nil, slope: Double? = nil
+    ) {
         self.t = t
         self.lat = lat
         self.lon = lon
         self.speed = speed
         self.bpm = bpm
+        self.altitude = altitude
+        self.slope = slope
     }
 }
 
@@ -72,6 +77,8 @@ public struct TrackStay: Hashable, Identifiable, Sendable {
 
     public var id: Date { start }
     public var minutes: Double { max(0, end.timeIntervalSince(start) / 60) }
+    /// Als Punkt auf der Karte, zum Beginn des Aufenthalts.
+    public var sample: TrackSample { TrackSample(t: start, lat: lat, lon: lon, speed: 0, bpm: bpm) }
 
     public init(lat: Double, lon: Double, start: Date, end: Date, bpm: Double?) {
         self.lat = lat

@@ -5,6 +5,7 @@ import SwiftUI
 struct TrackMapCanvas: UIViewRepresentable {
     let scene: TrackScene?
     let metric: TrackMetric
+    let style: TrackRouteStyle
     let isDark: Bool
     let pick: TrackPick?
     let isScrubbing: Bool
@@ -65,27 +66,63 @@ final class TrackMapHost: UIView {
 
 // MARK: - Overlays und Annotationen
 
-private final class TrackPolyline: MKPolyline {
-    enum Style { case line, thin, neutral, glow }
+/// Aussehen einer Linie, gemeinsam für einzelne und gebündelte Linien.
+private struct TrackStroke {
+    enum Cap { case round, butt }
+    var width: CGFloat
+    var alpha: CGFloat = 1
+    var cap = Cap.round
+}
+
+private protocol TrackLayerOverlay: MKOverlay {
+    /// Gleicher Schlüssel = gleiche Zeichnung, bei neuen Punkten wiederverwendbar.
+    var key: AnyHashable? { get }
+    var stroke: TrackStroke { get }
+    var layer: TrackLayer? { get set }
+}
+
+/// Eine Linie, mit Farbverlauf oder ohne Messwert.
+private final class TrackPolyline: MKPolyline, TrackLayerOverlay {
     struct Key: Hashable {
         var line: TrackLine
         var width: CGFloat
         var alpha: CGFloat
     }
 
-    var key: Key?
-    var style = Style.neutral
+    var key: AnyHashable?
+    var stroke = TrackStroke(width: 5)
+    weak var layer: TrackLayer?
+    /// Leer = einfarbig.
     var colors: [UIColor] = []
     var locations: [CGFloat] = []
-    var width: CGFloat = 5
-    var baseAlpha: CGFloat = 1
-    weak var layer: TrackLayer?
 }
 
-/// Alle Linien einer Szene und Metrik, gemeinsam ein- und ausblendbar.
-private final class TrackLayer {
-    var overlays: [TrackPolyline] = []
+/// Alle Stücke einer Farbe als ein Overlay.
+private final class TrackMultiPolyline: MKMultiPolyline, TrackLayerOverlay {
+    struct Key: Hashable {
+        var group: TrackGeometry.Group
+        var width: CGFloat
+        var alpha: CGFloat
+    }
+
+    var key: AnyHashable?
+    var stroke = TrackStroke(width: 5)
+    weak var layer: TrackLayer?
+    var color = UIColor.gray
+}
+
+/// Alle Linien einer Szene und Messgröße, gemeinsam ein- und ausblendbar.
+private final class TrackLayer: @unchecked Sendable {
+    var overlays: [any TrackLayerOverlay] = []
     var opacity: CGFloat = 1
+}
+
+/// Was gerade gezeichnet ist oder werden soll.
+private struct TrackDrawing: Equatable {
+    var sceneID: UUID
+    var frameKey: String
+    var artwork: TrackArtwork.Key
+    var isDark: Bool
 }
 
 /// Deckt die ganze Karte ab: entweder entfärbend oder abdunkelnd.
@@ -94,23 +131,21 @@ private final class TrackDim: MKPolygon {
 }
 
 private final class TrackPlaceAnnotation: MKPointAnnotation {
-    var place = TrackPlace(lat: 0, lon: 0, minutes: 0, pulseLevel: nil)
+    var place = TrackPlace(lat: 0, lon: 0, minutes: 0, values: [:])
 }
 
 private final class TrackMarkerAnnotation: MKPointAnnotation {}
 
 /// Runder Punkt mit Ring in Kartenfarbe für einen Aufenthalt.
 private final class TrackPlaceView: MKAnnotationView {
-    func show(_ place: TrackPlace, metric: TrackMetric, isDark: Bool) {
+    func show(_ place: TrackPlace, color: UIColor, isDark: Bool) {
         // 9 pt für einen kurzen Halt, 18 pt ab etwa acht Stunden.
         let size = 9 + 9 * CGFloat(min(1, (place.minutes / 480).squareRoot()))
         bounds = CGRect(x: 0, y: 0, width: size + 4, height: size + 4)
         layer.cornerRadius = bounds.width / 2
         layer.borderWidth = 2
         layer.borderColor = UIColor(white: isDark ? 0.04 : 1, alpha: 1).cgColor
-        let level = metric == .pulse ? place.pulseLevel : nil
-        backgroundColor = level.map { TrackRamp.uiColor($0, .pulse, isDark: isDark) }
-            ?? TrackRamp.neutral(isDark: isDark)
+        backgroundColor = color
     }
 }
 
@@ -154,10 +189,16 @@ extension TrackMapCanvas {
         private weak var host: TrackMapHost?
         private var current: TrackMapCanvas?
 
-        private var sceneID: UUID?
-        private var shownKey: String?
-        private var metric: TrackMetric?
         private var isDark: Bool?
+        /// Zuletzt angefordert bzw. auf der Karte.
+        private var requested: TrackDrawing?
+        private var installed: TrackDrawing?
+        private var building: Task<Void, Never>?
+        /// Zweierlogarithmus der Meter je Bildschirmpunkt.
+        private var zoomLevel = 3
+        /// `fit` probiert Ausschnitte aus, die nie zu sehen sind.
+        private var isMeasuring = false
+        private var placesKey: PlacesKey?
         private var dims: [TrackDim] = []
         private var layer: TrackLayer?
         private var fading: TrackLayer?
@@ -172,6 +213,13 @@ extension TrackMapCanvas {
         private var flyRequest = 0
         private var userMoved = false
         private var isFollowingUser = false
+
+        private struct PlacesKey: Equatable {
+            var sceneID: UUID?
+            var metric: TrackMetric
+            var style: TrackRouteStyle
+            var isDark: Bool
+        }
 
         private var map: MKMapView? { host?.map }
 
@@ -202,6 +250,7 @@ extension TrackMapCanvas {
         }
 
         func detach() {
+            building?.cancel()
             fadeLink?.invalidate()
             fadeLink = nil
             map?.showsUserLocation = false
@@ -214,26 +263,23 @@ extension TrackMapCanvas {
 
             if map.showsUserLocation != new.showsUser { map.showsUserLocation = new.showsUser }
 
-            let sceneChanged = sceneID != new.scene?.id
-            let metricChanged = metric != new.metric
-            let styleChanged = isDark != new.isDark
-            if styleChanged {
+            if isDark != new.isDark {
                 isDark = new.isDark
                 applyStyle(isDark: new.isDark)
             }
-            if sceneChanged || metricChanged || styleChanged {
-                let isLiveUpdate = !metricChanged && !styleChanged && shownKey != nil && shownKey == new.scene?.frameKey
-                shownKey = new.scene?.frameKey
-                sceneID = new.scene?.id
-                metric = new.metric
-                install(new.scene, metric: new.metric, isDark: new.isDark, isLiveUpdate: isLiveUpdate, animated: !new.reduceMotion && !styleChanged)
-                showPlaces(new.scene?.places ?? [], metric: new.metric, isDark: new.isDark, animated: !sceneChanged && !new.reduceMotion)
+            let key = PlacesKey(sceneID: new.scene?.id, metric: new.metric, style: new.style, isDark: new.isDark)
+            if key != placesKey {
+                let isSameScene = placesKey?.sceneID == key.sceneID
+                placesKey = key
+                showPlaces(new.scene?.places ?? [], animated: isSameScene && !new.reduceMotion)
             }
             showMarker(new)
+            // Erst der Ausschnitt: er bestimmt, wie fein die Linien sein müssen.
             updateCamera(new)
+            refreshLines()
         }
 
-        /// Kacheln und Dämpfung. Die Linien baut `install` in den passenden Farben neu.
+        /// Kacheln und Dämpfung. Die Linien baut `refreshLines` in den passenden Farben neu.
         private func applyStyle(isDark: Bool) {
             guard let map else { return }
             map.overrideUserInterfaceStyle = isDark ? .dark : .light
@@ -260,20 +306,74 @@ extension TrackMapCanvas {
 
         // MARK: Linien
 
-        private func install(_ scene: TrackScene?, metric: TrackMetric, isDark: Bool, isLiveUpdate: Bool, animated: Bool) {
+        private enum Transition {
+            /// Andere Messgröße oder anderer Zeitraum: überblenden.
+            case fade
+            /// Neue Punkte während der Aufzeichnung: nur Geändertes tauschen.
+            case live
+            /// Dieselben Linien für eine andere Zoomstufe: unauffällig tauschen.
+            case zoom
+            case none
+        }
+
+        /// Baut die Linien abseits des Main Threads, falls sich etwas geändert hat.
+        /// Eine ältere, noch laufende Berechnung wird abgebrochen.
+        private func refreshLines() {
+            guard let current, let scene = current.scene else { return }
+            let wanted = TrackDrawing(
+                sceneID: scene.id,
+                frameKey: scene.frameKey,
+                artwork: TrackArtwork.Key(
+                    metric: current.metric,
+                    style: current.style,
+                    zoomLevel: scene.usesGradient(current.metric, current.style) ? nil : zoomLevel
+                ),
+                isDark: current.isDark
+            )
+            guard wanted != requested else { return }
+            requested = wanted
+            building?.cancel()
+            building = Task.detached(priority: .userInitiated) { [weak self] in
+                guard let artwork = scene.artwork(wanted.artwork) else { return }
+                let layer = Self.makeLayer(artwork, scene: scene, metric: wanted.artwork.metric, isDark: wanted.isDark)
+                guard !Task.isCancelled else { return }
+                await self?.show(layer, for: wanted)
+            }
+        }
+
+        private func show(_ layer: TrackLayer, for drawing: TrackDrawing) {
+            guard drawing == requested else { return }
+            let transition = transition(to: drawing)
+            installed = drawing
+            install(layer, transition)
+        }
+
+        private func transition(to new: TrackDrawing) -> Transition {
+            guard let old = installed else { return current?.reduceMotion == true ? .none : .fade }
+            if old.isDark != new.isDark { return .none }
+            let isSameLook = old.artwork.metric == new.artwork.metric && old.artwork.style == new.artwork.style
+            if isSameLook, old.frameKey == new.frameKey {
+                return old.artwork == new.artwork ? .live : .zoom
+            }
+            return current?.reduceMotion == true ? .none : .fade
+        }
+
+        private func install(_ incoming: TrackLayer, _ transition: Transition) {
             guard let map else { return }
             finishFade()
-            let incoming = Self.makeLayer(scene, metric: metric, isDark: isDark)
             let outgoing = layer
             layer = incoming
 
-            if isLiveUpdate, let outgoing {
-                // Neue Punkte während der Aufzeichnung: nur Geändertes tauschen, ohne Flackern.
-                var reusable: [TrackPolyline.Key: TrackPolyline] = [:]
+            switch transition {
+            case .fade:
+                break
+            case .live:
+                guard let outgoing else { break }
+                var reusable: [AnyHashable: any TrackLayerOverlay] = [:]
                 for overlay in outgoing.overlays {
                     if let key = overlay.key { reusable[key] = overlay }
                 }
-                var added: [TrackPolyline] = []
+                var added: [any TrackLayerOverlay] = []
                 incoming.overlays = incoming.overlays.map { overlay in
                     guard let key = overlay.key, let old = reusable.removeValue(forKey: key) else {
                         added.append(overlay)
@@ -282,17 +382,23 @@ extension TrackMapCanvas {
                     old.layer = incoming
                     return old
                 }
-                let kept = Set(incoming.overlays.map(ObjectIdentifier.init))
+                let kept = Set(incoming.overlays.map { ObjectIdentifier($0) })
                 map.addOverlays(added, level: .aboveRoads)
                 map.removeOverlays(outgoing.overlays.filter { !kept.contains(ObjectIdentifier($0)) })
                 return
-            }
-
-            guard animated, outgoing != nil || !incoming.overlays.isEmpty else {
+            case .zoom:
+                map.addOverlays(incoming.overlays, level: .aboveRoads)
+                // Das Alte bleibt, bis das Neue sicher gezeichnet ist: sonst blitzt die Karte leer auf.
+                let old = outgoing?.overlays ?? []
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak map] in map?.removeOverlays(old) }
+                return
+            case .none:
                 map.addOverlays(incoming.overlays, level: .aboveRoads)
                 if let outgoing { map.removeOverlays(outgoing.overlays) }
                 return
             }
+
+            guard outgoing != nil || !incoming.overlays.isEmpty else { return }
             incoming.opacity = 0.02
             fading = outgoing
             map.addOverlays(incoming.overlays, level: .aboveRoads)
@@ -322,25 +428,35 @@ extension TrackMapCanvas {
         private func setOpacity(_ opacity: Double, of layer: TrackLayer) {
             layer.opacity = CGFloat(opacity)
             for overlay in layer.overlays {
-                map?.renderer(for: overlay)?.alpha = overlay.baseAlpha * layer.opacity
+                map?.renderer(for: overlay)?.alpha = overlay.stroke.alpha * layer.opacity
             }
         }
 
         private static func ease(_ x: Double) -> Double { x * x * (3 - 2 * x) }
 
-        private static func makeLayer(_ scene: TrackScene?, metric: TrackMetric, isDark: Bool) -> TrackLayer {
-            let layer = TrackLayer()
-            guard let scene, let lines = scene.lines[metric] else { return layer }
+        // MARK: Aufbau der Linien (abseits des Main Threads)
 
-            func polyline(_ line: TrackLine, _ style: TrackPolyline.Style, width: CGFloat, alpha: CGFloat) -> TrackPolyline {
+        private nonisolated static func makeLayer(
+            _ artwork: TrackArtwork, scene: TrackScene, metric: TrackMetric, isDark: Bool
+        ) -> TrackLayer {
+            let layer = TrackLayer()
+            layer.overlays = artwork.groups.isEmpty
+                ? gradientOverlays(artwork.lines, metric: metric, isDark: isDark)
+                : groupOverlays(artwork.groups, period: scene.period, metric: metric, isDark: isDark)
+            for overlay in layer.overlays { overlay.layer = layer }
+            return layer
+        }
+
+        /// Ein Tag mit durchgehendem Verlauf.
+        private nonisolated static func gradientOverlays(
+            _ lines: [TrackLine], metric: TrackMetric, isDark: Bool
+        ) -> [any TrackLayerOverlay] {
+            func polyline(_ line: TrackLine, _ stroke: TrackStroke) -> TrackPolyline {
                 let coordinates = line.points.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lon) }
                 let polyline = TrackPolyline(coordinates: coordinates, count: coordinates.count)
-                polyline.key = TrackPolyline.Key(line: line, width: width, alpha: alpha)
-                polyline.style = style
-                polyline.width = width
-                polyline.baseAlpha = alpha
-                polyline.layer = layer
-                if style != .neutral {
+                polyline.key = TrackPolyline.Key(line: line, width: stroke.width, alpha: stroke.alpha)
+                polyline.stroke = stroke
+                if line.isColored {
                     polyline.colors = line.points.map { TrackRamp.uiColor($0.level ?? 0, metric, isDark: isDark) }
                     polyline.locations = line.locations.map { CGFloat($0) }
                 }
@@ -348,22 +464,65 @@ extension TrackMapCanvas {
             }
 
             let walked = lines.filter { $0.isColored && !$0.isTransport }
-            // Zwei Lagen, damit der Schein weich ausläuft. Bei vielen Tagen
-            // würde er nur verschmieren und kostet doppelt.
-            if scene.days.count <= 7 {
-                layer.overlays += walked.map { polyline($0, .glow, width: 20, alpha: 0.09) }
-                layer.overlays += walked.map { polyline($0, .glow, width: 11, alpha: 0.2) }
+            // Zwei Lagen, damit der Schein weich ausläuft.
+            return walked.map { polyline($0, TrackStroke(width: 20, alpha: 0.09, cap: .butt)) }
+                + walked.map { polyline($0, TrackStroke(width: 11, alpha: 0.2, cap: .butt)) }
+                + lines.filter { !$0.isColored }.map {
+                    polyline($0, TrackStroke(width: 2, alpha: $0.isTransport ? 0.55 : 0.8))
+                }
+                + lines.filter { $0.isColored && $0.isTransport }.map { polyline($0, TrackStroke(width: 2.5, alpha: 0.9)) }
+                + walked.map { polyline($0, TrackStroke(width: 5)) }
+        }
+
+        /// Stufen und Überblick: ein Overlay je Farbe, hohe Werte oben.
+        private nonisolated static func groupOverlays(
+            _ groups: [TrackGeometry.Group], period: TrackPeriod, metric: TrackMetric, isDark: Bool
+        ) -> [any TrackLayerOverlay] {
+            // Je mehr Wege übereinander liegen, desto schmaler.
+            let width: CGFloat, thin: CGFloat, faint: CGFloat
+            switch period {
+            case .day: (width, thin, faint) = (5, 2.5, 0.8)
+            case .week: (width, thin, faint) = (4, 2.2, 0.65)
+            case .month: (width, thin, faint) = (3.2, 1.8, 0.5)
+            case .year: (width, thin, faint) = (2.6, 1.5, 0.4)
             }
-            layer.overlays += lines.filter { !$0.isColored }.map {
-                polyline($0, .neutral, width: 2, alpha: $0.isTransport ? 0.55 : 0.8)
+            let lines = Dictionary(uniqueKeysWithValues: groups.map { group in
+                (group.key, group.lines.map { line in
+                    MKPolyline(
+                        coordinates: line.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lon) },
+                        count: line.count
+                    )
+                })
+            })
+            func overlay(_ group: TrackGeometry.Group, _ stroke: TrackStroke) -> TrackMultiPolyline {
+                let overlay = TrackMultiPolyline(lines[group.key] ?? [])
+                overlay.key = TrackMultiPolyline.Key(group: group, width: stroke.width, alpha: stroke.alpha)
+                overlay.stroke = stroke
+                overlay.color = TrackRamp.uiColor(group.key.paint, metric, isDark: isDark)
+                return overlay
             }
-            layer.overlays += lines.filter { $0.isColored && $0.isTransport }.map {
-                polyline($0, .thin, width: 2.5, alpha: 0.9)
+            func isBand(_ group: TrackGeometry.Group) -> Bool {
+                if case .level = group.key.paint { return true } else { return false }
             }
-            layer.overlays += walked.map {
-                polyline($0, .line, width: scene.isSingleDay ? 5 : 3.5, alpha: 1)
+
+            var below: [any TrackLayerOverlay] = []
+            let walked = groups.filter { isBand($0) && !$0.key.isTransport }
+            if period == .day || period == .week {
+                below += walked.map { overlay($0, TrackStroke(width: width * 4, alpha: 0.09, cap: .butt)) }
+                below += walked.map { overlay($0, TrackStroke(width: width * 2.2, alpha: 0.2, cap: .butt)) }
+            } else if !walked.isEmpty {
+                // Bei vielen Wegen verschmiert der Schein; ein Saum trennt sie von der Karte.
+                let casing = TrackMultiPolyline(walked.flatMap { lines[$0.key] ?? [] })
+                casing.stroke = TrackStroke(width: width + 2, alpha: 0.6)
+                casing.color = TrackRamp.casing(isDark: isDark)
+                below.append(casing)
             }
-            return layer
+            let neutral = groups.filter { $0.key.paint == .neutral }
+            let colored = groups.filter { $0.key.paint != .neutral }
+            return neutral.map { overlay($0, TrackStroke(width: min(2, thin), alpha: faint)) } + below + colored.map { group in
+                // Übergänge enden stumpf, sonst deckten ihre Kappen den Schnitt zu.
+                overlay(group, TrackStroke(width: group.key.isTransport ? thin : width, cap: isBand(group) ? .round : .butt))
+            }
         }
 
         func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
@@ -378,28 +537,45 @@ extension TrackMapCanvas {
                 }
                 return renderer
             }
-            guard let line = overlay as? TrackPolyline else { return MKOverlayRenderer(overlay: overlay) }
-
-            let renderer: MKPolylineRenderer
-            if line.style == .neutral {
+            let renderer: MKOverlayPathRenderer
+            if let bundle = overlay as? TrackMultiPolyline {
+                renderer = MKMultiPolylineRenderer(multiPolyline: bundle)
+                renderer.strokeColor = bundle.color
+            } else if let line = overlay as? TrackPolyline, line.colors.isEmpty {
                 renderer = MKPolylineRenderer(polyline: line)
                 renderer.strokeColor = TrackRamp.neutral(isDark: isDark ?? true)
-            } else {
+            } else if let line = overlay as? TrackPolyline {
                 let gradient = MKGradientPolylineRenderer(polyline: line)
                 gradient.setColors(line.colors, locations: line.locations)
                 renderer = gradient
+            } else {
+                return MKOverlayRenderer(overlay: overlay)
             }
-            renderer.lineWidth = line.width
+            guard let overlay = overlay as? any TrackLayerOverlay else { return renderer }
+            renderer.lineWidth = overlay.stroke.width
             renderer.lineJoin = .round
             // Durchscheinende runde Enden gäben an jeder Nahtstelle einen hellen Fleck.
-            renderer.lineCap = line.style == .glow ? .butt : .round
-            renderer.alpha = line.baseAlpha * (line.layer?.opacity ?? 1)
+            renderer.lineCap = overlay.stroke.cap == .butt ? .butt : .round
+            renderer.alpha = overlay.stroke.alpha * (overlay.layer?.opacity ?? 1)
             return renderer
+        }
+
+        /// Nach dem Zoomen die passende Genauigkeit nachladen.
+        func mapView(_ mapView: MKMapView, regionDidChangeAnimated animated: Bool) {
+            guard !isMeasuring, mapView.bounds.width > 0 else { return }
+            setZoom(mapPointsPerPoint: mapView.visibleMapRect.width / mapView.bounds.width, latitude: mapView.centerCoordinate.latitude)
+            refreshLines()
+        }
+
+        private func setZoom(mapPointsPerPoint: Double, latitude: Double) {
+            let meters = mapPointsPerPoint / MKMapPointsPerMeterAtLatitude(latitude)
+            guard meters.isFinite, meters > 0 else { return }
+            zoomLevel = min(max(Int(log2(meters).rounded(.down)), -2), 13)
         }
 
         // MARK: Orte und Markierung
 
-        private func showPlaces(_ places: [TrackPlace], metric: TrackMetric, isDark: Bool, animated: Bool) {
+        private func showPlaces(_ places: [TrackPlace], animated: Bool) {
             guard let map else { return }
             if placeAnnotations.map(\.place) != places {
                 map.removeAnnotations(placeAnnotations)
@@ -414,9 +590,17 @@ extension TrackMapCanvas {
             }
             UIView.animate(withDuration: animated ? 0.35 : 0) {
                 for annotation in self.placeAnnotations {
-                    (map.view(for: annotation) as? TrackPlaceView)?.show(annotation.place, metric: metric, isDark: isDark)
+                    (map.view(for: annotation) as? TrackPlaceView)?
+                        .show(annotation.place, color: self.color(of: annotation.place), isDark: self.isDark ?? true)
                 }
             }
+        }
+
+        private func color(of place: TrackPlace) -> UIColor {
+            guard let current, let value = place.values[current.metric], let scale = current.scene?.scales[current.metric] else {
+                return TrackRamp.neutral(isDark: isDark ?? true)
+            }
+            return TrackRamp.uiColor(scale.level(value, current.style), current.metric, isDark: isDark ?? true)
         }
 
         private func showMarker(_ new: TrackMapCanvas) {
@@ -446,9 +630,9 @@ extension TrackMapCanvas {
         }
 
         private func markerColor(_ canvas: TrackMapCanvas) -> UIColor {
-            guard let value = canvas.pick?.value(for: canvas.metric),
+            guard let pick = canvas.pick, let value = canvas.scene?.value(of: pick, canvas.metric),
                   let scale = canvas.scene?.scales[canvas.metric] else { return TrackRamp.neutral(isDark: canvas.isDark) }
-            return TrackRamp.uiColor(scale.position(value), canvas.metric, isDark: canvas.isDark)
+            return TrackRamp.uiColor(scale.level(value, canvas.style), canvas.metric, isDark: canvas.isDark)
         }
 
         func mapView(_ mapView: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
@@ -459,7 +643,7 @@ extension TrackMapCanvas {
                 view.isEnabled = false
                 view.displayPriority = .required
                 view.zPriority = .min
-                view.show(annotation.place, metric: current?.metric ?? .pulse, isDark: current?.isDark ?? true)
+                view.show(annotation.place, color: color(of: annotation.place), isDark: current?.isDark ?? true)
                 return view
             }
             if let annotation = annotation as? TrackMarkerAnnotation {
@@ -482,6 +666,7 @@ extension TrackMapCanvas {
             // Erst mit echter Größe lässt sich der Ausschnitt berechnen.
             frameKey = nil
             updateCamera(current)
+            refreshLines()
         }
 
         private func updateCamera(_ new: TrackMapCanvas) {
@@ -552,6 +737,8 @@ extension TrackMapCanvas {
         /// Bringt `rect` in die freie Fläche zwischen Kapsel und Panel.
         private func fit(_ rect: MKMapRect, animated: Bool) {
             guard let map else { return }
+            isMeasuring = true
+            defer { isMeasuring = false }
             let air: CGFloat = 28
             let saved = map.camera.copy() as? MKMapCamera
 
@@ -566,6 +753,11 @@ extension TrackMapCanvas {
                 ), animated: false)
             }
 
+            // Der Zoom am Ziel zählt, nicht der während des Flugs.
+            setZoom(
+                mapPointsPerPoint: map.visibleMapRect.width / max(map.bounds.width, 1),
+                latitude: map.centerCoordinate.latitude
+            )
             guard animated, let saved, let target = map.camera.copy() as? MKMapCamera else { return }
             map.camera = saved
             UIView.animate(withDuration: 0.7, delay: 0, options: [.curveEaseInOut, .allowUserInteraction]) {

@@ -1128,6 +1128,10 @@ runVitalsTests()
 
 runGitHubBackupTests()
 
+// MARK: Karte
+
+runTrackMapTests()
+
 // MARK: Ergebnis
 
 print("")

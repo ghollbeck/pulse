@@ -22,6 +22,7 @@ struct SettingsView: View {
                     notificationsSection
                     CalendarSettingsSection()
                     locationSection
+                    MapSettingsSection()
                     ProfileFields(model: model)
                     calculationSection(model: $model)
                     demoSection

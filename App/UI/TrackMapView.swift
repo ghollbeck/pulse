@@ -42,37 +42,70 @@ final class TrackSelection {
     }
 }
 
-/// Karte des Tages: wo ich war, gefärbt nach Puls oder Tempo.
+/// Wo ich war, gefärbt nach einer Messgröße: ein Tag, oder alle Wege einer Woche,
+/// eines Monats oder eines Jahres übereinander.
 struct TrackMapView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openURL) private var openURL
-    @AppStorage("trackMap.metric") private var metric = TrackMetric.pulse
+    @AppStorage("trackMap.metric") private var chosenMetric = TrackMetric.pulse
+    @AppStorage(TrackRouteStyle.storageKey) private var style = TrackRouteStyle.smooth
 
     /// nil = heute, auch nach Mitternacht.
     @State private var pickedDay: String?
-    @State private var span = TrackSpan.day
+    @State private var period = TrackPeriod.day
     @State private var scene: TrackScene?
-    @State private var range: ClosedRange<String>?
+    /// Tage, für die es überhaupt Wege gibt.
+    @State private var recorded: ClosedRange<String>?
+    @State private var showsProgress = false
+    @State private var headerHeight: CGFloat = 0
     @State private var selection = TrackSelection()
     @State private var cardHeight: CGFloat = 0
     @State private var hasMoved = false
     @State private var fitRequest = 0
     @State private var showsCalendar = false
 
-    private let capsuleHeight: CGFloat = 44
+    private let controlHeight: CGFloat = 44
     private var tracker: LocationTracker { LocationTracker.shared }
     private var day: String { pickedDay ?? DayKey.today() }
+    private var range: ClosedRange<String> { period.range(containing: day) }
+    private var includesToday: Bool { range.contains(DayKey.today()) }
+
+    /// Häufigkeit und Tageswerte gibt es nur im Überblick. Am einzelnen Tag zeigt
+    /// die Karte Puls, die Wahl bleibt für den nächsten Überblick gemerkt.
+    private var metric: TrackMetric {
+        TrackMetric.available(in: period).contains(chosenMetric) ? chosenMetric : .pulse
+    }
+
+    private var metricBinding: Binding<TrackMetric> {
+        Binding(get: { metric }, set: { chosenMetric = $0 })
+    }
 
     private struct LoadKey: Equatable {
         var frameKey: String
         var revision: Int
+        var hasTracks: Bool
         var lastSyncAt: Date?
         var isActive: Bool
+        var maxHR: Double
     }
 
-    private var frameKey: String { "\(day)/\(span.rawValue)/\(model.demoMode)" }
+    private var frameKey: String { "\(range.lowerBound)/\(period.rawValue)/\(model.demoMode)" }
+
+    private var loadKey: LoadKey {
+        let revision = tracker.revision
+        return LoadKey(
+            frameKey: frameKey,
+            // Während der Aufzeichnung zählt das alle 15 s hoch. Vergangene Zeiträume
+            // ändern sich nicht, Monat und Jahr genügt es alle paar Minuten.
+            revision: !includesToday ? 0 : (period == .month || period == .year ? revision / 10 : revision),
+            hasTracks: model.trackRange != nil,
+            lastSyncAt: model.lastSyncAt,
+            isActive: scenePhase != .background,
+            maxHR: model.strainConfig.maxHR
+        )
+    }
 
     var body: some View {
         GeometryReader { geometry in
@@ -80,9 +113,10 @@ struct TrackMapView: View {
                 TrackMapLayer(
                     scene: scene,
                     metric: metric,
+                    style: style,
                     selection: selection,
                     obscured: UIEdgeInsets(
-                        top: geometry.safeAreaInsets.top + capsuleHeight + 8,
+                        top: geometry.safeAreaInsets.top + headerHeight + 8,
                         left: 0,
                         bottom: geometry.safeAreaInsets.bottom + cardHeight + 8,
                         right: 0
@@ -95,20 +129,21 @@ struct TrackMapView: View {
                 .ignoresSafeArea()
 
                 VStack(spacing: 0) {
-                    dayCapsule
+                    header
                     Spacer(minLength: 0)
-                    recenterButton
+                    mapStatus
                     card
                 }
                 .padding(.horizontal, 12)
                 .padding(.top, 4)
                 .padding(.bottom, 8)
                 .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: hasMoved)
+                .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: isLoading)
             }
         }
         .background(Theme.bg.ignoresSafeArea())
         .sheet(isPresented: $showsCalendar) {
-            TrackDaySheet(day: day, range: range, span: $span) { go(to: $0) }
+            TrackDaySheet(day: day, range: recorded) { go(to: $0) }
         }
         .sensoryFeedback(.selection, trigger: metric)
         .sensoryFeedback(.selection, trigger: frameKey)
@@ -117,13 +152,12 @@ struct TrackMapView: View {
             selection.select(nil)
             hasMoved = false
         }
-        .task(id: LoadKey(
-            frameKey: frameKey,
-            revision: tracker.revision,
-            lastSyncAt: model.lastSyncAt,
-            isActive: scenePhase != .background
-        )) {
-            await load()
+        .task(id: loadKey) { await load() }
+        .task(id: frameKey) {
+            // Kurzes Laden bleibt unsichtbar, sonst flackert es bei jedem Schritt.
+            showsProgress = false
+            try? await Task.sleep(for: .milliseconds(350))
+            if !Task.isCancelled { showsProgress = true }
         }
     }
 
@@ -132,28 +166,17 @@ struct TrackMapView: View {
     private func load() async {
         guard scenePhase != .background else { return }
         let frameKey = self.frameKey
-        let keys = span.keys(endingAt: day)
-        range = model.trackRange
-        // Wie in trackDays: echte Wege nie mit Demo-Puls.
-        let recorded = Set(model.demoMode ? tracker.store.dayKeys : [])
-        let heartRate = keys.flatMap { key -> [HRSample] in
-            let samples = recorded.contains(key) ? [] : model.record(for: key)?.hrSamples ?? []
-            return samples.isEmpty ? tracker.store.pulse(for: key) : samples
-        }
-        let days = await model.trackDays(for: keys)
-        guard !Task.isCancelled else { return }
-        let isDay = span == .day
-        let built = await Task.detached(priority: .userInitiated) {
-            TrackScene(
-                frameKey: frameKey,
-                days: days,
-                isSingleDay: isDay,
-                heartRate: heartRate
-            )
-        }.value
-        guard !Task.isCancelled else { return }
+        let period = self.period
+        let range = self.range
+        recorded = model.trackRange
+        let load = await model.loadTracks(in: range, isOverview: period != .day)
+        guard !Task.isCancelled,
+              let built = await TrackScene.build(frameKey: frameKey, period: period, range: range, load: load),
+              !Task.isCancelled else { return }
         withAnimation(reduceMotion ? nil : .smooth(duration: 0.35)) { scene = built }
     }
+
+    private var isLoading: Bool { showsProgress && currentScene == nil }
 
     /// Szene des gewählten Zeitraums; nil, solange noch eine ältere zu sehen ist.
     private var currentScene: TrackScene? {
@@ -168,52 +191,54 @@ struct TrackMapView: View {
     }
 
     private var canGoBack: Bool {
-        guard let range else { return false }
-        return DayKey.addDays(day, 1 - span.rawValue) > range.lowerBound
+        guard let recorded else { return false }
+        return range.lowerBound > recorded.lowerBound
     }
 
-    private var canGoForward: Bool { day < DayKey.today() }
+    private var canGoForward: Bool { range.upperBound < DayKey.today() }
 
-    private var title: String {
-        switch span {
-        case .day:
-            return Fmt.dayTitle(day)
-        case .week, .month:
-            if pickedDay == nil {
-                return model.loc("\(span.rawValue) Tage", "\(span.rawValue) days")
-            }
-            let first = DayKey.addDays(day, 1 - span.rawValue)
-            return "\(Fmt.dayShort(first)) – \(Fmt.dayShort(day))"
-        }
-    }
+    private var title: String { TrackText.title(period, range) }
 
-    private var dayCapsule: some View {
-        HStack(spacing: 0) {
-            chevron("chevron.left", label: model.loc("Zurück", "Previous"), isEnabled: canGoBack) {
-                go(to: max(DayKey.addDays(day, -span.rawValue), range?.lowerBound ?? day))
+    /// Zeitraum und Blättern in einem schwebenden Element.
+    private var header: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                chevron("chevron.left", label: model.loc("Zurück", "Previous"), isEnabled: canGoBack) {
+                    go(to: max(period.shifted(day, by: -1), recorded?.lowerBound ?? day))
+                }
+                Button {
+                    showsCalendar = true
+                } label: {
+                    Text(title)
+                        .font(.callout.weight(.semibold))
+                        .foregroundStyle(Theme.textPrimary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .contentTransition(.opacity)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: controlHeight)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint(model.loc("Öffnet den Kalender", "Opens the calendar"))
+                chevron("chevron.right", label: model.loc("Weiter", "Next"), isEnabled: canGoForward) {
+                    go(to: period.shifted(day, by: 1))
+                }
             }
-            Button {
-                showsCalendar = true
-            } label: {
-                Text(title)
-                    .font(.callout.weight(.semibold))
-                    .foregroundStyle(Theme.textPrimary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                    .contentTransition(.opacity)
-                    .frame(minWidth: 84)
-                    .frame(height: capsuleHeight)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityHint(model.loc("Öffnet den Kalender", "Opens the calendar"))
-            chevron("chevron.right", label: model.loc("Weiter", "Next"), isEnabled: canGoForward) {
-                go(to: DayKey.addDays(day, span.rawValue))
-            }
+            TrackPeriodSwitch(period: $period)
+                .padding([.horizontal, .bottom], 5)
         }
-        .trackGlass(in: Capsule())
+        .frame(maxWidth: 340)
+        .trackGlass(in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .animation(reduceMotion ? nil : .smooth(duration: 0.3), value: title)
+        .background(
+            GeometryReader { proxy in
+                Color.clear
+                    .onAppear { headerHeight = proxy.size.height }
+                    .onChange(of: proxy.size.height) { _, height in headerHeight = height }
+            }
+        )
     }
 
     private func chevron(
@@ -226,7 +251,7 @@ struct TrackMapView: View {
             Image(systemName: symbol)
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(Theme.textPrimary.opacity(isEnabled ? 1 : 0.28))
-                .frame(width: capsuleHeight, height: capsuleHeight)
+                .frame(width: controlHeight, height: controlHeight)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -236,43 +261,65 @@ struct TrackMapView: View {
 
     // MARK: - Unten
 
-    /// Nur da, wenn der Weg aus dem Bild geschoben wurde.
+    /// Über dem Panel: Ladeanzeige, und zurück zum ganzen Weg, wenn er aus dem Bild ist.
     @ViewBuilder
-    private var recenterButton: some View {
-        if hasMoved, let currentScene, !currentScene.isEmpty {
+    private var mapStatus: some View {
+        let canRecenter = hasMoved && currentScene?.isEmpty == false
+        if isLoading || canRecenter {
             HStack {
-                Spacer()
-                Button {
-                    selection.select(nil)
-                    hasMoved = false
-                    fitRequest += 1
-                } label: {
-                    Image(systemName: "arrow.up.left.and.arrow.down.right")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(Theme.textPrimary)
-                        .frame(width: 44, height: 44)
-                        .contentShape(Circle())
+                if isLoading {
+                    ProgressView()
+                        .controlSize(.small)
+                        .tint(Theme.textPrimary)
+                        .frame(width: controlHeight, height: controlHeight)
+                        .trackGlass(in: Circle())
+                        .accessibilityLabel(model.loc("Wege werden geladen", "Loading paths"))
+                        .transition(.opacity)
                 }
-                .buttonStyle(.plain)
-                .trackGlass(in: Circle())
-                .accessibilityLabel(model.loc("Ganzen Weg zeigen", "Show whole path"))
+                Spacer()
+                if canRecenter { recenterButton.transition(.opacity) }
             }
             .padding(.bottom, 12)
             .transition(.opacity)
         }
     }
 
+    private var recenterButton: some View {
+        Button {
+            selection.select(nil)
+            hasMoved = false
+            fitRequest += 1
+        } label: {
+            Image(systemName: "arrow.up.left.and.arrow.down.right")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(Theme.textPrimary)
+                .frame(width: controlHeight, height: controlHeight)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .trackGlass(in: Circle())
+        .accessibilityLabel(model.loc("Ganzen Weg zeigen", "Show whole path"))
+    }
+
     private var card: some View {
         TrackCard(
             scene: currentScene ?? scene,
             isCurrent: currentScene != nil,
-            metric: $metric,
+            period: period,
+            metric: metricBinding,
+            style: style,
             selection: selection,
             notice: notice,
             showsDemo: model.demoMode && currentScene?.isEmpty == false,
             onFly: { pick in
                 hasMoved = true
                 selection.fly(to: pick)
+            },
+            onOpen: { key in
+                // Aus dem Jahr in den Monat, aus Woche und Monat in den Tag.
+                let next: TrackPeriod = period == .year ? .month : .day
+                withAnimation(reduceMotion ? nil : .smooth(duration: 0.3)) { period = next }
+                go(to: key)
             },
             onAction: perform
         )
@@ -298,11 +345,10 @@ struct TrackMapView: View {
     /// Höchstens ein Hinweis zur Zeit. Fehlt der Weg, ersetzt er den Inhalt.
     private var notice: TrackNotice? {
         guard let currentScene else { return nil }
-        let includesToday = day == DayKey.today()
         let isEmpty = currentScene.isEmpty
 
         if isEmpty, !includesToday {
-            return TrackNotice(text: span == .day
+            return TrackNotice(text: period == .day
                 ? model.loc("Für diesen Tag gibt es keinen Weg.", "No path for this day.")
                 : model.loc("In diesem Zeitraum gibt es keinen Weg.", "No path in this period."))
         }
@@ -315,14 +361,53 @@ struct TrackMapView: View {
                 "Recording is on. Your path appears once you start moving."
             ))
         }
-        // Bei beiden Farben zeigen: sonst ändert sich beim Umschalten die Panelhöhe.
-        if currentScene.averagePulse == nil {
-            return TrackNotice(text: model.loc(
-                "Der Puls kommt mit dem nächsten Google-Health-Sync.",
-                "Heart rate arrives with the next Google Health sync."
-            ))
+        return metricNotice(currentScene)
+    }
+
+    /// Sagt offen, wenn die gewählte Größe für diese Wege (teilweise) fehlt.
+    private func metricNotice(_ scene: TrackScene) -> TrackNotice? {
+        let isMissing = scene.scales[metric] == nil
+        switch metric {
+        case .elevation, .slope:
+            if isMissing {
+                return TrackNotice(text: model.loc(
+                    "Für diese Wege wurde keine Höhe aufgezeichnet. Neue Wege speichern sie mit.",
+                    "Elevation wasn\u{2019}t recorded for these paths. New paths include it."
+                ))
+            }
+            let known = scene.daysWithAltitude, all = scene.daysWithPaths
+            if known < all {
+                return TrackNotice(text: model.loc(
+                    "Höhe gibt es für \(known) von \(all) Tagen. Die übrigen Wege bleiben grau.",
+                    "Elevation is available for \(known) of \(all) days. The other paths stay grey."
+                ))
+            }
+        case .pulse, .zone, .effort:
+            if scene.averagePulse == nil {
+                return TrackNotice(text: includesToday
+                    ? model.loc("Der Puls kommt mit dem nächsten Google-Health-Sync.",
+                                "Heart rate arrives with the next Google Health sync.")
+                    : model.loc("Für diese Wege gibt es keinen Puls.", "No heart rate for these paths."))
+            }
+            if isMissing {
+                return TrackNotice(text: model.loc(
+                    "Aufwand gibt es nur zu Fuß und mit Puls.", "Effort needs walking or running with heart rate."
+                ))
+            }
+        case .pace:
+            if isMissing {
+                return TrackNotice(text: model.loc("Tempo gibt es nur zu Fuß.", "Pace is only available on foot."))
+            }
+        case .recovery, .sleep:
+            if isMissing {
+                return TrackNotice(text: model.loc(
+                    "Für diese Tage fehlen die Werte aus der Nacht.", "Overnight values are missing for these days."
+                ))
+            }
+        case .speed, .time, .frequency:
+            break
         }
-        return nil
+        return TrackText.explanation(metric).map { TrackNotice(text: $0) }
     }
 
     private var trackingProblem: TrackNotice? {
@@ -389,6 +474,7 @@ private struct TrackMapLayer: View {
     @Environment(\.colorScheme) private var colorScheme
     let scene: TrackScene?
     let metric: TrackMetric
+    let style: TrackRouteStyle
     let selection: TrackSelection
     let obscured: UIEdgeInsets
     let showsUser: Bool
@@ -400,6 +486,7 @@ private struct TrackMapLayer: View {
         TrackMapCanvas(
             scene: scene,
             metric: metric,
+            style: style,
             isDark: colorScheme == .dark,
             pick: selection.pick,
             isScrubbing: selection.isScrubbing,
@@ -416,31 +503,63 @@ private struct TrackMapLayer: View {
     }
 }
 
+// MARK: - Zeitraum
+
+private struct TrackPeriodSwitch: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Binding var period: TrackPeriod
+    @Namespace private var namespace
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(TrackPeriod.allCases) { item in
+                let isSelected = item == period
+                Button {
+                    withAnimation(reduceMotion ? nil : .smooth(duration: 0.3)) { period = item }
+                } label: {
+                    Text(TrackText.name(item))
+                        .font(.subheadline.weight(isSelected ? .semibold : .medium))
+                        .foregroundStyle(isSelected ? Theme.textPrimary : Theme.textSecondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .frame(maxWidth: .infinity, minHeight: 36)
+                        .background {
+                            if isSelected {
+                                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                    .fill(Theme.textPrimary.opacity(0.13))
+                                    .matchedGeometryEffect(id: "selection", in: namespace)
+                            }
+                        }
+                        // Nach unten etwas mehr Fläche: 44 pt zum Tippen.
+                        .contentShape(Rectangle().inset(by: -4))
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(model.loc("Zeitraum", "Period"))
+    }
+}
+
 // MARK: - Kalender
 
-/// Tag und Zeitraum an einer Stelle: die Karte selbst bleibt frei davon.
+/// Springt zu einem Tag bzw. zu der Woche, dem Monat oder Jahr, in dem er liegt.
 private struct TrackDaySheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     let day: String
     let range: ClosedRange<String>?
-    @Binding var span: TrackSpan
     let onSelect: (String) -> Void
 
     var body: some View {
         ScrollView {
             VStack(spacing: 16) {
-                Picker(model.loc("Zeitraum", "Period"), selection: $span) {
-                    Text(model.loc("Tag", "Day")).tag(TrackSpan.day)
-                    Text(model.loc("7 Tage", "7 days")).tag(TrackSpan.week)
-                    Text(model.loc("30 Tage", "30 days")).tag(TrackSpan.month)
-                }
-                .pickerStyle(.segmented)
-
                 DatePicker(
                     model.loc("Tag", "Day"),
                     selection: Binding(
-                        get: { DayKey.date(from: day) ?? Date() },
+                        get: { min(DayKey.date(from: day) ?? Date(), Date()) },
                         set: { date in
                             onSelect(DayKey.string(from: date))
                             dismiss()
@@ -458,7 +577,7 @@ private struct TrackDaySheet: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .tint(Theme.teal)
-        .presentationDetents([.height(480), .large])
+        .presentationDetents([.height(430), .large])
         .presentationDragIndicator(.visible)
         .presentationBackground(Theme.panel)
     }

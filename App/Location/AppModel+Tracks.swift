@@ -4,29 +4,27 @@ import Foundation
 extension AppModel {
     private var tracks: TrackStore { LocationTracker.shared.store }
 
-    /// Ausgewertete Tage in der Reihenfolge der Keys; Tage ohne Weg fehlen.
-    func trackDays(for keys: [String]) async -> [TrackDay] {
+    /// Alle Tage mit Weg im Zeitraum, chronologisch, dazu die Tageswerte für die Karte.
+    func loadTracks(in range: ClosedRange<String>, isOverview: Bool) async -> TrackLoad {
         LocationTracker.shared.saveBuffer() // auch die letzten Sekunden zeigen
         let tracks = self.tracks
-        let records = keys.reduce(into: [String: DayRecord]()) { $0[$1] = store.days[$1] }
-        let demo = demoMode
+        let recorded = Set(tracks.dayKeys.filter(range.contains))
+        let keys = demoMode ? recorded.union(store.days.keys.filter(range.contains)) : recorded
 
-        return await Task.detached(priority: .userInitiated) {
-            keys.compactMap { key -> TrackDay? in
-                let record = records[key]
-                let points = tracks.points(for: key)
-                if !points.isEmpty {
-                    // Echte Wege nie mit erfundenem Demo-Puls einfärben.
-                    let synced = demo ? [] : (record?.hrSamples ?? [])
-                    let pulse = synced.isEmpty ? tracks.pulse(for: key) : synced
-                    return TrackAnalyzer.analyze(dayKey: key, points: points, heartRate: pulse)
-                }
-                guard demo, let record else { return nil }
-                let demoPoints = DemoTracks.points(for: record)
-                guard !demoPoints.isEmpty else { return nil }
-                return TrackAnalyzer.analyze(dayKey: key, points: demoPoints, heartRate: record.hrSamples)
-            }
-        }.value
+        var context = TrackContext(maxHR: strainConfig.maxHR)
+        let inputs = keys.sorted().map { key -> TrackLoader.Input in
+            // Echte Wege nie mit erfundenen Demo-Werten einfärben.
+            if demoMode, recorded.contains(key) { return .init(key: key, synced: [], demo: nil) }
+            let record = store.days[key]
+            context.restingHR[key] = record?.restingHR
+            context.recovery[key] = recoveryResults[key].map { Double($0.score) }
+            context.sleep[key] = sleepAnalyses[key].flatMap { $0.hasData ? $0.performance : nil }
+            return .init(key: key, synced: record?.hrSamples ?? [], demo: demoMode ? record : nil)
+        }
+        return TrackLoad(
+            days: await TrackLoader.load(inputs, from: tracks, isOverview: isOverview),
+            context: context
+        )
     }
 
     func hasTrack(on key: String) -> Bool {
@@ -50,7 +48,7 @@ extension AppModel {
         var pending: [(key: String, samples: [HRSample])] = []
         for key in tracks.dayKeys {
             guard let samples = store.days[key]?.hrSamples, !samples.isEmpty,
-                  savedPulse[key] != samples else { continue }
+                  savedPulse[key] != samples || !tracks.hasPulse(for: key) else { continue }
             savedPulse[key] = samples
             pending.append((key, samples))
         }

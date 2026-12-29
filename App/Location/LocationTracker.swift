@@ -35,6 +35,8 @@ final class LocationTracker: NSObject {
         static let anchorAccuracy: CLLocationAccuracy = 200
         /// Reine Funkzellen-Ortung, auf der Karte wertlos.
         static let worstAccuracy: CLLocationAccuracy = 1000
+        /// Schlechtere Höhen ergäben erfundene Hügel.
+        static let worstVerticalAccuracy: CLLocationAccuracy = 20
         static let tick: TimeInterval = 30
         static let bufferSize = 20
         static let bufferLimit = 5000
@@ -135,6 +137,7 @@ final class LocationTracker: NSObject {
 
     /// Löscht alle Wege; eine laufende Aufzeichnung läuft weiter.
     func deleteAllTracks() {
+        TrackLoader.clearCache()
         buffer = []
         store.wipe()
         backupExcluded = false
@@ -290,7 +293,8 @@ final class LocationTracker: NSObject {
                 lat: location.coordinate.latitude,
                 lon: location.coordinate.longitude,
                 accuracy: location.horizontalAccuracy,
-                speed: location.speed >= 0 ? location.speed : nil
+                speed: location.speed >= 0 ? location.speed : nil,
+                altitude: Self.altitude(of: location)
             ))
             // Nachgelieferte alte Punkte sagen nichts über den jetzigen Zustand.
             if time > (latest?.timestamp ?? .distantPast) {
@@ -424,8 +428,17 @@ final class LocationTracker: NSObject {
             lon: anchor.coordinate.longitude,
             // Darüber verwirft die Auswertung den Punkt, und der Abend zu Hause fehlte.
             accuracy: min(anchor.horizontalAccuracy, 65),
-            speed: 0
+            speed: 0,
+            altitude: Self.altitude(of: anchor)
         ))
+    }
+
+    /// nil, wenn iOS keine oder nur eine grobe Höhe kennt.
+    private static func altitude(of location: CLLocation) -> Double? {
+        guard location.verticalAccuracy > 0,
+              location.verticalAccuracy <= Tuning.worstVerticalAccuracy,
+              location.altitude.isFinite else { return nil }
+        return location.altitude
     }
 
     // MARK: - App-Zustand
