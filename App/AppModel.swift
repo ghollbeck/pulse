@@ -665,12 +665,13 @@ final class AppModel {
         BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Self.refreshTaskID)
     }
 
-    /// „Alle Daten löschen": auch die Wege, und die Aufzeichnung endet.
+    /// „Alle Daten löschen“: auch Wege und Chats, Aufzeichnung und Coach-Anmeldung enden.
     func resetAll() {
         LocationTracker.shared.disable()
         LocationTracker.shared.deleteAllTracks()
         CalendarModel.shared.disconnect()
         GitHubBackup.shared.disconnect()
+        Coach.shared.wipe()
         resetMetrics()
     }
 

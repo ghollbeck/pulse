@@ -1132,6 +1132,10 @@ runGitHubBackupTests()
 
 runTrackMapTests()
 
+// MARK: Coach
+
+runCoachTests()
+
 // MARK: Ergebnis
 
 print("")

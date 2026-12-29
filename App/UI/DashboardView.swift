@@ -57,6 +57,7 @@ struct DashboardView: View {
                     }
                 }
             }
+            .coachEntry()
             .sheet(isPresented: $showCustomize) {
                 DashboardCustomizeSheet()
             }
