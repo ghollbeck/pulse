@@ -154,6 +154,33 @@ private func stressTests() {
     check(during.count >= 12 && during.allSatisfy { $0.stress == nil }, "Workout zählt als Aktivität, nicht als Stress")
     check(day?.stress?.bandMinutes[StressBand.high.rawValue] == 0, "Kein hoher Stress durch Sport")
 
+    func walking(_ steps: Double?, bpm: Double) -> VitalsDay? {
+        let fixture = Fixture(count: 3) { record, start, _ in
+            fill(&record, start, dayHR: 60)
+            setHR(&record, start, hours: 10..<11, bpm: bpm)
+            if let steps {
+                record.stepSamples = (0..<12).map { StepSample(t: start.addingTimeInterval(36_000 + Double($0) * 300), count: steps) }
+            }
+        }
+        return fixture.compute()[fixture.today]
+    }
+    let highMinutes = { (day: VitalsDay?) in day?.stress?.bandMinutes[StressBand.high.rawValue] ?? -1 }
+    check(highMinutes(walking(400, bpm: 92)) == 0 && highMinutes(walking(0, bpm: 92)) == 60, "Gehen erklärt den Puls, Sitzen nicht")
+    check(highMinutes(walking(0, bpm: 105)) == 60 && highMinutes(walking(nil, bpm: 105)) == 0, "Mit Schrittdaten bleibt hoher Puls im Sitzen Stress")
+    let scale = stride(from: 0.0, through: 0.6, by: 0.01).compactMap { BodyBatteryEngine.stress(reserveFraction: $0) }
+    check(zip(scale, scale.dropFirst()).allSatisfy { $0 <= $1 } && scale.first == 0 && scale.last == 100, "Stress steigt gleichmäßig von 0 bis 100")
+
+    section("Schritte im Tagesverlauf")
+    let base = DayKey.date(from: "2026-05-05")!
+    let buckets = StepSample.buckets([
+        SamplePoint(time: base.addingTimeInterval(240), value: 100, end: base.addingTimeInterval(360)),
+        SamplePoint(time: base.addingTimeInterval(600), value: 30),
+        SamplePoint(time: base.addingTimeInterval(1200), value: 9000, end: base.addingTimeInterval(9000)),
+        SamplePoint(time: base, value: .nan),
+    ])["2026-05-05"] ?? []
+    check(buckets.map(\.count) == [50, 50, 30], "Intervalle auf 5 Minuten verteilt, lange verworfen (\(buckets.map(\.count)))")
+    check((try? JSONDecoder().decode(DayRecord.self, from: Data(#"{"date":"2026-01-01","sleepSessions":[],"workouts":[],"hrSamples":[]}"#.utf8)))?.stepSamples == nil, "Alte Datei ohne Schrittverlauf lesbar")
+
     let short = Fixture(count: 1) { record, start, _ in
         fill(&record, start, dayHR: 60)
         record.hrSamples = Array(record.hrSamples.suffix(from: 600).prefix(90))

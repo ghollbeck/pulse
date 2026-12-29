@@ -24,8 +24,31 @@ public struct ExportScores: Codable, Sendable, Equatable {
     public var pulseAge: Double?
     public var fitnessAge: Double?
     public var workouts: [WorkoutStrain]?
+    public var stressAverage: Double?
+    public var bodyBatteryHigh: Double?
+    public var bodyBatteryLow: Double?
+    public var trainingReadiness: Int?
+    public var sleepScore: Int?
+    public var acuteLoad: Double?
+    public var loadRatio: Double?
+    public var recoveryTimeHours: Double?
+    public var intensityMinutes: Double?
 
-    public init(record: DayRecord, recovery: RecoveryResult?, strain: StrainResult?, sleep: SleepAnalysis?, age: AgeResult?) {
+    public init(
+        record: DayRecord, recovery: RecoveryResult?, strain: StrainResult?, sleep: SleepAnalysis?, age: AgeResult?,
+        vitals: VitalsDay? = nil
+    ) {
+        stressAverage = rounded(vitals?.stress?.average, 0)
+        if let battery = vitals?.bodyBattery, !battery.calibrating {
+            bodyBatteryHigh = rounded(battery.high, 0)
+            bodyBatteryLow = rounded(battery.low, 0)
+        }
+        trainingReadiness = vitals?.readiness?.score
+        sleepScore = vitals?.sleepScore?.score
+        acuteLoad = rounded(vitals?.load?.acute, 0)
+        loadRatio = rounded(vitals?.load?.ratio, 2)
+        recoveryTimeHours = rounded(vitals?.recoveryTime?.hours, 0)
+        intensityMinutes = rounded(vitals?.intensity?.total, 0)
         self.recovery = recovery?.score
         recoveryCalibrating = recovery?.calibrating
         if let strain, !(record.hrSamples.isEmpty && record.workouts.isEmpty) {
@@ -57,8 +80,15 @@ public struct ExportSettings: Codable, Sendable, Equatable {
     public var sex: BiologicalSex
     public var maxHeartRate: Double
     public var baseSleepNeedMinutes: Double
+    public var heightCm: Double?
+    public var weightKg: Double?
 
-    public init(age: Int, sex: BiologicalSex, maxHeartRate: Double, baseSleepNeedMinutes: Double) {
+    public init(
+        age: Int, sex: BiologicalSex, maxHeartRate: Double, baseSleepNeedMinutes: Double,
+        heightCm: Double? = nil, weightKg: Double? = nil
+    ) {
+        self.heightCm = heightCm
+        self.weightKg = weightKg
         self.age = age
         self.sex = sex
         self.maxHeartRate = maxHeartRate
@@ -66,8 +96,7 @@ public struct ExportSettings: Codable, Sendable, Equatable {
     }
 }
 
-/// Momentaufnahme der App-Daten. Wege und Journal stecken bewusst nicht drin:
-/// sie kommen nicht von Google.
+/// Momentaufnahme der App-Daten.
 public struct ExportInput: Sendable {
     public var days: [String: DayRecord]
     public var scores: [String: ExportScores]
@@ -77,6 +106,8 @@ public struct ExportInput: Sendable {
     public var settings: ExportSettings
     public var isDemo: Bool
     public var timeZone: TimeZone
+    /// Wege, Tageskurven, Journal und Termine, je nach Einstellung
+    public var extras: [ExportExtra] = []
 
     public init(
         days: [String: DayRecord], scores: [String: ExportScores], scoresReliableFrom: String,
@@ -138,6 +169,11 @@ struct DayDocument: Codable, Equatable {
         var bpm: Double
     }
 
+    struct Steps: Codable, Equatable {
+        var t: Date
+        var count: Double
+    }
+
     struct HRV: Codable, Equatable {
         var t: Date
         var rmssdMs: Double
@@ -152,6 +188,7 @@ struct DayDocument: Codable, Equatable {
     var scores: ExportScores?
     var hrvSamples: [HRV]
     var heartRateSamples: [HeartRate]
+    var stepSamples: [Steps]?
 
     static func path(_ key: String) -> String {
         "data/days/\(key.prefix(4))/\(key).json"
@@ -195,6 +232,7 @@ struct DayDocument: Codable, Equatable {
         heartRateSamples = record.hrSamples.compactMap { sample in
             rounded(sample.bpm, 1).map { HeartRate(t: wholeSecond(sample.t), bpm: $0) }
         }
+        stepSamples = record.stepSamples.map { samples in samples.map { Steps(t: wholeSecond($0.t), count: $0.count) } }
         if daily == Daily(), sleep.isEmpty, workouts.isEmpty, hrvSamples.isEmpty, heartRateSamples.isEmpty {
             return nil
         }
@@ -213,6 +251,7 @@ struct DayDocument: Codable, Equatable {
         result.daily.skinTemperatureCelsius = daily.skinTemperatureCelsius ?? remote.daily.skinTemperatureCelsius
         result.daily.vo2maxMlPerKgMin = daily.vo2maxMlPerKgMin ?? remote.daily.vo2maxMlPerKgMin
         result.daily.steps = daily.steps ?? remote.daily.steps
+        result.stepSamples = stepSamples ?? remote.stepSamples
         if sleep.isEmpty { result.sleep = remote.sleep }
         if workouts.isEmpty { result.workouts = remote.workouts }
         result.hrvSamples = Self.union(remote.hrvSamples, hrvSamples, time: \.t)
@@ -295,6 +334,8 @@ struct ExportManifest: Codable, Equatable {
     var readme: Readme?
     var settings: ExportSettings?
     var days: [String: Day] = [:]
+    /// Weitere Dateien: Pfad → lokaler Stand beim letzten Upload
+    var extras: [String: String]?
 
     static let path = "data/manifest.json"
 
@@ -330,6 +371,8 @@ struct DailyCSV {
         "skin_temp_c", "vo2max", "steps", "sleep_total_min", "sleep_nap_min", "main_sleep_start", "main_sleep_end",
         "deep_min", "rem_min", "light_min", "awake_min", "workouts", "workout_min", "avg_hr_bpm", "peak_hr_bpm",
         "hr_samples", "hrv_samples",
+        "stress_avg", "body_battery_high", "body_battery_low", "training_readiness", "sleep_score",
+        "acute_load", "load_ratio", "recovery_time_h", "intensity_min",
     ]
 
     private(set) var rows: [String: [String: String]] = [:]
@@ -392,6 +435,15 @@ struct DailyCSV {
         put("peak_hr_bpm", day.scores?.peakHeartRate)
         put("hr_samples", Double(day.heartRateSamples.count))
         put("hrv_samples", Double(day.hrvSamples.count))
+        put("stress_avg", day.scores?.stressAverage)
+        put("body_battery_high", day.scores?.bodyBatteryHigh)
+        put("body_battery_low", day.scores?.bodyBatteryLow)
+        put("training_readiness", day.scores?.trainingReadiness.map(Double.init))
+        put("sleep_score", day.scores?.sleepScore.map(Double.init))
+        put("acute_load", day.scores?.acuteLoad)
+        put("load_ratio", day.scores?.loadRatio)
+        put("recovery_time_h", day.scores?.recoveryTimeHours)
+        put("intensity_min", day.scores?.intensityMinutes)
         rows[day.date] = row
     }
 

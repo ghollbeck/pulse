@@ -357,6 +357,47 @@ func runGitHubBackupTests() {
     server.offline = true
     check(upload(input([recent])) == .failure(.offline), "Offline erkannt")
 
+    section("GitHub-Backup: Wege, Journal, Termine")
+    server.reset()
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let tracks = TrackStore(directory: folder)
+    let noon = DayKey.date(from: recentKey)!.addingTimeInterval(12 * 3600)
+    _ = tracks.append([
+        TrackPoint(t: noon, lat: 47.1, lon: 8.1, accuracy: 5, speed: 1.2, altitude: 400),
+        TrackPoint(t: noon.addingTimeInterval(10), lat: 47.2, lon: 8.2, accuracy: 5),
+    ])
+    let routePath = "data/routes/\(recentKey.prefix(4))/\(recentKey).csv"
+    let early = CalendarEvent(id: "a", calendarID: "c", title: "Pitch, \"big\"\none", start: noon, end: noon.addingTimeInterval(3600))
+    var full = input([recent])
+    full.extras = ExportExtras.routes(tracks) + [
+        ExportExtras.journal([recentKey: JournalEntry(date: recentKey, factors: [.stress, .alcohol])]),
+        ExportExtras.calendar([early], impacts: [:]),
+    ].compactMap { $0 }
+    check((try? upload(full).get())?.extraFiles == 3, "Drei weitere Dateien im selben Commit")
+    check(server.files[routePath]?.split(separator: "\n").count == 3 && server.files[routePath]?.contains("47.100000,8.100000,5.0,1.20,400.0") == true, "Weg als CSV")
+    check(server.files["data/journal.csv"]?.contains("\(recentKey),alcohol;stress") == true, "Journal")
+    check(server.files["data/calendar.csv"]?.split(separator: "\n").count == 2 && server.files["data/calendar.csv"]?.contains(#""Pitch, ""big"" one""#) == true, "Titel mit Komma, Anführungszeichen und Umbruch")
+    check((try? upload(full).get())?.commit == nil, "Unverändert: kein neuer Commit")
+    var plain = input([recent])
+    plain.extras = []
+    _ = upload(plain)
+    check(server.files[routePath] != nil, "Ausgeschaltete Wege bleiben auf GitHub liegen")
+    // Neu installiert: Der lokale Weg kennt nur einen neuen Punkt.
+    tracks.wipe()
+    let fresh = TrackStore(directory: folder)
+    _ = fresh.append([TrackPoint(t: noon.addingTimeInterval(20), lat: 47.3, lon: 8.3, accuracy: 5)])
+    var again = input([recent])
+    again.extras = ExportExtras.routes(fresh)
+    _ = upload(again)
+    check(server.files[routePath]?.split(separator: "\n").count == 4, "Kürzerer Weg ersetzt den längeren nicht")
+    server.isPrivate = false
+    server.visibility = "public"
+    let commits = server.files
+    check((try? upload(full).get()) == nil && server.files == commits, "Wege nie in ein öffentliches Repository")
+    let kept = ExportExtra.merge(remote: "key,x\n2025-01-01_a,1\n2026-05-01_b,2\n", local: "key,x\n2026-05-02_c,3\n", replacesFrom: "2026-01-01")
+    check(kept == "key,x\n2025-01-01_a,1\n2026-05-02_c,3\n", "Gelöschte Termine verschwinden, ältere bleiben")
+    try? FileManager.default.removeItem(at: folder)
+
     section("GitHub-Backup: Token und Namen")
     server.reset()
     _ = upload(input([recent]))

@@ -348,6 +348,11 @@ struct MetricChartCard: View {
             let end = endingAt.flatMap { DayKey.date(from: DayKey.addDays($0, 1)) }?.timeIntervalSinceReferenceDate
             viewport = ZoomViewport(span: days * ChartMath.day, end: end, bounds: bounds)
         }
+        .onChange(of: endingAt) { _, key in
+            guard let start = key.flatMap(DayKey.date(from:)),
+                  let end = Calendar.current.date(byAdding: .day, value: 1, to: start) else { return }
+            viewport?.follow(DateInterval(start: start, end: end))
+        }
     }
 }
 

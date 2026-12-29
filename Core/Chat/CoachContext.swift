@@ -43,7 +43,7 @@ public enum CoachContext {
     - Sleep performance = time asleep / sleep need. Need = base need + 30 % of the sleep debt + up to 45 min after a day with strain above 8. Debt grows with sleep below the need and is capped at 5 h. Consistency compares bed and wake times with the previous four nights.
     - Health monitor: each night value against the personal 30-night band (mean +/- 1.65 SD).
     - Pulse Age: an equivalent age from VO2max or an estimate of it (70 %) and HRV (30 %) with adjustments for sleep and steps, over 30 days. A motivational figure, not a medical one.
-    - Stress 0-100 (rest 0-25, low 26-50, medium 51-75, high 76-100): from heart rate above resting outside activity, shifted by last night's HRV. There is no daytime HRV, so gentle movement, coffee or heat can look like stress.
+    - Stress 0-100 (rest 0-25, low 26-50, medium 51-75, high 76-100): from heart rate above resting outside workouts and walking, shifted by last night's HRV. There is no daytime HRV, so coffee, heat or movement without steps can look like stress.
     - Body Battery 5-100: charged by sleep and rest, drained by stress and activity. Training Readiness 1-100: sleep, recovery time, HRV status, load ratio, recent sleep and stress. Load ratio: last 7 days against 28 days, 0.8-1.4 is balanced. Recovery time: hours until the next hard session.
     - Stress, Body Battery, Training Readiness, Sleep Score, load and recovery time carry the names Garmin uses but are Pulse's own estimates, not Garmin's algorithms.
     - Units: HRV in ms (RMSSD), heart rate in bpm, temperature in °C (may be a deviation from the personal norm if close to 0), sleep in hours or minutes as named.

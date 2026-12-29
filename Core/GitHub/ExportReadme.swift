@@ -8,7 +8,8 @@ enum ExportReadme {
     # Pulse health data
 
     Private backup of the data the Pulse iOS app reads from the Google Health API (Fitbit),
-    plus the scores Pulse computes from it. Written by the app, one commit per upload.
+    the scores Pulse computes from it, and, if switched on in the app, recorded routes,
+    journal and calendar events. Written by the app, one commit per upload.
 
     **This is personal health data. Keep this repository private.**
 
@@ -18,6 +19,10 @@ enum ExportReadme {
     |---|---|
     | `data/daily.csv` | One row per day: daily values, sleep totals and computed scores. Start here. |
     | `data/days/YYYY/YYYY-MM-DD.json` | Everything for one day, including heart rate and HRV samples, sleep stages and workouts. |
+    | `data/vitals/YYYY/YYYY-MM-DD.csv` | Stress (0-100) and Body Battery (5-100) every 5 minutes. `state` is `asleep`, `awake` or `active`; stress is empty while active. |
+    | `data/routes/YYYY/YYYY-MM-DD.csv` | Recorded GPS route: position, accuracy, speed (m/s), altitude (m, empty if not recorded). |
+    | `data/journal.csv` | Journal factors per day, separated by `;`. |
+    | `data/calendar.csv` | Calendar events with heart rate during the event, 15 minutes before and the usual level around it. |
     | `data/manifest.json` | Bookkeeping: sample counts and checksums per day, and the settings used for the scores. |
 
     Do not edit `data/`: the app merges into these files and relies on the manifest.
@@ -48,6 +53,7 @@ enum ExportReadme {
     | `workouts[]` | Name, start, end, average heart rate, calories (kcal) |
     | `hrvSamples[]` | `t` = start of the window (Fitbit: 5 min, asleep only), `rmssdMs` |
     | `heartRateSamples[]` | `t` = minute, `bpm` = mean of that minute. Isolated one-minute spikes are smoothed |
+    | `stepSamples[]` | Steps per 5 minutes, `t` = start. Only days synced since this was added |
     | `scores` | Computed by Pulse, not by Google, see below |
 
     ## Scores
@@ -62,8 +68,17 @@ enum ExportReadme {
     | `sleepConsistency`, `sleepEfficiency` | `sleep_consistency`, `sleep_efficiency` | % |
     | `pulseAge`, `fitnessAge` | `pulse_age`, `fitness_age` | Years |
     | `workouts[]` | – | Strain per workout, linked by `id` |
+    | `stressAverage` | `stress_avg` | 0–100, daily average including sleep |
+    | `bodyBatteryHigh`, `bodyBatteryLow` | `body_battery_high`, `body_battery_low` | 5–100 |
+    | `trainingReadiness`, `sleepScore` | `training_readiness`, `sleep_score` | 0–100 |
+    | `acuteLoad`, `loadRatio` | `acute_load`, `load_ratio` | 7-day load in points; ratio to the 28-day level |
+    | `recoveryTimeHours` | `recovery_time_h` | Hours left at the end of the day |
+    | `intensityMinutes` | `intensity_min` | Minutes that day, vigorous counted twice |
 
-    The settings behind the scores (age, sex, maximum heart rate, base sleep need) are in the
+    The names Stress, Body Battery, Training Readiness and so on follow Garmin's, but the values are
+    Pulse's own estimates.
+
+    The settings behind the scores (age, sex, height, weight, maximum heart rate, base sleep need) are in the
     manifest. Older days keep the scores they had when their heart rate was complete.
 
     ## Good to know
@@ -71,7 +86,7 @@ enum ExportReadme {
     - The app keeps minute heart rate for a few weeks only. Days uploaded later than that have
       `heartRateSamples: []`. Samples that are already here are never removed.
     - An empty list or missing value means "no data", not zero.
-    - Recorded routes and journal entries are not included, they do not come from Google.
+    - Routes, journal and calendar are missing if they are switched off in the app. Times in these files are UTC.
 
     ```python
     import json, pandas as pd

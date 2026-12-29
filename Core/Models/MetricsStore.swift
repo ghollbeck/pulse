@@ -104,8 +104,9 @@ public final class MetricsStore {
 
     private func pruneSamples() {
         let cutoff = DayKey.addDays(DayKey.today(), -hrRetentionDays)
-        for (key, var record) in days where key < cutoff && !record.hrSamples.isEmpty {
+        for (key, var record) in days where key < cutoff && (!record.hrSamples.isEmpty || record.stepSamples != nil) {
             record.hrSamples = []
+            record.stepSamples = nil
             days[key] = record
         }
         let hrvCutoff = DayKey.addDays(DayKey.today(), -hrvRetentionDays)

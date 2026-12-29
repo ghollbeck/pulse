@@ -152,6 +152,15 @@ final class ZoomViewport {
         wake()
     }
 
+    /// Springt zum gewählten Tag. Bis zu anderthalb Tagen Breite zeigt es genau
+    /// diesen Tag, darüber bleibt der Zoom und der Tag liegt am rechten Rand.
+    func follow(_ day: DateInterval) {
+        selection = nil
+        let end = day.end.timeIntervalSinceReferenceDate
+        let span = window.span < 1.5 * ChartMath.day ? day.duration : window.span
+        move(to: ChartWindow(start: end - span, span: span))
+    }
+
     func zoom(by factor: Double, anchor: Double = 0.5) {
         move(to: window.zoomed(by: factor, anchor: anchor, spans: spans))
     }

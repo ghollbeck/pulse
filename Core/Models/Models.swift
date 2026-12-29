@@ -117,6 +117,43 @@ public struct HRVSample: Codable, Hashable, Sendable {
     }
 }
 
+// MARK: - Schritte im Tagesverlauf
+
+/// Schritte je 5-Minuten-Abschnitt. Unterscheidet Gehen von Anspannung, wenn
+/// der Puls steigt.
+public struct StepSample: Codable, Hashable, Sendable {
+    public static let bucket: TimeInterval = 300
+    /// Beginn des Abschnitts
+    public var t: Date
+    public var count: Double
+
+    public init(t: Date, count: Double) {
+        self.t = t
+        self.count = count
+    }
+
+    /// Verteilt Intervalle auf Abschnitte, je Tag. Längere Intervalle als eine
+    /// Viertelstunde sagen nichts über den Zeitpunkt und fallen heraus.
+    public static func buckets(_ samples: [SamplePoint]) -> [String: [StepSample]] {
+        var sums: [Double: Double] = [:]
+        for sample in samples where sample.value.isFinite && sample.value > 0 {
+            let start = sample.time.timeIntervalSince1970
+            let end = max(sample.end?.timeIntervalSince1970 ?? start + 60, start + 1)
+            guard end - start <= 15 * 60 else { continue }
+            var cursor = start
+            while cursor < end {
+                let slot = floor(cursor / bucket) * bucket
+                let next = min(end, slot + bucket)
+                sums[slot, default: 0] += sample.value * (next - cursor) / (end - start)
+                cursor = next
+            }
+        }
+        return Dictionary(grouping: sums.map { StepSample(t: Date(timeIntervalSince1970: $0.key), count: ($0.value * 10).rounded() / 10) }) {
+            DayKey.string(from: $0.t)
+        }.mapValues { $0.sorted { $0.t < $1.t } }
+    }
+}
+
 // MARK: - Workouts
 
 public struct Workout: Codable, Hashable, Sendable {
@@ -221,6 +258,8 @@ public struct DayRecord: Codable, Sendable {
 
     // Aktivität
     public var steps: Int?
+    /// Fehlt bei älteren Tagen und älteren days.json-Dateien.
+    public var stepSamples: [StepSample]?
     public var sleepSessions: [SleepSession]
     public var workouts: [Workout]
     /// Intraday-Herzfrequenz, auf 1-Minuten-Auflösung reduziert.

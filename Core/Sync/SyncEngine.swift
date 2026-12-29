@@ -301,8 +301,12 @@ public final class SyncEngine: @unchecked Sendable {
             for sample in samples {
                 byDay[DayKey.string(from: sample.time), default: 0] += sample.value
             }
+            let timed = StepSample.buckets(samples)
             for (key, total) in byDay {
-                update(key) { $0.steps = Int(total) }
+                update(key) {
+                    $0.steps = Int(total)
+                    $0.stepSamples = timed[key]
+                }
             }
             note("Schritte", "\(byDay.count) Tage")
         } catch {

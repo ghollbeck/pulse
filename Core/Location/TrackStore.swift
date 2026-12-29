@@ -130,6 +130,11 @@ public final class TrackStore: @unchecked Sendable {
         }.joined(separator: "|")
     }
 
+    /// Wie `fingerprint`, aber nur für den Weg selbst.
+    public func trackFingerprint(for dayKey: String) -> String {
+        String(fingerprint(for: dayKey).prefix { $0 != "|" })
+    }
+
     // MARK: - Löschen
 
     public func deleteDay(_ dayKey: String) {

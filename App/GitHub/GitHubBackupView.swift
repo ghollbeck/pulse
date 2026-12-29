@@ -3,7 +3,7 @@ import SwiftUI
 /// Zeile in den Einstellungen, die zum GitHub-Backup führt.
 struct GitHubBackupSection: View {
     @Environment(AppModel.self) private var model
-    private let backup = GitHubBackup.shared
+    @Bindable private var backup = GitHubBackup.shared
 
     var body: some View {
         Section {
@@ -24,7 +24,7 @@ struct GitHubBackupSection: View {
                 }
             }
         } footer: {
-            Text(model.loc("Lädt deine Google-Daten auf Wunsch in ein eigenes, privates GitHub-Repository.", "Uploads your Google data to your own private GitHub repository if you want."))
+            Text(model.loc("Lädt deine Daten auf Wunsch in ein eigenes, privates GitHub-Repository.", "Uploads your data to your own private GitHub repository if you want."))
         }
     }
 
@@ -38,7 +38,7 @@ struct GitHubBackupSection: View {
 
 struct GitHubBackupView: View {
     @Environment(AppModel.self) private var model
-    private let backup = GitHubBackup.shared
+    @Bindable private var backup = GitHubBackup.shared
 
     var body: some View {
         Form {
@@ -67,12 +67,15 @@ struct GitHubBackupView: View {
     private var contentSection: some View {
         Section {
             row("checkmark", Theme.green, model.loc("Tageswerte, Schlaf mit Phasen, Workouts, Puls je Minute, HRV der Nacht und die berechneten Scores", "Daily values, sleep with stages, workouts, heart rate per minute, overnight HRV and the computed scores"))
-            row("checkmark", Theme.green, model.loc("Alter, Geschlecht, Maximalpuls und Schlafbedarf, weil die Scores davon abhängen", "Age, sex, max heart rate and sleep need, because the scores depend on them"))
-            row("xmark", Theme.textSecondary, model.loc("Nie dabei: Wege, Standort, Journal und dein Name", "Never included: routes, location, journal and your name"))
+            row("checkmark", Theme.green, model.loc("Stress und Body Battery alle 5 Minuten, Schritte im Tagesverlauf", "Stress and Body Battery every 5 minutes, steps through the day"))
+            row("checkmark", Theme.green, model.loc("Alter, Geschlecht, Größe, Gewicht, Maximalpuls und Schlafbedarf, weil die Scores davon abhängen", "Age, sex, height, weight, max heart rate and sleep need, because the scores depend on them"))
+            Toggle(model.loc("Aufgezeichnete Wege", "Recorded routes"), isOn: $backup.includesRoutes)
+            Toggle(model.loc("Journal", "Journal"), isOn: $backup.includesJournal)
+            Toggle(model.loc("Kalendertermine", "Calendar events"), isOn: $backup.includesCalendar)
         } header: {
             Text(model.loc("Was hochgeladen wird", "What is uploaded"))
         } footer: {
-            Text(model.loc("Pulse hebt den Puls je Minute nur 28 Tage auf. Auf GitHub bleibt er dauerhaft: Ein vollständiger Tag wird nie durch einen gekürzten ersetzt.", "Pulse keeps heart rate per minute for 28 days only. On GitHub it stays for good: a complete day is never replaced by a trimmed one."))
+            Text(model.loc("Pulse hebt den Puls je Minute nur 28 Tage auf. Auf GitHub bleibt er dauerhaft: Ein vollständiger Tag wird nie durch einen gekürzten ersetzt.\n\nWege zeigen, wo du wohnst und arbeitest. Ausschalten stoppt neue Uploads; was schon auf GitHub liegt, bleibt dort.", "Pulse keeps heart rate per minute for 28 days only. On GitHub it stays for good: a complete day is never replaced by a trimmed one.\n\nRoutes show where you live and work. Switching something off stops new uploads; what is already on GitHub stays there."))
         }
     }
 
@@ -176,6 +179,7 @@ private struct GitHubConnectedSections: View {
     private func summary(_ result: GitHubUploadResult) -> String {
         var text: String
         switch result.uploadedDays {
+        case 0 where result.extraFiles > 0: text = model.loc("Weitere Dateien aktualisiert.", "Other files updated.")
         case 0: text = model.loc("Alles war schon aktuell.", "Everything was already up to date.")
         case 1: text = model.loc("1 Tag aktualisiert.", "1 day updated.")
         default: text = model.loc("\(result.uploadedDays) Tage aktualisiert.", "\(result.uploadedDays) days updated.")
@@ -196,7 +200,7 @@ private struct GitHubSetupSections: View {
     @State private var choices: [String]?
     @State private var working = false
     @State private var error: GitHubError?
-    private let backup = GitHubBackup.shared
+    @Bindable private var backup = GitHubBackup.shared
 
     var body: some View {
         Section {

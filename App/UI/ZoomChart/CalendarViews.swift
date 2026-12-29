@@ -316,8 +316,8 @@ struct CalendarSettingsSection: View {
             Text(model.loc("Kalender", "Calendar"))
         } footer: {
             Text(model.loc(
-                "Nur lesend. Titel und Zeiten bleiben auf diesem iPhone, außer du erlaubst sie dem Coach und stellst ihm eine Frage. Steht dein Google-Konto schon in den iOS-Einstellungen, zeigt der iPhone-Kalender dieselben Termine ohne wöchentliche Neuanmeldung.",
-                "Read-only. Titles and times stay on this iPhone, unless you allow the coach to see them and ask it a question. If your Google account is already in iOS Settings, the iPhone calendars show the same events without signing in again every week."
+                "Nur lesend. Titel und Zeiten bleiben auf diesem iPhone, außer du teilst sie mit dem Coach oder deinem privaten GitHub-Backup. Steht dein Google-Konto schon in den iOS-Einstellungen, zeigt der iPhone-Kalender dieselben Termine ohne wöchentliche Neuanmeldung.",
+                "Read-only. Titles and times stay on this iPhone, unless you share them with the coach or your private GitHub backup. If your Google account is already in iOS Settings, the iPhone calendars show the same events without signing in again every week."
             ))
         }
     }

@@ -57,13 +57,22 @@ struct IntradayInput {
 
 /// Stress und Body Battery aus dem Minutenpuls, in einem Durchlauf über alle Tage.
 ///
-/// Es gibt keine HRV am Tag und keine Bewegungsdaten je Minute. Stress ist deshalb
-/// der Puls über dem Ruhepuls, solange weder ein Workout noch ein Puls im
-/// Aktivitätsbereich vorliegt, leicht verschoben durch die HRV der Nacht.
+/// Es gibt keine HRV am Tag. Stress ist deshalb der Puls über dem Ruhepuls,
+/// solange weder ein Workout noch Schritte noch ein Puls im Aktivitätsbereich
+/// vorliegen, leicht verschoben durch die HRV der Nacht.
 public enum BodyBatteryEngine {
     static let bucket: TimeInterval = 300
     /// Ab diesem Anteil der Herzfrequenzreserve gilt Aktivität statt Stress.
     static let activeFraction = 0.32
+    /// Sind Schritte bekannt, darf der Puls im Sitzen höher steigen und bleibt Stress.
+    static let activeFractionWithSteps = 0.42
+    /// Schritte in 5 Minuten, ab denen Gehen den Puls erklärt.
+    static let walkingSteps = 120.0
+    /// Nach so vielen Schritten bleibt der Puls auch im nächsten Abschnitt erhöht.
+    static let briskSteps = 250.0
+    /// Stützstellen: Anteil der Reserve → Stress. An echten Tagen abgestimmt:
+    /// unten gleichmäßig, oben flacher, damit 100 die Ausnahme bleibt.
+    static let stressCurve: [(fraction: Double, value: Double)] = [(0, 0), (0.17, 53), (0.32, 80), (0.45, 100)]
     static let cooldown: TimeInterval = 10 * 60
     static let minimumStressMinutes = 240.0
     static let calibration: TimeInterval = 48 * 3600
@@ -74,7 +83,14 @@ public enum BodyBatteryEngine {
     public static func stress(reserveFraction: Double, hrvZ: Double? = nil) -> Double? {
         guard reserveFraction.isFinite else { return nil }
         let shift = Stats.clamp(-(finite(hrvZ) ?? 0) * 4, -8, 8)
-        return Stats.clamp(max(0, reserveFraction) / activeFraction * 100 + shift, 0, 100)
+        return Stats.clamp(curveValue(max(0, reserveFraction)) + shift, 0, 100)
+    }
+
+    private static func curveValue(_ fraction: Double) -> Double {
+        for (a, b) in zip(stressCurve, stressCurve.dropFirst()) where fraction <= b.fraction {
+            return a.value + (b.value - a.value) * (fraction - a.fraction) / (b.fraction - a.fraction)
+        }
+        return 100
     }
 
     /// Änderung pro Stunde im wachen Zustand: sehr ruhige Phasen laden leicht.
@@ -151,6 +167,12 @@ public enum BodyBatteryEngine {
             var counts = [Int](repeating: 0, count: slots)
             var lastSlot = -1
             var reserve = 0.0
+            var steps = [Double](repeating: 0, count: slots)
+            for sample in day.record?.stepSamples ?? [] where sample.count.isFinite {
+                let offset = sample.t.timeIntervalSince(day.start) / bucket
+                if offset >= 0, offset < Double(slots) { steps[Int(offset)] += sample.count }
+            }
+            let activeLimit = day.record?.stepSamples == nil ? activeFraction : activeFractionWithSteps
             if let rhr = day.restingHR, maxHR > rhr + 20, let samples = day.record?.hrSamples {
                 reserve = maxHR - rhr
                 for sample in samples {
@@ -222,7 +244,8 @@ public enum BodyBatteryEngine {
                         sleepStress[sleep.day].sum += value
                         sleepStress[sleep.day].count += 1
                     }
-                } else if fraction >= activeFraction
+                } else if fraction >= activeLimit
+                    || steps[slot] >= walkingSteps || (slot > 0 && steps[slot - 1] >= briskSteps)
                     || (workoutIndex < workouts.count && workouts[workoutIndex].start <= t) {
                     state = .active
                     rate = activeRate(reserveFraction: fraction)

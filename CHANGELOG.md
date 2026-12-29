@@ -8,6 +8,8 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- **Backup of everything**: routes, 5-minute stress and Body Battery, step timing, journal and
+  calendar events go into the private GitHub backup, each with its own switch.
 - **Vitals under the names Garmin uses**: Training Readiness, Body Battery, Stress, HRV Status,
   Sleep Score, Recovery Time, Training Status, Acute Load, Intensity Minutes, VO2 Max and
   Fitness Age, each with ranges, history and an explanation. The values are Pulse's own
@@ -22,6 +24,7 @@ All notable changes to this project are documented here. The format is based on
   and more; week, month and year with every route overlaid; smooth or stepped colours.
 - **GitHub backup**: uploads your Google data to a private repository of your own. Public
   repositories are refused.
+- **Stress** counts walking as activity, uses a scale tuned on real days, and is green when low.
 - **Coach**: chat about your data with your ChatGPT plan (Sign in with ChatGPT) or an API key.
   Opt-in; nothing is sent before you agree.
 - **Map of your day**: optional all-day GPS recording, also in the background, with the

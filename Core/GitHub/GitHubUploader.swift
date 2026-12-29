@@ -6,6 +6,8 @@ public struct GitHubUploadResult: Sendable, Equatable {
     public var unchangedDays: Int
     /// Tage, deren Datei im Repository unlesbar ist und deshalb unberührt blieb.
     public var skippedDays: Int
+    /// Weitere Dateien wie Wege und Termine
+    public var extraFiles = 0
     /// nil, wenn es nichts zu tun gab.
     public var commit: String?
 }
@@ -130,10 +132,30 @@ public struct GitHubUploader: Sendable {
             progress?(0.1 + 0.4 * Double(index + 1) / Double(days.count))
         }
 
+        var extraSources = oldManifest.extras ?? [:]
+        var extrasWritten = 0
+        for extra in input.extras where extraSources[extra.path] != extra.source {
+            try Self.checkCancelled()
+            let local = extra.content()
+            var text = local
+            if let data = try await read(extra.path) {
+                let remote = String(decoding: data, as: UTF8.self)
+                text = ExportExtra.merge(remote: remote, local: local, replacesFrom: extra.replacesFrom)
+                if text == remote {
+                    extraSources[extra.path] = extra.source
+                    continue
+                }
+            }
+            files.append(GitHubTreeEntry(path: extra.path, content: text))
+            extraSources[extra.path] = extra.source
+            extrasWritten += 1
+        }
+        if !extraSources.isEmpty { manifest.extras = extraSources }
+
         let readme = try await readmeEntry(text: readmeText, known: oldManifest.readme, read: read)
         if let entry = readme.entry { files.append(entry) }
-        guard !written.isEmpty || readme.entry != nil || manifest.settings != input.settings else {
-            return GitHubUploadResult(uploadedDays: 0, unchangedDays: unchanged, skippedDays: skipped, commit: nil)
+        guard !written.isEmpty || extrasWritten > 0 || readme.entry != nil || manifest.settings != input.settings else {
+            return GitHubUploadResult(uploadedDays: 0, unchangedDays: unchanged, skippedDays: skipped, extraFiles: 0, commit: nil)
         }
         manifest.readme = readme.record
         manifest.settings = input.settings
@@ -149,7 +171,7 @@ public struct GitHubUploader: Sendable {
             tree = try await client.createTree(repo, base: tree, entries: batch)
             progress?(0.5 + 0.4 * Double(index + 1) / Double(batches.count))
         }
-        let commit = try await client.createCommit(repo, message: Self.message(written), tree: tree, parent: head)
+        let commit = try await client.createCommit(repo, message: Self.message(written, extras: extrasWritten), tree: tree, parent: head)
 
         // 3. Noch einmal prüfen, ob das Repository privat ist, dann sichtbar machen.
         _ = try await checkedRepository()
@@ -163,7 +185,7 @@ public struct GitHubUploader: Sendable {
         }
         progress?(1)
         return GitHubUploadResult(
-            uploadedDays: written.count, unchangedDays: unchanged, skippedDays: skipped, commit: commit
+            uploadedDays: written.count, unchangedDays: unchanged, skippedDays: skipped, extraFiles: extrasWritten, commit: commit
         )
     }
 
@@ -214,8 +236,10 @@ public struct GitHubUploader: Sendable {
         return result
     }
 
-    static func message(_ keys: [String]) -> String {
-        guard let first = keys.first, let last = keys.last else { return "data: update description and settings" }
+    static func message(_ keys: [String], extras: Int = 0) -> String {
+        guard let first = keys.first, let last = keys.last else {
+            return extras > 0 ? "data: update \(extras) extra file\(extras == 1 ? "" : "s")" : "data: update description and settings"
+        }
         if first == last { return "data: update \(first)" }
         return "data: update \(keys.count) days (\(first) to \(last))"
     }

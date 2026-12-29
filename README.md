@@ -54,9 +54,9 @@ against your own baseline. No server, no subscription, no tracking.
 
 All data stays **local on the iPhone** (in Application Support). No account on
 any server, no analytics. There are two opt-in exceptions: the **GitHub backup** (*More →
-GitHub backup*) uploads your Google data to a private repository of your own, and the **coach
+GitHub backup*) uploads your data, including routes, journal and calendar events unless you switch them off, to a private repository of your own, and the **coach
 chat** sends health data to OpenAI after you agree, only when you send a message.
-Recorded routes never leave the phone and are excluded from its
+Otherwise recorded routes never leave the phone, and they are excluded from its
 backup; map images come from Apple Maps, so Apple sees which area you view.
 
 ## Why the Google Health API (not the Fitbit Web API)?

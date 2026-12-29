@@ -237,7 +237,7 @@ private struct ZoomPainter {
         let steps = ChartMath.niceSteps(for: range)
         guard let finest = steps.last else { return }
         for step in steps {
-            let alpha = ChartMath.smoothstep(step * perUnit, 15, 24)
+            let alpha = ChartMath.smoothstep(step * perUnit, 18, 24)
             guard alpha > 0.02 else { break }
             var value = (lower / step).rounded(.up) * step
             while value <= upper {
@@ -485,6 +485,8 @@ private struct ZoomPainter {
                 let color = Theme.textSecondary.opacity(eventDetail)
                 if room > 24, let title = fitted(event.title, font: font, width: room, context) {
                     context.draw(Text(title).font(font).foregroundColor(color), at: CGPoint(x: rect.maxX + 4, y: middle), anchor: .leading)
+                } else if let title = fitted(event.title, font: font, width: rect.width - 8, context) {
+                    context.draw(Text(title).font(font).foregroundColor(event.color.opacity(pill)), at: CGPoint(x: rect.midX, y: middle))
                 }
             } else if pill > 0.3 {
                 var label = context

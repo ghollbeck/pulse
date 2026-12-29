@@ -130,9 +130,9 @@ enum VitalKind: String, CaseIterable, Identifiable {
         case .stress:
             return de
                 ? ("Wie angespannt dein Körper in Ruhe ist, von 0 bis 100.",
-                   "Google Health liefert tagsüber keine HRV. Pulse nutzt daher den Puls über deinem Ruhepuls, solange du nicht trainierst, und verschiebt ihn leicht mit der HRV der letzten Nacht. Bewegung je Minute ist nicht bekannt: Gemütliches Gehen, Kaffee oder Hitze können wie Stress aussehen.")
+                   "Google Health liefert tagsüber keine HRV. Pulse nutzt daher den Puls über deinem Ruhepuls, solange du nicht trainierst, und verschiebt ihn leicht mit der HRV der letzten Nacht. Zeiten mit vielen Schritten zählen als Aktivität. Kaffee, Hitze oder Bewegung ohne Schritte können trotzdem wie Stress aussehen.")
                 : ("How tense your body is at rest, from 0 to 100.",
-                   "Google Health has no daytime HRV. Pulse therefore uses heart rate above your resting rate while you are not training, shifted slightly by last night\u{2019}s HRV. Movement per minute is unknown: a gentle walk, coffee or heat can look like stress.")
+                   "Google Health has no daytime HRV. Pulse therefore uses heart rate above your resting rate while you are not training, shifted slightly by last night\u{2019}s HRV. Times with many steps count as activity. Coffee, heat or movement without steps can still look like stress.")
         case .hrvStatus:
             return de
                 ? ("Ob deine nächtliche Herzfrequenzvariabilität in deinem normalen Bereich liegt.",
@@ -221,7 +221,8 @@ enum VitalKind: String, CaseIterable, Identifiable {
 // MARK: - Farben der Stufen
 
 extension StressBand {
-    var color: Color { [Theme.strainBlue, Theme.yellow, Theme.orange, Theme.red][rawValue] }
+    /// Grün ist gut: Ruhe und niedriger Stress bleiben beide im grünen Bereich.
+    var color: Color { [Theme.green, Theme.lime, Theme.orange, Theme.red][rawValue] }
 }
 
 extension BodyBatteryBand {

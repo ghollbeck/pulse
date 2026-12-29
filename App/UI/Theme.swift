@@ -24,6 +24,7 @@ enum Theme {
 
     // Daten und Akzente
     static let green = Color(light: 0x0E7339, dark: 0x2FD673)
+    static let lime = Color(light: 0x5A7600, dark: 0xB9D94C)
     static let yellow = Color(light: 0x855D00, dark: 0xF5C542)
     static let red = Color(light: 0xC02424, dark: 0xEF5350)
     static let strainBlue = Color(light: 0x1A64C8, dark: 0x4A9DFF)

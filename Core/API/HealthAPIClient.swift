@@ -3,10 +3,13 @@ import Foundation
 public struct SamplePoint: Sendable {
     public let time: Date
     public let value: Double
+    /// Ende des Messintervalls, z. B. bei Schritten.
+    public let end: Date?
 
-    public init(time: Date, value: Double) {
+    public init(time: Date, value: Double, end: Date? = nil) {
         self.time = time
         self.value = value
+        self.end = end
     }
 }
 
@@ -227,7 +230,7 @@ public final class HealthAPIClient: @unchecked Sendable {
                   time >= start, time < end else {
                 return nil
             }
-            return SamplePoint(time: time, value: value)
+            return SamplePoint(time: time, value: value, end: JSONExtract.firstDate(in: payload, keys: ["endTime"]))
         }
         .sorted { $0.time < $1.time }
         return (samples, points.count)

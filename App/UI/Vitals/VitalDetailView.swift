@@ -316,6 +316,7 @@ private struct VitalsZoomCurve: View {
                 bounds: ZoomViewport.bounds(from: model.availableKeys.first)
             )
         }
+        .onChange(of: window) { _, day in viewport?.follow(day) }
     }
 }
 

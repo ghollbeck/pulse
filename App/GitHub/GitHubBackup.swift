@@ -16,6 +16,9 @@ final class GitHubBackup {
         static let automatic = "github.automatic"
         static let lastUpload = "github.lastUploadAt"
         static let tokenExpiry = "github.tokenExpiry"
+        static let routes = "github.includeRoutes"
+        static let journal = "github.includeJournal"
+        static let calendar = "github.includeCalendar"
         static let service = "com.gaborhollbeck.pulse.github"
         static let account = "token"
     }
@@ -25,6 +28,9 @@ final class GitHubBackup {
     var automatic: Bool {
         didSet { defaults.set(automatic, forKey: Keys.automatic) }
     }
+    var includesRoutes: Bool { didSet { defaults.set(includesRoutes, forKey: Keys.routes) } }
+    var includesJournal: Bool { didSet { defaults.set(includesJournal, forKey: Keys.journal) } }
+    var includesCalendar: Bool { didSet { defaults.set(includesCalendar, forKey: Keys.calendar) } }
     private(set) var lastUploadAt: Date?
     private(set) var tokenExpiry: Date?
     /// nil, wenn gerade nichts läuft.
@@ -43,6 +49,9 @@ final class GitHubBackup {
     private init() {
         repository = defaults.string(forKey: Keys.repository)
         automatic = defaults.bool(forKey: Keys.automatic)
+        includesRoutes = defaults.object(forKey: Keys.routes) as? Bool ?? true
+        includesJournal = defaults.object(forKey: Keys.journal) as? Bool ?? true
+        includesCalendar = defaults.object(forKey: Keys.calendar) as? Bool ?? true
         lastUploadAt = defaults.object(forKey: Keys.lastUpload) as? Date
         tokenExpiry = defaults.object(forKey: Keys.tokenExpiry) as? Date
     }
@@ -134,7 +143,17 @@ final class GitHubBackup {
             error = .unauthorized
             return
         }
-        let input = Self.snapshot(model)
+        var input = Self.snapshot(model)
+        input.extras = ExportExtras.vitals(model.vitals)
+        if includesJournal, let journal = ExportExtras.journal(model.journalEntries) { input.extras.append(journal) }
+        if includesCalendar, CalendarModel.shared.isConnected,
+           let events = ExportExtras.calendar(CalendarModel.shared.visibleEvents, impacts: CalendarModel.shared.impacts) {
+            input.extras.append(events)
+        }
+        if includesRoutes {
+            LocationTracker.shared.saveBuffer()
+            input.extras += ExportExtras.routes(LocationTracker.shared.store)
+        }
         progress = 0
 
         // iOS gibt nach dem Verlassen der App rund 30 s. Reicht das nicht, wird
@@ -203,7 +222,8 @@ final class GitHubBackup {
         let scores = days.reduce(into: [String: ExportScores]()) { result, day in
             result[day.key] = ExportScores(
                 record: day.value, recovery: model.recovery(for: day.key), strain: model.strain(for: day.key),
-                sleep: model.sleep(for: day.key), age: model.ageResult(for: day.key)
+                sleep: model.sleep(for: day.key), age: model.ageResult(for: day.key),
+                vitals: model.vitals[day.key]
             )
         }
         // Fehlt der Minutenpuls eines Tages, sinkt sein Strain und damit auch der
@@ -214,7 +234,8 @@ final class GitHubBackup {
             scoresReliableFrom: DayKey.addDays(DayKey.today(), -reliableDays),
             settings: ExportSettings(
                 age: model.age, sex: model.sex, maxHeartRate: model.strainConfig.maxHR,
-                baseSleepNeedMinutes: model.baseSleepNeedMinutes
+                baseSleepNeedMinutes: model.baseSleepNeedMinutes,
+                heightCm: model.heightCm, weightKg: model.weightKg
             ),
             isDemo: model.demoMode
         )

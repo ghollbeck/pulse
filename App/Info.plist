@@ -29,9 +29,9 @@
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>NSCalendarsFullAccessUsageDescription</key>
-	<string>Pulse shows your events in its charts, so you can see when your heart rate rose. They stay on this iPhone unless you let the coach use them.</string>
+	<string>Pulse shows your events in its charts, so you can see when your heart rate rose. They stay on this iPhone unless you share them with the coach or your private GitHub backup.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>With Always, Pulse keeps recording your route when the app is closed, so the map covers your whole day. Routes stay on this iPhone.</string>
+	<string>With Always, Pulse keeps recording your route when the app is closed, so the map covers your whole day. Routes stay on this iPhone unless you include them in your private GitHub backup.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Pulse records your route on this iPhone to show it on the map, coloured by heart rate or pace.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>

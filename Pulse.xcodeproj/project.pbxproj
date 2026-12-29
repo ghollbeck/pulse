@@ -71,6 +71,7 @@
 		8B51D72E85E4E170757ED6D0 /* SleepDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CB2F0E6CE69786B6EEB85A9 /* SleepDetailView.swift */; };
 		8CF79150F28ECFCD108FD68C /* ResponsesClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD6FFC72C06EBA6B4954179D /* ResponsesClient.swift */; };
 		9004C95B5215606CA80CE275 /* GoogleCalendarClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = B010076FE593BC4D04959F3D /* GoogleCalendarClient.swift */; };
+		905F4914A8D8B72024E11C67 /* ExportExtras.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4866C54658F3CEA41FFDAA70 /* ExportExtras.swift */; };
 		9588BC293AD1E55648299314 /* TrackMapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 019E83BF50B1784E0175888A /* TrackMapView.swift */; };
 		95E394B3F246109188C32B29 /* StrainEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C17143D0869BB2132DE5A9C /* StrainEngine.swift */; };
 		95E5666CA650A9FCC394735E /* TrackScale.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C766FF38E93FF034269C98E /* TrackScale.swift */; };
@@ -195,6 +196,7 @@
 		41B40A9B62F6F4D3DDC8C4D5 /* ChatMarkdown.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatMarkdown.swift; sourceTree = "<group>"; };
 		44D8329541C549570803872C /* SSEParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SSEParser.swift; sourceTree = "<group>"; };
 		461184189D2B77CBD1167571 /* StrainDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StrainDetailView.swift; sourceTree = "<group>"; };
+		4866C54658F3CEA41FFDAA70 /* ExportExtras.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExportExtras.swift; sourceTree = "<group>"; };
 		491374AA030D97B9F78136C9 /* Stats.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Stats.swift; sourceTree = "<group>"; };
 		4AE819E700ED0709E545AEF3 /* ChatGPTOAuth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatGPTOAuth.swift; sourceTree = "<group>"; };
 		4E6ACEAE2D4B3B2FDB5838E3 /* PulseApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PulseApp.swift; sourceTree = "<group>"; };
@@ -562,6 +564,7 @@
 		F7FE16526515AC01EF786288 /* GitHub */ = {
 			isa = PBXGroup;
 			children = (
+				4866C54658F3CEA41FFDAA70 /* ExportExtras.swift */,
 				D93B6D785110CB53E86CBCE6 /* ExportReadme.swift */,
 				A3375BD81B77ED5E903BBBF9 /* GitHubClient.swift */,
 				FAEFC33355C2525C6839D1A7 /* GitHubError.swift */,
@@ -743,6 +746,7 @@
 				BB5B76435E0AD4E597B28C01 /* DayKey.swift in Sources */,
 				D4B0AE05AB3F44713127E6BE /* DemoData.swift in Sources */,
 				B68653FD8C9F991536C13652 /* DemoTracks.swift in Sources */,
+				905F4914A8D8B72024E11C67 /* ExportExtras.swift in Sources */,
 				846EE563C7A14F9E34AD1741 /* ExportReadme.swift in Sources */,
 				AE6F42BB16B086FCA3448320 /* GitHubBackup.swift in Sources */,
 				BF653EA9E60ED313F30B3542 /* GitHubBackupView.swift in Sources */,
@@ -884,7 +888,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 6;
+				CURRENT_PROJECT_VERSION = 7;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = 8G43MM2B7H;
 				ENABLE_NS_ASSERTIONS = NO;
@@ -1003,7 +1007,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 6;
+				CURRENT_PROJECT_VERSION = 7;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = 8G43MM2B7H;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
