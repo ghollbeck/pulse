@@ -19,6 +19,7 @@ struct SettingsView: View {
                     connectionSection
                     syncSection
                     notificationsSection
+                    CoachSettingsSection()
                     locationSection
                     ProfileFields(model: model)
                     calculationSection(model: $model)
@@ -298,7 +299,7 @@ struct SettingsView: View {
                 confirmReset = true
             }
             .confirmationDialog(
-                model.loc("Alle lokalen Daten, aufgezeichneten Wege und die Google-Verbindung löschen? Die Wegaufzeichnung wird ausgeschaltet.", "Delete all local data, recorded routes and the Google connection? Route recording is turned off."),
+                model.loc("Alle lokalen Daten, aufgezeichneten Wege, Coach-Chats und die Google-Verbindung löschen? Die Wegaufzeichnung wird ausgeschaltet und der Coach abgemeldet.", "Delete all local data, recorded routes, coach chats and the Google connection? Route recording is turned off and the coach is signed out."),
                 isPresented: $confirmReset,
                 titleVisibility: .visible
             ) {
@@ -309,7 +310,7 @@ struct SettingsView: View {
                 Button(model.loc("Abbrechen", "Cancel"), role: .cancel) {}
             }
         } footer: {
-            Text(model.loc("Alle Daten liegen ausschließlich lokal auf diesem iPhone (in Application Support). Es gibt keinen Server.", "All data lives exclusively on this iPhone (in Application Support). There is no server."))
+            Text(model.loc("Alle Daten liegen lokal auf diesem iPhone (in Application Support). Pulse hat keinen Server. Nur der Coach schickt nach deiner Zustimmung Daten an OpenAI.", "All data lives on this iPhone (in Application Support). Pulse has no server. Only the coach sends data to OpenAI, after you agree."))
         }
     }
 

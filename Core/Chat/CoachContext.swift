@@ -55,7 +55,7 @@ public enum CoachContext {
         if snapshot.isDemo {
             lines.append("DEMO MODE: all data is generated sample data, not a real person's. Say so once in your first answer, then coach as if it were real.")
         }
-        lines.append("Local time: \(CoachFormat.format(snapshot.now, "EEEE yyyy-MM-dd HH:mm")) (\(TimeZone.current.identifier)). Dates in tools use this time zone.")
+        lines.append("Local time: \(CoachFormat.format(snapshot.now, "EEEE yyyy-MM-dd HH:mm")) (\(CoachFormat.format(snapshot.now, "'UTC'xxx"))). Dates in tools use this time zone.")
         lines.append("Profile: age \(profile.age), sex \(profile.sex.rawValue), \(Int(profile.heightCm)) cm, \(number(profile.weightKg, 1)) kg, max heart rate \(Int(profile.maxHR)) (\(profile.maxHRIsManual ? "set by user" : "estimated")), base sleep need \(number(profile.baseSleepNeedMinutes / 60, 1)) h.")
 
         guard let first = snapshot.days.keys.min(), let last = snapshot.days.keys.max() else {
