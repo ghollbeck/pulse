@@ -302,7 +302,7 @@ struct SettingsView: View {
                 confirmReset = true
             }
             .confirmationDialog(
-                model.loc("Alle lokalen Daten, aufgezeichneten Wege, Termine, Coach-Chats und die Google-Verbindung löschen? Wegaufzeichnung und GitHub-Backup werden ausgeschaltet, der Coach abgemeldet. Daten auf GitHub bleiben dort.", "Delete all local data, recorded routes, events, coach chats and the Google connection? Route recording and the GitHub backup are turned off and the coach is signed out. Data on GitHub stays there."),
+                model.loc("Alle lokalen Daten, aufgezeichneten Wege, Termine, Coach-Chats, das Trainingstagebuch und die Google-Verbindung löschen? Wegaufzeichnung und GitHub-Backup werden ausgeschaltet, der Coach abgemeldet. Daten auf GitHub bleiben dort.", "Delete all local data, recorded routes, events, coach chats, the training log and the Google connection? Route recording and the GitHub backup are turned off and the coach is signed out. Data on GitHub stays there."),
                 isPresented: $confirmReset,
                 titleVisibility: .visible
             ) {
@@ -313,7 +313,7 @@ struct SettingsView: View {
                 Button(model.loc("Abbrechen", "Cancel"), role: .cancel) {}
             }
         } footer: {
-            Text(model.loc("Alle Daten liegen lokal auf diesem iPhone (in Application Support). Pulse hat keinen Server. Nur zwei Dinge verlassen das iPhone, und nur wenn du sie einrichtest: das GitHub-Backup in dein privates Repository und Fragen an den Coach, die mit deinen Daten an OpenAI gehen.", "All data lives on this iPhone (in Application Support). Pulse has no server. Only two things leave the iPhone, and only if you set them up: the GitHub backup to your private repository, and questions to the coach, which go to OpenAI with your data."))
+            Text(model.loc("Alle Daten liegen lokal auf diesem iPhone (in Application Support). Pulse hat keinen Server. Nur zwei Dinge verlassen das iPhone, und nur wenn du sie einrichtest: das GitHub-Backup in dein privates Repository und Fragen an den Coach. Die gehen mit deinen Daten an OpenAI, bei Gesprächen mit Gemini an Google, und für das Wetter geht ein grober Standort an Open-Meteo.", "All data lives on this iPhone (in Application Support). Pulse has no server. Only two things leave the iPhone, and only if you set them up: the GitHub backup to your private repository, and questions to the coach. Those go to OpenAI with your data, or to Google when you talk using Gemini, and an approximate location goes to Open-Meteo for the weather."))
         }
     }
 

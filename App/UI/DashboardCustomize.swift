@@ -17,6 +17,7 @@ enum DashboardModule: String, CaseIterable, Codable, Identifiable {
     case sleep
     case strain
     case workouts
+    case training
     case steps
     case health
     case journal
@@ -46,6 +47,7 @@ enum DashboardModule: String, CaseIterable, Codable, Identifiable {
         case (.strain, .en): return "Daily strain"
         case (.workouts, .de): return "Sport"
         case (.workouts, .en): return "Workouts"
+        case (.training, _): return "Training"
         case (.steps, .de): return "Schritte"
         case (.steps, .en): return "Steps"
         case (.health, .de): return "Health-Monitor"
@@ -68,6 +70,7 @@ enum DashboardModule: String, CaseIterable, Codable, Identifiable {
         case .sleep: return "bed.double"
         case .strain: return "flame"
         case .workouts: return "figure.run"
+        case .training: return "dumbbell"
         case .steps: return "shoeprints.fill"
         case .health: return "heart.text.square"
         case .journal: return "checklist"

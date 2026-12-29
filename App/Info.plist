@@ -33,7 +33,9 @@
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>With Always, Pulse keeps recording your route when the app is closed, so the map covers your whole day. Routes stay on this iPhone unless you include them in your private GitHub backup.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Pulse records your route on this iPhone to show it on the map, coloured by heart rate or pace.</string>
+	<string>Pulse records your route on this iPhone to show it on the map, coloured by heart rate or pace. The coach can also use your approximate location for the weather.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Pulse uses the microphone while you talk to the coach. Your voice goes to the provider you chose in the voice settings, OpenAI or Google.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Pulse saves the image you chose to share to your photo library.</string>
 	<key>UIBackgroundModes</key>

@@ -66,7 +66,10 @@ final class AppModel {
         didSet { defaults.set(onboarded, forKey: Keys.onboarded) }
     }
     var demoMode: Bool {
-        didSet { defaults.set(demoMode, forKey: Keys.demoMode) }
+        didSet {
+            defaults.set(demoMode, forKey: Keys.demoMode)
+            TrainingLog.shared.use(demo: demoMode)
+        }
     }
     var daysBack: Int {
         didSet { defaults.set(daysBack, forKey: Keys.daysBack) }
@@ -248,6 +251,8 @@ final class AppModel {
             (defaults.stringArray(forKey: Keys.hiddenModules) ?? [])
                 .compactMap(DashboardModule.init(rawValue:))
         )
+
+        TrainingLog.shared.use(demo: demoMode)
 
         // Demo-Daten älterer Versionen enthalten noch keinen HRV-Verlauf.
         if demoMode, !store.days.values.contains(where: { $0.hrvSamples != nil }) {
@@ -672,6 +677,7 @@ final class AppModel {
         CalendarModel.shared.disconnect()
         GitHubBackup.shared.disconnect()
         Coach.shared.wipe()
+        TrainingLog.shared.wipe()
         resetMetrics()
     }
 

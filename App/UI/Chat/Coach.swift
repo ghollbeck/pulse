@@ -11,8 +11,11 @@ final class Coach {
     static let usageURL = URL(string: "https://chatgpt.com/settings/usage")!
 
     private enum Keys {
-        static let consent = "coach.consent"
-        static let demoConsent = "coach.consent.demo"
+        /// Mit Wetter und Trainingstagebuch geht mehr nach außen als in der
+        /// ersten Fassung, deshalb fragt Pulse unter neuem Namen noch einmal.
+        static let consent = "coach.consent.2"
+        static let demoConsent = "coach.consent.2.demo"
+        static let weather = "coach.weatherAtLocation"
         static let provider = "coach.provider"
         static let model = "coach.model."
         static let planWelcome = "coach.planWelcomeShown"
@@ -47,6 +50,24 @@ final class Coach {
     private(set) var conversations: [CoachConversation] = []
     private(set) var current: CoachConversation?
     private(set) var isAnswering = false
+    /// Während der Antwort geschickt, noch nicht beim Modell.
+    private(set) var queued: [String] = []
+    /// Nach einem Abbruch zurück ins Eingabefeld.
+    var returnedDraft: String?
+    var usesLocationForWeather: Bool {
+        didSet { defaults.set(usesLocationForWeather, forKey: Keys.weather) }
+    }
+
+    /// Stand des Tagebuchs vor und nach einer Antwort. „Neu beantworten“ nimmt
+    /// die Einträge der verworfenen Antwort zurück, statt sie zu verdoppeln.
+    private struct Undo {
+        let message: UUID
+        let before: TrainingLogData
+        var after: TrainingLogData
+    }
+
+    private var undo: Undo?
+    @ObservationIgnored private var steering = CoachSteering()
 
     @ObservationIgnored private let auth = ChatGPTAuth()
     @ObservationIgnored private let secrets = KeychainSecrets()
@@ -60,6 +81,7 @@ final class Coach {
         consentGiven = defaults.bool(forKey: Keys.consent)
         demoConsentGiven = defaults.bool(forKey: Keys.demoConsent)
         revocationUnconfirmed = defaults.bool(forKey: Keys.revokeOpen)
+        usesLocationForWeather = defaults.object(forKey: Keys.weather) as? Bool ?? true
     }
 
     var activeAccount: Account? { accounts.first(where: \.isActive) }
@@ -214,6 +236,7 @@ final class Coach {
         demoConsentGiven = false
         defaults.removeObject(forKey: Keys.consent)
         defaults.removeObject(forKey: Keys.demoConsent)
+        VoiceSettings.shared.revokeConsent()
     }
 
     // MARK: - Unterhaltungen
@@ -248,7 +271,13 @@ final class Coach {
 
     func send(_ text: String, model: AppModel) {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty, !isAnswering, hasConsent(demo: model.demoMode), canContinue(demo: model.demoMode) else { return }
+        guard !text.isEmpty, hasConsent(demo: model.demoMode), canContinue(demo: model.demoMode) else { return }
+        guard !isAnswering else {
+            // Ist die Antwort gerade fertig, wird daraus gleich eine neue Frage.
+            _ = steering.add(text)
+            queued.append(text)
+            return
+        }
         var conversation = current ?? CoachConversation(isDemo: model.demoMode)
         conversation.append(CoachMessage(user: text))
         answer(conversation, model: model)
@@ -257,10 +286,21 @@ final class Coach {
     /// Stellt die letzte Frage noch einmal.
     func retry(model: AppModel) {
         guard !isAnswering, hasConsent(demo: model.demoMode), canContinue(demo: model.demoMode),
-              var conversation = current else { return }
+              var conversation = current, canRetry else { return }
+        if let undo, undo.message == conversation.messages.last?.id, undo.before != undo.after {
+            guard (try? TrainingLog.shared.change({ $0 = undo.before })) != nil else { return }
+        }
         if conversation.messages.last?.isUser == false { conversation.messages.removeLast() }
         guard conversation.messages.last?.isUser == true else { return }
         answer(conversation, model: model)
+    }
+
+    /// Eine Antwort, die Training eingetragen hat, lässt sich nur wiederholen,
+    /// solange sich das zurücknehmen lässt.
+    var canRetry: Bool {
+        guard let last = current?.messages.last, !last.isUser else { return true }
+        if let undo, undo.message == last.id { return undo.before == undo.after || TrainingLog.shared.data == undo.after }
+        return !last.cards.contains { if case .workout = $0 { return true } else { return false } }
     }
 
     func stop() {
@@ -268,16 +308,60 @@ final class Coach {
         answering?.cancel()
         answering = nil
         finish(.stopped)
+        returnQueued()
+    }
+
+    private func returnQueued() {
+        _ = steering.drain()
+        if !queued.isEmpty { returnedDraft = queued.joined(separator: "\n") }
+        queued = []
+    }
+
+    /// Alle Werkzeuge: Gesundheitsdaten, Tagebuch, Karten und Wetter.
+    func registry(_ model: AppModel) -> CoachToolRegistry {
+        let demo = model.demoMode
+        return .standard.adding(TrainingTools.all(TrainingLog.shared.access(demo: demo)) + [WeatherTool {
+            guard await Coach.shared.usesLocationForWeather else { return nil }
+            return await CoachLocation.shared.current()
+        }])
+    }
+
+    /// Der Agent hinter der Stimme: mit derselben Anmeldung wie der Chat,
+    /// sonst mit dem Schlüssel, der für die Stimme hinterlegt ist.
+    func voiceAgent(_ model: AppModel, fallbackKey: String?) async throws -> (agent: CoachAgent, model: String) {
+        if isReady {
+            if modelSlug == nil { try await loadModels() }
+            return (CoachAgent(client: ResponsesClient(credentials: credentials), registry: registry(model)), modelSlug ?? "")
+        }
+        guard let fallbackKey else { throw CoachError.notSignedIn }
+        let client = ResponsesClient(credentials: .apiKey(fallbackKey))
+        guard let first = try await client.models().first else { throw CoachError.modelUnavailable }
+        return (CoachAgent(client: client, registry: registry(model)), first.slug)
+    }
+
+    /// Hängt ein gesprochenes Stück an den offenen Chat an.
+    func append(spoken messages: [CoachMessage], demo: Bool) {
+        guard !messages.isEmpty else { return }
+        if isAnswering || !canContinue(demo: demo) { newChat() }
+        var conversation = current ?? CoachConversation(isDemo: demo)
+        messages.forEach { conversation.append($0) }
+        current = conversation
+        persist()
     }
 
     private func answer(_ start: CoachConversation, model: AppModel) {
         let turns = start.turns
         let snapshot = model.coachSnapshot
         var conversation = start
-        conversation.append(CoachMessage(answerAt: Date()))
+        let message = CoachMessage(answerAt: Date())
+        conversation.append(message)
         current = conversation
         persist()
         isAnswering = true
+        undo = Undo(message: message.id, before: TrainingLog.shared.data, after: TrainingLog.shared.data)
+        let steering = CoachSteering()
+        self.steering = steering
+        let registry = registry(model)
 
         // Beim Wechsel in eine andere App darf die Antwort noch fertig werden.
         var background = UIBackgroundTaskIdentifier.invalid
@@ -290,8 +374,8 @@ final class Coach {
             do {
                 if modelSlug == nil { try await loadModels() }
                 try Task.checkCancellation()
-                let agent = CoachAgent(client: ResponsesClient(credentials: credentials))
-                try await consume(agent.run(turns: turns, snapshot: snapshot, model: modelSlug ?? ""))
+                let agent = CoachAgent(client: ResponsesClient(credentials: credentials), registry: registry)
+                try await consume(agent.run(turns: turns, snapshot: snapshot, model: modelSlug ?? "", steering: steering))
             } catch {
                 failure = .from(error)
             }
@@ -300,6 +384,13 @@ final class Coach {
             guard !Task.isCancelled else { return }
             answering = nil
             finish(failure == nil ? .done : .failed, error: failure)
+            if failure != nil {
+                returnQueued()
+            } else if !queued.isEmpty {
+                let next = queued.joined(separator: "\n")
+                queued = []
+                send(next, model: model)
+            }
             if [.sessionExpired, .notSignedIn, .planNotEnabled].contains(failure) { await refreshAccess() }
         }
     }
@@ -322,7 +413,7 @@ final class Coach {
                     if lastUpdate.duration(to: .now) > .milliseconds(60) { flush() }
                 } else {
                     flush()
-                    update { $0.apply(event) }
+                    if case .steered(let text) = event { split(at: text) } else { update { $0.apply(event) } }
                 }
             }
         } catch {
@@ -331,6 +422,24 @@ final class Coach {
         }
         try Task.checkCancellation()
         flush()
+    }
+
+    /// Eine Zwischenfrage ist angekommen: Was bis hier steht, bleibt als eigene
+    /// Antwort, danach beginnt eine neue.
+    private func split(at text: String) {
+        guard var conversation = current, let last = conversation.messages.indices.last else { return }
+        if let index = queued.firstIndex(of: text) { queued.remove(at: index) }
+        if conversation.messages[last].parts.isEmpty {
+            conversation.messages.remove(at: last)
+        } else {
+            conversation.messages[last].finish(.done)
+        }
+        let message = CoachMessage(answerAt: Date())
+        conversation.append(CoachMessage(user: text))
+        conversation.append(message)
+        current = conversation
+        undo = Undo(message: message.id, before: TrainingLog.shared.data, after: TrainingLog.shared.data)
+        persist()
     }
 
     private func update(_ change: (inout CoachMessage) -> Void) {
@@ -342,6 +451,7 @@ final class Coach {
 
     private func finish(_ state: CoachMessage.State, error: CoachError? = nil) {
         isAnswering = false
+        undo?.after = TrainingLog.shared.data
         update { $0.finish(state, error: error) }
         persist()
     }
@@ -359,6 +469,7 @@ final class Coach {
     func wipe() {
         deleteAllChats()
         revokeConsent()
+        VoiceSettings.shared.wipe()
         secrets.delete(Self.keyName)
         use(.chatGPT)
         for provider in [CoachProvider.chatGPT, .apiKey] { defaults.removeObject(forKey: Keys.model + provider.rawValue) }

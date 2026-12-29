@@ -218,7 +218,7 @@ struct OvernightHRVTool: CoachTool {
 
 struct WorkoutsTool: CoachTool {
     let name = "get_workouts"
-    let description = "Workouts in a date range (max 200 days) with type, start, duration, average and peak heart rate, calories, workout strain (0-21) and zone minutes where heart rate samples exist."
+    let description = "Workouts recorded by the watch in a date range (max 200 days) with type, start, duration, average and peak heart rate, calories, workout strain (0-21) and zone minutes where heart rate samples exist."
     let parameters: [CoachParameter] = [.startDate, .endDate]
 
     func activity(_ arguments: CoachArguments, _ language: PulseLanguage) -> String {

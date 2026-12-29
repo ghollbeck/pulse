@@ -6,11 +6,14 @@ public struct CoachTurn: Sendable, Equatable {
     public let text: String
     /// Kennzeichnung des Modells (`final_answer`), wird unverändert zurückgegeben.
     public let phase: String?
+    /// Kurzfassung der Karten, die zu dieser Antwort gezeigt wurden.
+    public let cards: [String]
 
-    public init(isUser: Bool, text: String, phase: String? = nil) {
+    public init(isUser: Bool, text: String, phase: String? = nil, cards: [String] = []) {
         self.isUser = isUser
         self.text = text
         self.phase = phase
+        self.cards = cards
     }
 }
 
@@ -20,13 +23,59 @@ public enum CoachEvent: Sendable, Equatable {
     case textDelta(String)
     case toolStarted(id: String, label: String)
     case toolFinished(id: String, failed: Bool)
+    case card(CoachCard)
+    /// Eine Nachricht, die während der Arbeit kam, ist jetzt beim Modell.
+    case steered(String)
+}
+
+/// Nachrichten, die der Nutzer schickt, während der Coach noch arbeitet.
+public final class CoachSteering: @unchecked Sendable {
+    private let lock = NSLock()
+    private var queue: [String] = []
+    private var isClosed = false
+
+    public init() {}
+
+    /// `false`, wenn die Antwort schon fertig ist und eine neue Frage nötig wird.
+    public func add(_ text: String) -> Bool {
+        lock.withLock {
+            guard !isClosed else { return false }
+            queue.append(text)
+            return true
+        }
+    }
+
+    func next() -> String? { lock.withLock { queue.isEmpty ? nil : queue.removeFirst() } }
+
+    /// Nächste Nachricht oder, wenn keine wartet, endgültig Schluss.
+    func nextOrClose() -> String? {
+        lock.withLock {
+            if queue.isEmpty { isClosed = true; return nil }
+            return queue.removeFirst()
+        }
+    }
+
+    /// Was beim Abbruch noch wartete.
+    public func drain() -> [String] {
+        lock.withLock {
+            isClosed = true
+            defer { queue = [] }
+            return queue
+        }
+    }
 }
 
 /// Fragt das Modell, führt die gewünschten Werkzeuge auf dem Gerät aus und
 /// schickt die Ergebnisse zurück, bis eine Antwort steht.
+///
+/// Der Ablauf folgt dem Kern von Pi (pi-agent-core, MIT): Lesende Werkzeuge
+/// einer Runde laufen gleichzeitig, schreibende einzeln; Ergebnisse gehen in
+/// der Reihenfolge des Modells zurück; neue Nachrichten des Nutzers werden
+/// zwischen zwei Runden eingereiht. Pi selbst braucht Node.js und läuft nicht
+/// in einer iPhone-App, deshalb ist das hier eine eigene Umsetzung in Swift.
 public struct CoachAgent: Sendable {
     /// Danach muss das Modell mit dem antworten, was es hat.
-    public static let maxToolRounds = 8
+    public static let maxToolRounds = 14
     static let maxCallsPerRound = 12
 
     let client: ResponsesClient
@@ -37,11 +86,14 @@ public struct CoachAgent: Sendable {
         self.registry = registry
     }
 
-    public func run(turns: [CoachTurn], snapshot: CoachSnapshot, model: String) -> AsyncThrowingStream<CoachEvent, Error> {
+    public func run(
+        turns: [CoachTurn], snapshot: CoachSnapshot, model: String,
+        style: CoachStyle = .chat, steering: CoachSteering = CoachSteering()
+    ) -> AsyncThrowingStream<CoachEvent, Error> {
         AsyncThrowingStream { continuation in
             let task = Task {
                 do {
-                    try await loop(turns, snapshot, model) { continuation.yield($0) }
+                    try await loop(turns, snapshot, model, style, steering) { continuation.yield($0) }
                     continuation.finish()
                 } catch {
                     continuation.finish(throwing: error)
@@ -51,44 +103,103 @@ public struct CoachAgent: Sendable {
         }
     }
 
-    private func loop(_ turns: [CoachTurn], _ snapshot: CoachSnapshot, _ model: String, emit: (CoachEvent) -> Void) async throws {
-        let instructions = CoachContext.instructions(snapshot, registry: registry)
+    private func loop(
+        _ turns: [CoachTurn], _ snapshot: CoachSnapshot, _ model: String, _ style: CoachStyle, _ steering: CoachSteering,
+        emit: @escaping (CoachEvent) -> Void
+    ) async throws {
+        var instructions = CoachContext.instructions(snapshot, registry: registry, style: style)
+        let shown = turns.flatMap(\.cards)
+        if !shown.isEmpty {
+            instructions += "\n\n# Cards already shown in this chat (oldest first)\n" + shown.suffix(20).map { "- \($0)" }.joined(separator: "\n")
+        }
         var input = Self.input(from: turns)
-        for round in 0...Self.maxToolRounds {
+        var round = 0
+        while round <= Self.maxToolRounds {
             let items = try await respond(ResponsesClient.body(
                 model: model, instructions: instructions, input: input,
                 tools: registry.definitions, allowTools: round < Self.maxToolRounds
             ), emit: emit)
             let calls = items.filter { $0["type"]?.stringValue == "function_call" }
-            guard !calls.isEmpty else {
+            if calls.isEmpty {
                 guard items.contains(where: { $0["type"]?.stringValue == "message" }) else { throw CoachError.interrupted }
-                return
+                guard let text = steering.nextOrClose() else { return }
+                input += items.map(Self.replayable)
+                steer(text, &input, emit)
+                // Eine neue Frage bekommt wieder das volle Kontingent.
+                round = 0
+                continue
             }
             guard round < Self.maxToolRounds else { break }
             // Ohne `store` muss alles zurück, auch die verschlüsselten Reasoning-Items.
             input += items.map(Self.replayable)
-            for (index, call) in calls.enumerated() {
-                try Task.checkCancellation()
-                input.append(await execute(call, skip: index >= Self.maxCallsPerRound, snapshot, emit: emit))
-            }
+            input += try await execute(calls, snapshot, emit: emit)
+            while let text = steering.next() { steer(text, &input, emit) }
+            round += 1
         }
         throw CoachError.toolLimit
     }
 
-    private func execute(_ call: JSONValue, skip: Bool, _ snapshot: CoachSnapshot, emit: (CoachEvent) -> Void) async -> JSONValue {
-        let id = call["call_id"]?.stringValue ?? ""
-        let name = call["name"]?.stringValue ?? "", namespace = call["namespace"]?.stringValue
-        let arguments = call["arguments"]?.stringValue ?? ""
-        var output = JSONValue.object(["error": "Too many calls at once. Combine them."]).text
-        if !skip {
-            let label = registry.tool(named: name, namespace: namespace)?
-                .activity((try? CoachArguments(json: arguments)) ?? CoachArguments([:]), snapshot.language)
-            if let label { emit(.toolStarted(id: id, label: label)) }
-            let result = await registry.run(name: name, namespace: namespace, arguments: arguments, snapshot: snapshot)
-            output = result.output
-            if label != nil { emit(.toolFinished(id: id, failed: result.failed)) }
+    private func steer(_ text: String, _ input: inout [JSONValue], _ emit: (CoachEvent) -> Void) {
+        emit(.steered(text))
+        input.append(["role": "user", "content": .string(text)])
+    }
+
+    /// Alle Aufrufe einer Runde. Ergebnisse stehen in der Reihenfolge des Modells.
+    private func execute(_ calls: [JSONValue], _ snapshot: CoachSnapshot, emit: (CoachEvent) -> Void) async throws -> [JSONValue] {
+        let calls = calls.map(Call.init)
+        let allowed = Array(calls.prefix(Self.maxCallsPerRound))
+        var outputs = Dictionary(uniqueKeysWithValues: calls.indices.dropFirst(allowed.count).map {
+            ($0, JSONValue.object(["error": "Too many calls at once. Combine them."]).text)
+        })
+        func begin(_ call: Call) -> Bool {
+            let label = registry.tool(named: call.name, namespace: call.namespace)?
+                .activity((try? CoachArguments(json: call.arguments)) ?? CoachArguments([:]), snapshot.language) ?? ""
+            if !label.isEmpty { emit(.toolStarted(id: call.id, label: label)) }
+            return !label.isEmpty
         }
-        return ["type": "function_call_output", "call_id": .string(id), "output": .string(output)]
+        func end(_ index: Int, _ result: CoachToolResult, labelled: Bool) {
+            outputs[index] = result.output
+            if labelled { emit(.toolFinished(id: allowed[index].id, failed: result.failed)) }
+        }
+        let registry = registry
+        if allowed.contains(where: { registry.tool(named: $0.name, namespace: $0.namespace)?.isSequential == true }) {
+            for (index, call) in allowed.enumerated() {
+                try Task.checkCancellation()
+                let labelled = begin(call)
+                let result = await registry.run(name: call.name, namespace: call.namespace, arguments: call.arguments, snapshot: snapshot)
+                end(index, result, labelled: labelled)
+                if let card = result.card { emit(.card(card)) }
+            }
+        } else {
+            let labelled = allowed.map(begin)
+            var cards: [Int: CoachCard] = [:]
+            await withTaskGroup(of: (Int, CoachToolResult).self) { group in
+                for (index, call) in allowed.enumerated() {
+                    group.addTask {
+                        (index, await registry.run(name: call.name, namespace: call.namespace, arguments: call.arguments, snapshot: snapshot))
+                    }
+                }
+                for await (index, result) in group {
+                    end(index, result, labelled: labelled[index])
+                    cards[index] = result.card
+                }
+            }
+            for index in cards.keys.sorted() { emit(.card(cards[index]!)) }
+        }
+        try Task.checkCancellation()
+        return calls.enumerated().map { index, call in
+            ["type": "function_call_output", "call_id": .string(call.id), "output": .string(outputs[index] ?? "")]
+        }
+    }
+
+    private struct Call: Sendable {
+        let id: String, name: String, namespace: String?, arguments: String
+        init(_ item: JSONValue) {
+            id = item["call_id"]?.stringValue ?? ""
+            name = item["name"]?.stringValue ?? ""
+            namespace = item["namespace"]?.stringValue
+            arguments = item["arguments"]?.stringValue ?? ""
+        }
     }
 
     /// Eine Runde: Text weiterreichen, fertige Items einsammeln. Nur

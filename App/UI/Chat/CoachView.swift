@@ -35,6 +35,7 @@ struct CoachView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var showHistory = false
     @State private var showSettings = false
+    @State private var showVoice = false
     private let coach = Coach.shared
 
     private var consented: Bool { coach.hasConsent(demo: model.demoMode) }
@@ -49,7 +50,7 @@ struct CoachView: View {
                 } else if !coach.isReady, coach.current == nil {
                     CoachConnectView()
                 } else {
-                    CoachChat { showSettings = true }
+                    CoachChat(openSettings: { showSettings = true }, openVoice: { showVoice = true })
                 }
             }
             .background(Theme.bg.ignoresSafeArea())
@@ -92,6 +93,7 @@ struct CoachView: View {
                 }
             }
         }
+        .fullScreenCover(isPresented: $showVoice) { VoiceView() }
         .planWelcome(model, active: !showSettings)
     }
 }
@@ -100,6 +102,7 @@ private struct CoachChat: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let openSettings: () -> Void
+    let openVoice: () -> Void
     @State private var draft = ""
     @FocusState private var focused: Bool
     /// Der Text läuft unten mit, bis der Nutzer selbst nach oben scrollt.
@@ -155,6 +158,11 @@ private struct CoachChat: View {
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { footer }
+        .onChange(of: coach.returnedDraft) { _, text in
+            guard let text else { return }
+            draft = [text, draft].filter { !$0.isEmpty }.joined(separator: "\n")
+            coach.returnedDraft = nil
+        }
         .onChange(of: coach.isAnswering) { _, answering in
             guard !answering, let last = messages.last, !last.isUser else { return }
             let text = last.error?.message(model.language) ?? String(ChatMarkdown.inline(last.answer).characters)
@@ -187,12 +195,14 @@ private struct CoachChat: View {
                 .foregroundStyle(Theme.textPrimary)
                 .accessibilityAddTraits(.isHeader)
                 .padding(.top, 24)
-            Text(model.loc("Der Coach kennt deine Werte, deinen Schlaf und dein Training. Er ist eine KI und kein Arzt.", "The coach knows your metrics, your sleep and your training. It is an AI, not a doctor."))
+            Text(model.loc("Frag nach deinen Werten oder erzähl, was du trainiert hast: Der Coach trägt es ein. Er ist eine KI und kein Arzt.", "Ask about your metrics or say what you trained, and the coach logs it. It is an AI, not a doctor."))
                 .font(.subheadline)
                 .foregroundStyle(Theme.textSecondary)
                 .padding(.bottom, 10)
             ForEach(CoachSuggestions.make(model.coachSnapshot)) { suggestion in
-                Button { send(suggestion.text) } label: {
+                Button {
+                    if suggestion.isTemplate { draft = suggestion.text; focused = true } else { send(suggestion.text) }
+                } label: {
                     HStack(spacing: 12) {
                         Image(systemName: suggestion.symbol)
                             .foregroundStyle(Theme.textSecondary)
@@ -234,6 +244,7 @@ private struct CoachChat: View {
                     Text(error.message(model.language)).font(.footnote).foregroundStyle(Theme.red)
                 }
             } else {
+                if !coach.queued.isEmpty { queue }
                 composer
                 billing
             }
@@ -246,6 +257,21 @@ private struct CoachChat: View {
 
     private var canSend: Bool { !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
+    /// Mit Text im Feld wird gesendet, auch während der Coach noch arbeitet.
+    private var stops: Bool { coach.isAnswering && !canSend }
+
+    private var queue: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(Array(coach.queued.enumerated()), id: \.offset) { _, text in
+                Label(text, systemImage: "arrow.turn.down.right").lineLimit(1)
+            }
+        }
+        .font(.footnote)
+        .foregroundStyle(Theme.textSecondary)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityLabel(model.loc("Wird gleich beantwortet: ", "Up next: ") + coach.queued.joined(separator: ", "))
+    }
+
     private var composer: some View {
         HStack(alignment: .bottom, spacing: 4) {
             TextField(model.loc("Frag deinen Coach", "Ask your coach"), text: $draft, axis: .vertical)
@@ -254,18 +280,27 @@ private struct CoachChat: View {
                 .foregroundStyle(Theme.textPrimary)
                 .padding(.vertical, 12)
                 .padding(.leading, 16)
+            if !canSend, !coach.isAnswering {
+                Button(action: openVoice) {
+                    Image(systemName: "waveform")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(Theme.textPrimary)
+                        .frame(width: 44, height: 46)
+                }
+                .accessibilityLabel(model.loc("Mit dem Coach sprechen", "Talk to the coach"))
+            }
             Button {
-                if coach.isAnswering { coach.stop() } else { send(draft) }
+                if stops { coach.stop() } else { send(draft) }
             } label: {
-                Image(systemName: coach.isAnswering ? "stop.fill" : "arrow.up")
+                Image(systemName: stops ? "stop.fill" : "arrow.up")
                     .font(.system(size: 15, weight: .bold))
                     .foregroundStyle(Theme.bg)
                     .frame(width: 34, height: 34)
-                    .background(Circle().fill(Theme.textPrimary.opacity(coach.isAnswering || canSend ? 1 : 0.3)))
+                    .background(Circle().fill(Theme.textPrimary.opacity(stops || canSend ? 1 : 0.3)))
                     .frame(width: 46, height: 46)
             }
-            .disabled(!coach.isAnswering && !canSend)
-            .accessibilityLabel(coach.isAnswering ? model.loc("Antwort anhalten", "Stop answer") : model.loc("Senden", "Send"))
+            .disabled(!stops && !canSend)
+            .accessibilityLabel(stops ? model.loc("Antwort anhalten", "Stop answer") : model.loc("Senden", "Send"))
         }
         .background(
             RoundedRectangle(cornerRadius: 23, style: .continuous)
@@ -318,7 +353,7 @@ private struct CoachChat: View {
     }
 
     private func send(_ text: String) {
-        guard coach.isReady, !coach.isAnswering else { return }
+        guard coach.isReady else { return }
         draft = ""
         focused = false
         coach.send(text, model: model)

@@ -1,10 +1,13 @@
 import Foundation
 
+/// Geschrieben wird anders geantwortet als gesprochen.
+public enum CoachStyle: Sendable { case chat, voice }
+
 /// Ständiger Kontext jeder Anfrage: Rolle, Regeln, Rechenwege und ein kurzer
 /// Stand der Daten. Alles Weitere holt sich das Modell über die Werkzeuge.
 public enum CoachContext {
-    public static func instructions(_ snapshot: CoachSnapshot, registry: CoachToolRegistry = .standard) -> String {
-        var parts = [persona(snapshot.language), scores, status(snapshot)]
+    public static func instructions(_ snapshot: CoachSnapshot, registry: CoachToolRegistry = .standard, style: CoachStyle = .chat) -> String {
+        var parts = [persona(snapshot.language), style == .voice ? voice : visuals, scores, status(snapshot)]
         parts += registry.tools.compactMap { $0.standingContext(snapshot) }
         return parts.joined(separator: "\n\n")
     }
@@ -34,6 +37,21 @@ public enum CoachContext {
         - Do not encourage extreme dieting, sleep deprivation or training through illness.
         """
     }
+
+    static let visuals = """
+    # Showing instead of telling
+    The visuals tools draw native cards in the chat. Use them when a picture is clearer than a sentence, usually one per answer and rarely more than three:
+    - Development over days: show_metric_chart (takes the values straight from the phone, so never copy daily metrics into show_chart).
+    - Anything else with numbers you looked up or calculated: show_chart.
+    - How something in the app works or is calculated: show_flowchart for a process or decision, show_breakdown for weights and shares, show_scale for where a value lies between limits.
+    - A plan for today or the week: show_steps. Key figures side by side: show_stats.
+    Call the tool first, then write the answer. Do not repeat the card's numbers in the text; say what they mean. Only use values you got from the tools or the status. Skip cards for small talk and simple questions.
+    """
+
+    static let voice = """
+    # Spoken answer
+    Your answer is read aloud in a live conversation. At most 60 words, in plain spoken sentences: no lists, no markdown, no tables, numbers rounded. The user also sees the screen, so for developments, plans or explanations add one card with the visuals tools and refer to it briefly.
+    """
 
     static let scores = """
     # How Pulse calculates
@@ -137,16 +155,20 @@ public enum CoachSuggestions {
     public struct Suggestion: Hashable, Identifiable, Sendable {
         public let symbol: String
         public let text: String
+        /// Nur ein Beispiel zum Anpassen: landet im Eingabefeld und wird nicht
+        /// gesendet, sonst stünde erfundenes Training im Tagebuch.
+        public var isTemplate = false
         public var id: String { text }
     }
 
-    public static func make(_ snapshot: CoachSnapshot, limit: Int = 5) -> [Suggestion] {
+    public static func make(_ snapshot: CoachSnapshot, limit: Int = 6) -> [Suggestion] {
         let de = snapshot.language == .de
         var result: [Suggestion] = []
-        func add(_ symbol: String, _ german: String, _ english: String) {
-            result.append(Suggestion(symbol: symbol, text: de ? german : english))
+        func add(_ symbol: String, _ german: String, _ english: String, template: Bool = false) {
+            result.append(Suggestion(symbol: symbol, text: de ? german : english, isTemplate: template))
         }
         guard let last = snapshot.days.keys.max() else {
+            add("dumbbell", "3 × 8 Bankdrücken mit 60 kg gemacht", "I did 3 × 8 bench press at 60 kg", template: true)
             add("questionmark.circle", "Welche Daten brauchst du, um mich zu coachen?", "What data do you need to coach me?")
             add("gauge.with.needle", "Wie berechnet Pulse meine Recovery?", "How does Pulse calculate my recovery?")
             return result
@@ -187,6 +209,9 @@ public enum CoachSuggestions {
                 add("arrow.up.right", "Was hat meiner HRV diese Woche gutgetan?", "What helped my HRV this week?")
             }
         }
+        add("dumbbell", "Trainiert: 3 × 8 Bankdrücken mit 60 kg, 3 × 10 Rudern mit 50 kg", "I trained: 3 × 8 bench press at 60 kg, 3 × 10 rows at 50 kg", template: true)
+        add("cloud.sun", "Wie wird das Wetter, und wann kann ich am besten laufen?", "What's the weather like, and when is the best time to run?")
+        add("point.topleft.down.to.point.bottomright.curvepath", "Zeig mir als Schaubild, wie meine Recovery entsteht", "Show me a diagram of how my recovery is calculated")
         if let insight = snapshot.insights.first(where: { $0.confidence == .solid }) {
             let name = insight.factor.label(snapshot.language)
             add("list.clipboard", "Wie wirkt sich „\(name)“ auf mich aus?", "How does “\(name)” affect me?")

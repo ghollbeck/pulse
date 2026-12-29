@@ -114,6 +114,7 @@ struct DashboardView: View {
         case .sleep: sleepCard
         case .strain: strainCard
         case .workouts: WorkoutsCard()
+        case .training: TrainingHomeCard()
         case .steps: StepsCard()
         case .health: healthCard
         case .journal: JournalCard()

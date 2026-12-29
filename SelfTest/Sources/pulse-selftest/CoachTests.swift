@@ -119,6 +119,11 @@ func runCoachTests() {
         await agentTests()
         errorTests()
         chatTests()
+        await trainingTests()
+        await visualTests()
+        await weatherTests()
+        await loopTests()
+        voiceTests()
         done.signal()
     }
     done.wait()
@@ -368,7 +373,7 @@ private func streamTests() {
 
 // MARK: - Werkzeuge
 
-private func demoSnapshot(_ language: PulseLanguage = .en) -> CoachSnapshot {
+func demoSnapshot(_ language: PulseLanguage = .en) -> CoachSnapshot {
     let days = DemoData.generate(daysBack: 120, seed: 42)
     let strain = days.mapValues { StrainEngine.dayStrain(record: $0, restingHR: $0.restingHR) }
     let sleep = SleepEngine.analyze(days: days, strainByDay: strain.mapValues(\.strain))
@@ -446,20 +451,20 @@ private func toolTests() async {
     var empty = snapshot
     empty.days = [:]
     check(CoachContext.instructions(empty).contains("no health data yet"), "Ohne Daten sagt er es")
-    check(CoachSuggestions.make(snapshot).count == 5 && !CoachSuggestions.make(empty).isEmpty, "Startfragen mit und ohne Daten")
+    check(CoachSuggestions.make(snapshot).count == 6 && !CoachSuggestions.make(empty).isEmpty, "Startfragen mit und ohne Daten")
     print("    " + CoachSuggestions.make(snapshot).map(\.text).joined(separator: " | "))
 }
 
 // MARK: - Agent
 
-private func sse(_ events: [JSONValue], chunk: Int = 7) -> StubProtocol.Reply {
+func sse(_ events: [JSONValue], chunk: Int = 7) -> StubProtocol.Reply {
     let bytes = Array(events.map { "event: x\ndata: \($0.text)\n\n" }.joined().utf8)
     return .init(headers: ["Content-Type": "text/event-stream"], chunks: stride(from: 0, to: bytes.count, by: chunk).map {
         Data(bytes[$0..<min($0 + chunk, bytes.count)])
     })
 }
 
-private func answer(_ text: String) -> [JSONValue] {
+func answer(_ text: String) -> [JSONValue] {
     [
         ["type": "response.output_item.added", "output_index": 0, "item": ["type": "message", "phase": "final_answer"]],
         ["type": "response.output_text.delta", "delta": .string(String(text.prefix(3)))],
@@ -469,7 +474,7 @@ private func answer(_ text: String) -> [JSONValue] {
     ]
 }
 
-private func toolCall(_ name: String, _ arguments: String, id: String = "call_1") -> [JSONValue] {
+func toolCall(_ name: String, _ arguments: String, id: String = "call_1") -> [JSONValue] {
     [
         ["type": "response.output_item.done", "output_index": 1, "item": [
             "type": "function_call", "id": "fc_1", "call_id": .string(id), "namespace": "health_data",

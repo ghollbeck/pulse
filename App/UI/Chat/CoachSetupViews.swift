@@ -60,14 +60,17 @@ struct CoachConsentView: View {
                     .foregroundStyle(Theme.textSecondary)
 
                 point("arrow.up.circle", model.loc("Was gesendet wird", "What is sent"), model.loc(
-                    "Deine Nachrichten und der bisherige Chat, dazu die Ortszeit. Alter, Geschlecht, Größe, Gewicht. Recovery, Belastung, Schlaf, Puls, HRV, Atmung, SpO₂, Hauttemperatur, VO₂max, Schritte und Workouts. Journal-Einträge, auch Alkohol, Krankheit und Sex. Ist dein Kalender verbunden, auch Titel und Zeiten deiner Termine; das lässt sich unter „Mehr“ beim Kalender abschalten.",
-                    "Your messages and the chat so far, plus your local time. Age, sex, height, weight. Recovery, strain, sleep, heart rate, HRV, breathing, SpO₂, skin temperature, VO₂max, steps and workouts. Journal entries, including alcohol, illness and sex. If your calendar is connected, the titles and times of your events too; you can turn that off under More, Calendar."))
+                    "Deine Nachrichten und der bisherige Chat, dazu die Ortszeit. Alter, Geschlecht, Größe, Gewicht. Recovery, Belastung, Schlaf, Puls, HRV, Atmung, SpO₂, Hauttemperatur, VO₂max, Schritte, Workouts und dein Trainingstagebuch. Journal-Einträge, auch Alkohol, Krankheit und Sex. Ist dein Kalender verbunden, auch Titel und Zeiten deiner Termine; das lässt sich unter „Mehr“ beim Kalender abschalten.",
+                    "Your messages and the chat so far, plus your local time. Age, sex, height, weight. Recovery, strain, sleep, heart rate, HRV, breathing, SpO₂, skin temperature, VO₂max, steps, workouts and your training log. Journal entries, including alcohol, illness and sex. If your calendar is connected, the titles and times of your events too; you can turn that off under More, Calendar."))
                 point("clock", model.loc("Wann", "When"), model.loc(
                     "Nur wenn du eine Nachricht sendest oder neu beantworten lässt. Dann gehen eine Übersicht der letzten vier Wochen mit und die Daten, die der Coach dafür nachschlägt, auch ältere. Du siehst jeden Schritt.",
                     "Only when you send a message or ask for a new answer. It includes an overview of the last four weeks and whatever the coach looks up for it, which can be older. You see every step."))
                 point("hand.raised", model.loc("Was nie gesendet wird", "What is never sent"), model.loc(
-                    "Deine Wege und Standorte, dein Name und deine Google-Anmeldung.",
-                    "Your routes and locations, your name and your Google sign-in."))
+                    "Deine Wege, dein genauer Standort, dein Name und deine Google-Anmeldung.",
+                    "Your routes, your exact location, your name and your Google sign-in."))
+                point("cloud.sun", model.loc("Wetter", "Weather"), model.loc(
+                    "Fragst du nach dem Wetter, geht dein auf etwa 10 km gerundeter Standort an Open-Meteo. OpenAI bekommt nur die Vorhersage, nicht den Ort. Abschaltbar unter „Mehr → Coach“.",
+                    "When you ask about the weather, your location rounded to about 10 km goes to Open-Meteo. OpenAI only gets the forecast, not the place. You can turn this off under More → Coach."))
                 point("building.2", model.loc("Bei OpenAI", "At OpenAI"), model.loc(
                     "Die Daten laufen über dein eigenes OpenAI-Konto, es gelten dessen Bedingungen. Pulse bittet darum, Antworten nicht zu speichern. OpenAI kann Daten trotzdem zeitweise aufbewahren, zum Beispiel zur Missbrauchskontrolle.",
                     "The data goes through your own OpenAI account under its terms. Pulse asks OpenAI not to store responses. OpenAI may still keep data for a while, for example to check for abuse."))
@@ -124,6 +127,7 @@ struct CoachConsentView: View {
 struct CoachConnectView: View {
     @Environment(AppModel.self) private var model
     @State private var showKey = false
+    @State private var showVoice = false
     private let coach = Coach.shared
 
     /// Angemeldet, aber die Nutzung des Tarifs fehlt.
@@ -165,12 +169,17 @@ struct CoachConnectView: View {
                     .font(.footnote)
                     .foregroundStyle(Theme.textSecondary)
                     .frame(minHeight: 44)
+                Button(model.loc("Nur sprechen, mit eigenem Schlüssel", "Just talk, with your own key")) { showVoice = true }
+                    .font(.footnote)
+                    .foregroundStyle(Theme.textSecondary)
+                    .frame(minHeight: 44)
             }
             .multilineTextAlignment(.center)
             .foregroundStyle(Theme.textPrimary)
             .padding(.horizontal, 24)
         }
         .sheet(isPresented: $showKey) { CoachAPIKeySheet() }
+        .fullScreenCover(isPresented: $showVoice) { VoiceView() }
     }
 }
 

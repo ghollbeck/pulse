@@ -10,12 +10,12 @@ struct CoachSettingsSection: View {
             NavigationLink {
                 CoachSettingsView()
             } label: {
-                LabeledContent(model.loc("Konto, Modell, Zustimmung", "Account, model, consent"), value: status)
+                LabeledContent(model.loc("Konto, Modell, Stimme", "Account, model, voice"), value: status)
             }
         } header: {
             Text("Coach")
         } footer: {
-            Text(model.loc("Der Coach schickt Gesundheitsdaten an OpenAI, aber nur, wenn du zugestimmt hast und eine Nachricht sendest.", "The coach sends health data to OpenAI, but only after you agreed and when you send a message."))
+            Text(model.loc("Der Coach schickt Gesundheitsdaten an OpenAI, bei Gesprächen mit Gemini an Google. Aber nur, wenn du zugestimmt hast und ihn etwas fragst.", "The coach sends health data to OpenAI, or to Google when you talk using Gemini, but only after you agreed and when you ask it something."))
         }
         .task { await coach.load() }
     }
@@ -39,6 +39,8 @@ struct CoachSettingsView: View {
             Group {
                 planSection
                 if coach.isReady { modelSection }
+                VoiceSettingsSection()
+                weatherSection
                 consentSection
                 keySection
                 chatsSection
@@ -140,6 +142,17 @@ struct CoachSettingsView: View {
                     ForEach(coach.models) { Text($0.name).tag($0.slug) }
                 }
             }
+        }
+    }
+
+    // MARK: - Wetter
+
+    private var weatherSection: some View {
+        @Bindable var coach = coach
+        return Section {
+            Toggle(model.loc("Wetter an meinem Standort", "Weather at my location"), isOn: $coach.usesLocationForWeather).tint(Theme.teal)
+        } footer: {
+            Text(model.loc("Der Standort geht auf etwa 10 km gerundet an Open-Meteo.com, nie an die KI. Ausgeschaltet nennst du einfach einen Ort.", "Your location goes to Open-Meteo.com rounded to about 10 km, never to the AI. When off, just name a place."))
         }
     }
 

@@ -11,7 +11,7 @@ settings:
     SWIFT_VERSION: "5.0"
     CODE_SIGN_STYLE: Automatic
     DEVELOPMENT_TEAM: 8G43MM2B7H
-    CURRENT_PROJECT_VERSION: 7
+    CURRENT_PROJECT_VERSION: 9
     MARKETING_VERSION: "0.1.0"
     ENABLE_USER_SCRIPT_SANDBOXING: YES
 
@@ -49,7 +49,8 @@ targets:
         CADisableMinimumFrameDurationOnPhone: true
         NSCalendarsFullAccessUsageDescription: "Pulse shows your events in its charts, so you can see when your heart rate rose. They stay on this iPhone unless you share them with the coach or your private GitHub backup."
         NSLocationAlwaysAndWhenInUseUsageDescription: "With Always, Pulse keeps recording your route when the app is closed, so the map covers your whole day. Routes stay on this iPhone unless you include them in your private GitHub backup."
-        NSLocationWhenInUseUsageDescription: "Pulse records your route on this iPhone to show it on the map, coloured by heart rate or pace."
+        NSLocationWhenInUseUsageDescription: "Pulse records your route on this iPhone to show it on the map, coloured by heart rate or pace. The coach can also use your approximate location for the weather."
+        NSMicrophoneUsageDescription: "Pulse uses the microphone while you talk to the coach. Your voice goes to the provider you chose in the voice settings, OpenAI or Google."
         NSPhotoLibraryAddUsageDescription: Pulse saves the image you chose to share to your photo library.
         UIBackgroundModes:
           - fetch

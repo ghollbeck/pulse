@@ -103,6 +103,25 @@ public enum ExportExtras {
         return ExportExtra(path: "data/journal.csv", source: sha256(Data(text.utf8)), replacesFrom: entries.keys.min()) { text }
     }
 
+    /// Trainingstagebuch, eine Zeile je Satz.
+    public static func training(_ log: TrainingLogData) -> ExportExtra? {
+        guard let first = log.workouts.map(\.day).min() else { return nil }
+        let rows = log.workouts.flatMap { workout in
+            workout.exercises.enumerated().flatMap { index, exercise in
+                exercise.sets.enumerated().map { number, set in
+                    [
+                        "\(workout.day)_\(workout.id.uuidString.prefix(8))_\(String(format: "%02d_%02d", index + 1, number + 1))",
+                        workout.day, workout.time ?? "", quoted(workout.title ?? ""), quoted(exercise.name), exercise.key, exercise.muscle.rawValue,
+                        "\(number + 1)", set.reps.map(String.init) ?? "", Self.number(set.weightKg, 2), Self.number(set.seconds, 0), Self.number(set.meters, 0),
+                        quoted(workout.note ?? ""),
+                    ].joined(separator: ",")
+                }
+            }
+        }
+        let text = (["key,date,time,title,exercise,exercise_key,muscle_group,set,reps,weight_kg,seconds,distance_m,note"] + rows).joined(separator: "\n") + "\n"
+        return ExportExtra(path: "data/training_log.csv", source: sha256(Data(text.utf8)), replacesFrom: first) { text }
+    }
+
     public static func calendar(_ events: [CalendarEvent], impacts: [String: EventImpact]) -> ExportExtra? {
         let sorted = events.sorted { ($0.start, $0.id) < ($1.start, $1.id) }
         guard let first = sorted.first else { return nil }

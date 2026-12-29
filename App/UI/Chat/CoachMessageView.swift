@@ -36,21 +36,14 @@ struct CoachMessageView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.top, 8)
                 } label: {
-                    Text(model.loc("\(steps.count)-mal in deinen Daten nachgesehen", "Looked at your data \(steps.count) times"))
+                    Text(model.loc("\(steps.count) Schritte", "\(steps.count) steps"))
                         .font(.footnote)
                 }
                 .tint(Theme.textSecondary)
                 .foregroundStyle(Theme.textSecondary)
-                CoachMarkdownView(text: message.answer).equatable()
+                ForEach(Array(message.content.enumerated()), id: \.offset) { _, part in piece(part) }
             } else {
-                ForEach(Array(message.parts.enumerated()), id: \.offset) { _, part in
-                    switch part {
-                    case .text(let text):
-                        if !text.isEmpty { CoachMarkdownView(text: text).equatable() }
-                    case .tool:
-                        step(part)
-                    }
-                }
+                ForEach(Array(message.parts.enumerated()), id: \.offset) { _, part in piece(part) }
             }
             if isThinking {
                 HStack(spacing: 8) {
@@ -70,6 +63,16 @@ struct CoachMessageView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    @ViewBuilder
+    private func piece(_ part: CoachMessage.Part) -> some View {
+        switch part {
+        case .text(let text):
+            if !text.isEmpty { CoachMarkdownView(text: text).equatable() }
+        case .tool: step(part)
+        case .card(let card): CoachCardView(card: card).equatable()
+        }
+    }
+
     // MARK: - Schritte
 
     private var steps: [CoachMessage.Part] {
@@ -81,7 +84,7 @@ struct CoachMessageView: View {
         switch message.parts.last {
         case .text(let text)?: return text.isEmpty
         case .tool(_, _, let state)?: return state != .running
-        case nil: return true
+        case .card?, nil: return true
         }
     }
 
@@ -115,7 +118,7 @@ struct CoachMessageView: View {
                     }
                 }
             }
-            if isLast, message.error == nil, coach.canContinue(demo: model.demoMode) {
+            if isLast, message.error == nil, coach.canContinue(demo: model.demoMode), coach.canRetry {
                 iconButton("arrow.clockwise", model.loc("Neu beantworten", "Answer again")) { coach.retry(model: model) }
             }
         }
@@ -166,7 +169,7 @@ struct CoachMessageView: View {
         case .newChat:
             Button(model.loc("Neuer Chat", "New chat")) { coach.newChat() }.buttonStyle(CoachPrimaryButton())
         }
-        if error.action != .newChat {
+        if error.action != .newChat, coach.canRetry {
             Button(model.loc("Erneut versuchen", "Try again")) { coach.retry(model: model) }.buttonStyle(CoachSecondaryButton())
         }
     }

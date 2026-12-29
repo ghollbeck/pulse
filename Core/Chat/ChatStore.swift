@@ -10,6 +10,7 @@ public struct CoachMessage: Codable, Identifiable, Hashable, Sendable {
     public enum Part: Codable, Hashable, Sendable {
         case text(String)
         case tool(id: String, label: String, state: ToolState)
+        case card(CoachCard)
     }
 
     public enum ToolState: String, Codable, Sendable {
@@ -48,12 +49,31 @@ public struct CoachMessage: Codable, Identifiable, Hashable, Sendable {
             switch part {
             case .text(let text): texts.append(text)
             case .tool: texts.removeAll()
+            case .card: break
             }
         }
         if texts.allSatisfy(\.isEmpty) {
             texts = parts.compactMap { if case .text(let text) = $0 { return text } else { return nil } }
         }
         return texts.filter { !$0.isEmpty }.joined(separator: "\n\n")
+    }
+
+    /// Was nach dem Nachschlagen stehen bleibt: alle Karten und der Text der
+    /// eigentlichen Antwort, in der Reihenfolge, in der sie kamen.
+    public var content: [Part] {
+        let last = parts.lastIndex { if case .tool = $0 { return true } else { return false } } ?? -1
+        let hasAnswer = parts[(last + 1)...].contains { if case .text(let text) = $0 { return !text.isEmpty } else { return false } }
+        return parts.enumerated().compactMap { index, part in
+            switch part {
+            case .tool: return nil
+            case .card: return part
+            case .text(let text): return text.isEmpty || (hasAnswer && index < last) ? nil : part
+            }
+        }
+    }
+
+    public var cards: [CoachCard] {
+        parts.compactMap { if case .card(let card) = $0 { return card } else { return nil } }
     }
 
     public mutating func apply(_ event: CoachEvent) {
@@ -69,6 +89,9 @@ public struct CoachMessage: Codable, Identifiable, Hashable, Sendable {
             }
         case .toolStarted(let id, let label):
             parts.append(.tool(id: id, label: label, state: .running))
+        case .card(let card):
+            parts.append(.card(card))
+        case .steered: break // Der Chat beginnt dafür eine neue Nachricht.
         case .toolFinished(let id, let failed):
             for (index, part) in parts.enumerated() {
                 if case .tool(id, let label, _) = part {
@@ -87,6 +110,12 @@ public struct CoachMessage: Codable, Identifiable, Hashable, Sendable {
             if case .text(let text) = part, text.isEmpty { return nil }
             return part
         }
+    }
+
+    /// Zeile aus einem Gespräch per Stimme.
+    public init(spoken text: String, isUser: Bool, date: Date = Date()) {
+        self.init(user: text, date: date)
+        self.isUser = isUser
     }
 }
 
@@ -120,7 +149,7 @@ public struct CoachConversation: Codable, Identifiable, Hashable, Sendable {
     /// Verlauf für das Modell, ohne leere und fehlgeschlagene Antworten.
     public var turns: [CoachTurn] {
         messages.filter { $0.isUser || ($0.state != .failed && $0.state != .streaming) }.map {
-            CoachTurn(isUser: $0.isUser, text: $0.answer, phase: $0.phase)
+            CoachTurn(isUser: $0.isUser, text: $0.answer, phase: $0.phase, cards: $0.cards.map(\.summary))
         }
     }
 }
