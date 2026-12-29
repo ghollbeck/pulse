@@ -80,13 +80,13 @@ public enum BodyBatteryEngine {
     /// Änderung pro Stunde im wachen Zustand: sehr ruhige Phasen laden leicht.
     static func awakeRate(stress: Double) -> Double {
         if stress <= 20 { return 2 * (1 - stress / 20) }
-        if stress <= 50 { return -(stress - 20) * 0.14 }
-        return -4.2 - (stress - 50) * 0.116
+        if stress <= 50 { return -(stress - 20) * 0.11 }
+        return -3.3 - (stress - 50) * 0.11
     }
 
     static func activeRate(reserveFraction: Double) -> Double {
         let weight = StrainEngine.zoneIndex(for: reserveFraction).map { StrainEngine.zoneWeights[$0] } ?? 0
-        return -(3 + 3 * weight)
+        return -(2.5 + 2.5 * weight)
     }
 
     static func sleepRate(stress: Double, stage: SleepStage, factor: Double, level: Double) -> Double {
