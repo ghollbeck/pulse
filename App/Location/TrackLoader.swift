@@ -60,16 +60,18 @@ enum TrackLoader {
 
         let points: [TrackPoint]
         let pulse: [HRSample]
+        var imported: [ImportedSegment] = []
         if let demo = input.demo {
             points = DemoTracks.points(for: demo)
             pulse = DemoTracks.pulse(for: demo, points: points)
         } else {
             points = tracks.points(for: input.key)
+            imported = tracks.imported(for: input.key)
             pulse = input.synced.isEmpty ? tracks.pulse(for: input.key) : input.synced
         }
-        guard !points.isEmpty else { return nil }
+        guard !points.isEmpty || !imported.isEmpty else { return nil }
         let day = TrackAnalyzer.analyze(
-            dayKey: input.key, points: points, heartRate: pulse, detail: isOverview ? .coarse : .fine
+            dayKey: input.key, points: points, heartRate: pulse, imported: imported, detail: isOverview ? .coarse : .fine
         )
         let located = TrackScene.located(pulse, in: [day])
         let result = TrackDayResult(

@@ -21,6 +21,8 @@ final class LocationTracker: NSObject {
     /// Zählt hoch, wenn es für die Karte Neues gibt. Ändert sich nur, solange die App
     /// aktiv ist: SwiftUI-Arbeit im Hintergrund bremst sonst die Ortung aus.
     private(set) var revision = 0
+    /// Zählt Importe und Löschungen, die auch vergangene Tage auf der Karte ändern.
+    private(set) var pastRevision = 0
 
     let store: TrackStore
 
@@ -141,6 +143,22 @@ final class LocationTracker: NSObject {
         buffer = []
         store.wipe()
         backupExcluded = false
+        pastRevision += 1
+        contentChanged()
+    }
+
+    /// Übernimmt Tage aus der Google-Maps-Zeitachse.
+    func importTimeline(_ days: [String: [ImportedSegment]]) -> Bool {
+        let ok = store.saveImport(days)
+        Self.excludeFromBackup(tracksURL)
+        pastRevision += 1
+        contentChanged()
+        return ok
+    }
+
+    func removeTimeline() {
+        store.removeImport()
+        pastRevision += 1
         contentChanged()
     }
 
@@ -198,7 +216,7 @@ final class LocationTracker: NSObject {
         // Nach einem Neustart liefert iOS aufgestaute Punkte nach: alles übernehmen, was
         // neuer ist als der letzte gespeicherte. Frisch gestartet zählt nur ab jetzt.
         oldestAccepted = startedAt.addingTimeInterval(-10)
-        if !freshStart, let day = store.dayKeys.last, let last = store.points(for: day).last {
+        if !freshStart, let day = store.dayKeys.last(where: { !store.points(for: $0).isEmpty }), let last = store.points(for: day).last {
             oldestAccepted = min(oldestAccepted, last.t)
         }
         freshStart = false

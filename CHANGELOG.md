@@ -8,6 +8,8 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- **Google Maps Timeline import**: *More → Map* reads the Timeline export from the iPhone and adds
+  the days before Pulse started recording. Pulse's own routes stay untouched.
 - **Voice mode**: talk to the coach through OpenAI GPT-Live or Google Gemini Live, with your own
   API key (*More → Coach → Voice*). Keys stay in the iPhone's keychain. Pulse stores no audio.
 - **Rich answers**: the coach draws charts, flowcharts, scales, breakdowns, plans and weather

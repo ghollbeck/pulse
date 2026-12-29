@@ -4,10 +4,12 @@ import Foundation
 /// wird. Zeile: Unixzeit,Breite,Länge,Genauigkeit,Geschwindigkeit[,Höhe]
 /// (Geschwindigkeit ggf. leer). Das sechste Feld gibt es erst seit der Höhenkarte
 /// und nur mit gemessener Höhe; Zeilen mit fünf Feldern bleiben gültig.
-/// Bleibt ausschließlich auf dem Gerät.
+/// Bleibt ausschließlich auf dem Gerät. Aus Google Maps übernommene Tage liegen
+/// getrennt daneben, damit sie sich ersetzen und entfernen lassen.
 public final class TrackStore: @unchecked Sendable {
     private static let trackExtension = "track"
     private static let pulseExtension = "pulse"
+    private static let importExtension = "import"
 
     private let directory: URL
     private let lock = NSLock()
@@ -21,7 +23,7 @@ public final class TrackStore: @unchecked Sendable {
         let files = (try? FileManager.default.contentsOfDirectory(
             at: self.directory, includingPropertiesForKeys: [.fileSizeKey]
         )) ?? []
-        for file in files where file.pathExtension == Self.trackExtension {
+        for file in files where [Self.trackExtension, Self.importExtension].contains(file.pathExtension) {
             let key = file.deletingPathExtension().lastPathComponent
             let size = (try? file.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
             if Self.isValid(key), size > 0 { keys.insert(key) }
@@ -81,6 +83,56 @@ public final class TrackStore: @unchecked Sendable {
         lock.withLock { keys }.sorted()
     }
 
+    // MARK: - Import
+
+    /// Ersetzt die importierten Abschnitte dieser Tage. Eigene Aufzeichnungen bleiben unberührt.
+    @discardableResult
+    public func saveImport(_ days: [String: [ImportedSegment]]) -> Bool {
+        var ok = true
+        for (key, segments) in days where Self.isValid(key) && !segments.isEmpty {
+            lock.withLock {
+                guard let data = try? JSONEncoder().encode(segments),
+                      (try? data.write(to: url(key, Self.importExtension), options: Self.writingOptions)) != nil else {
+                    ok = false
+                    return
+                }
+                keys.insert(key)
+            }
+        }
+        return ok
+    }
+
+    public func imported(for dayKey: String) -> [ImportedSegment] {
+        guard let data = read(dayKey, Self.importExtension),
+              let segments = try? JSONDecoder().decode([ImportedSegment].self, from: data) else { return [] }
+        return segments.filter(\.isUsable)
+    }
+
+    /// Tage mit importierten Wegen, aufsteigend.
+    public var importedDayKeys: [String] { files(Self.importExtension) }
+
+    /// Erster Tag, den Pulse selbst aufgezeichnet hat.
+    public var firstRecordedDay: String? { files(Self.trackExtension).first }
+
+    public func removeImport() {
+        for key in importedDayKeys {
+            lock.withLock {
+                try? FileManager.default.removeItem(at: url(key, Self.importExtension))
+                guard !exists(key, Self.trackExtension), !exists(key, Self.importExtension) else { return }
+                try? FileManager.default.removeItem(at: url(key, Self.pulseExtension))
+                keys.remove(key)
+            }
+        }
+    }
+
+    private func files(_ ext: String) -> [String] {
+        lock.withLock { keys.filter { exists($0, ext) } }.sorted()
+    }
+
+    private func exists(_ dayKey: String, _ ext: String) -> Bool {
+        FileManager.default.fileExists(atPath: url(dayKey, ext).path)
+    }
+
     // MARK: - Puls
 
     /// Eigene Kopie des Pulses, weil der MetricsStore ihn nach 28 Tagen verwirft.
@@ -122,12 +174,14 @@ public final class TrackStore: @unchecked Sendable {
     /// Erspart es, unveränderte Tage für Monat und Jahr erneut auszuwerten.
     public func fingerprint(for dayKey: String) -> String {
         guard Self.isValid(dayKey) else { return "" }
-        return [Self.trackExtension, Self.pulseExtension].map { ext in
+        // Ohne Import unverändert, sonst lüde das Backup alte Wege erneut hoch.
+        let track = exists(dayKey, Self.importExtension) ? [Self.importExtension, Self.trackExtension] : [Self.trackExtension]
+        return (track + [Self.pulseExtension]).map { ext in
             let file = try? FileManager.default.attributesOfItem(atPath: url(dayKey, ext).path)
             let size = (file?[.size] as? NSNumber)?.intValue ?? 0
             let changed = (file?[.modificationDate] as? Date)?.timeIntervalSinceReferenceDate ?? 0
             return "\(size)@\(changed)"
-        }.joined(separator: "|")
+        }.enumerated().reduce("") { $0 + ($1.offset == 0 ? "" : $1.offset == track.count ? "|" : "+") + $1.element }
     }
 
     /// Wie `fingerprint`, aber nur für den Weg selbst.
@@ -140,10 +194,10 @@ public final class TrackStore: @unchecked Sendable {
     public func deleteDay(_ dayKey: String) {
         guard Self.isValid(dayKey) else { return }
         lock.withLock {
-            let track = url(dayKey, Self.trackExtension)
-            try? FileManager.default.removeItem(at: track)
-            try? FileManager.default.removeItem(at: url(dayKey, Self.pulseExtension))
-            if !FileManager.default.fileExists(atPath: track.path) { keys.remove(dayKey) }
+            for ext in [Self.trackExtension, Self.importExtension, Self.pulseExtension] {
+                try? FileManager.default.removeItem(at: url(dayKey, ext))
+            }
+            if !exists(dayKey, Self.trackExtension), !exists(dayKey, Self.importExtension) { keys.remove(dayKey) }
         }
     }
 
@@ -151,7 +205,7 @@ public final class TrackStore: @unchecked Sendable {
         lock.withLock {
             try? FileManager.default.removeItem(at: directory)
             createDirectory()
-            keys = keys.filter { FileManager.default.fileExists(atPath: url($0, Self.trackExtension).path) }
+            keys = keys.filter { exists($0, Self.trackExtension) || exists($0, Self.importExtension) }
         }
     }
 

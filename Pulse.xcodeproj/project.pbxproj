@@ -19,6 +19,7 @@
 		110651CAE6A100737CD218BF /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = F231EA7C76B1EDAF59639639 /* Components.swift */; };
 		1165AE16A77EE0801C8CD1C2 /* LoopbackServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B63E119876A74669C594528 /* LoopbackServer.swift */; };
 		122F1853F8F0C52505BC563C /* Language.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DA57AA4C7C8C2A1127BAEC0 /* Language.swift */; };
+		13288C18709BB64BA4EC9704 /* TimelineImportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8DAC0F894D2A3EC91D65386E /* TimelineImportView.swift */; };
 		17948797B7B64F2B1C1DB306 /* CoachView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 407C89CB4320E3BFC7CE8C1E /* CoachView.swift */; };
 		1EDE98A9D5739386FE2DE321 /* HealthMonitorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D670DA4B03F9FC5EE6E2539D /* HealthMonitorView.swift */; };
 		1FCAF475EDFE683BCADEE7A8 /* OvernightHRVCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = B68FEE110DE96004716F5D9C /* OvernightHRVCard.swift */; };
@@ -51,6 +52,7 @@
 		513AB652F09BBA4753D7450E /* TrainingAnalyzer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6105896645973DE8877C5A24 /* TrainingAnalyzer.swift */; };
 		5288C9E570E99B49E9CAC6CC /* GitHubUploader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12EC21C4370190403CD0569B /* GitHubUploader.swift */; };
 		548D78EDEFF6B875C76D9427 /* AgeEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FE9F9906ED3D0642B14A78F /* AgeEngine.swift */; };
+		5562832A30E31B5851AECCB2 /* TimelineImport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 091A5FBB57824E42B056F9B6 /* TimelineImport.swift */; };
 		562A81735C9DD06F40F7219A /* TrackText.swift in Sources */ = {isa = PBXBuildFile; fileRef = D6E56B650000CD456654A215 /* TrackText.swift */; };
 		5C919A7C7F8231B11746F567 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0B58F4D6CFB8CD7BFBF8591 /* Models.swift */; };
 		5E67B4664973F2317E4FD513 /* VitalsDashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81448A3E17A15F5DC866DAC4 /* VitalsDashboardView.swift */; };
@@ -175,6 +177,7 @@
 		019E83BF50B1784E0175888A /* TrackMapView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackMapView.swift; sourceTree = "<group>"; };
 		066956E08DF9D73C1AAC1DCD /* VitalsCharts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VitalsCharts.swift; sourceTree = "<group>"; };
 		08712DE9DF64DC73A682B94D /* ZoomSeries.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZoomSeries.swift; sourceTree = "<group>"; };
+		091A5FBB57824E42B056F9B6 /* TimelineImport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimelineImport.swift; sourceTree = "<group>"; };
 		09EC24598F0BAC1D376F5AD8 /* RecoveryEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecoveryEngine.swift; sourceTree = "<group>"; };
 		0A4E7A7781EC8B1FA863F151 /* PulseWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PulseWidget.swift; sourceTree = "<group>"; };
 		0A6F5E05E78D170994CD2FE5 /* PulseWidget.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = PulseWidget.entitlements; sourceTree = "<group>"; };
@@ -255,6 +258,7 @@
 		88299740F3E81D3079F49427 /* CoachVisualTools.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachVisualTools.swift; sourceTree = "<group>"; };
 		895376FBBDD366114CEE92ED /* MetricsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MetricsStore.swift; sourceTree = "<group>"; };
 		8CBBCF3F3BFF922923F1D124 /* VitalsBands.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VitalsBands.swift; sourceTree = "<group>"; };
+		8DAC0F894D2A3EC91D65386E /* TimelineImportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimelineImportView.swift; sourceTree = "<group>"; };
 		8E05EF3D7412CEB8BA8BE5C0 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		8F3048D6C4F7FD4532DA1E08 /* VoiceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceView.swift; sourceTree = "<group>"; };
 		927F81931CC8B152DFB435C9 /* Coach.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Coach.swift; sourceTree = "<group>"; };
@@ -399,6 +403,7 @@
 			isa = PBXGroup;
 			children = (
 				119B8846D16C5556CC690E0A /* DemoTracks.swift */,
+				091A5FBB57824E42B056F9B6 /* TimelineImport.swift */,
 				C433CCD359765A84CA26B424 /* TrackAnalyzer.swift */,
 				DA04528E6859A2947A022CFA /* TrackGeometry.swift */,
 				12E2690DBCF5D741D4B233FA /* TrackMetric.swift */,
@@ -614,6 +619,7 @@
 				0CB2F0E6CE69786B6EEB85A9 /* SleepDetailView.swift */,
 				461184189D2B77CBD1167571 /* StrainDetailView.swift */,
 				185C24FCADF7A363EDE6C243 /* Theme.swift */,
+				8DAC0F894D2A3EC91D65386E /* TimelineImportView.swift */,
 				FDEAAD03E74EA7402EC60D72 /* TrackCard.swift */,
 				AB17B909229F59C1FEA387B2 /* TrackLegend.swift */,
 				249658AB7D1A880BE63E42AE /* TrackMapCanvas.swift */,
@@ -902,6 +908,8 @@
 				95E394B3F246109188C32B29 /* StrainEngine.swift in Sources */,
 				899E899CA9FAA76276ECF727 /* SyncEngine.swift in Sources */,
 				980A84FA0B3F5A81D17C0897 /* Theme.swift in Sources */,
+				5562832A30E31B5851AECCB2 /* TimelineImport.swift in Sources */,
+				13288C18709BB64BA4EC9704 /* TimelineImportView.swift in Sources */,
 				EE3C3B863D563A938028499B /* TrackAnalyzer.swift in Sources */,
 				CB0E31F19D914B46F8BEDF6B /* TrackCard.swift in Sources */,
 				30C9D1CAAF9E920D17E79571 /* TrackGeometry.swift in Sources */,
@@ -1012,7 +1020,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 9;
+				CURRENT_PROJECT_VERSION = 10;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = 8G43MM2B7H;
 				ENABLE_NS_ASSERTIONS = NO;
@@ -1131,7 +1139,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 9;
+				CURRENT_PROJECT_VERSION = 10;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = 8G43MM2B7H;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;

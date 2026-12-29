@@ -20,7 +20,7 @@ enum ExportReadme {
     | `data/daily.csv` | One row per day: daily values, sleep totals and computed scores. Start here. |
     | `data/days/YYYY/YYYY-MM-DD.json` | Everything for one day, including heart rate and HRV samples, sleep stages and workouts. |
     | `data/vitals/YYYY/YYYY-MM-DD.csv` | Stress (0-100) and Body Battery (5-100) every 5 minutes. `state` is `asleep`, `awake` or `active`; stress is empty while active. |
-    | `data/routes/YYYY/YYYY-MM-DD.csv` | Recorded GPS route: position, accuracy, speed (m/s), altitude (m, empty if not recorded). |
+    | `data/routes/YYYY/YYYY-MM-DD.csv` | Recorded GPS route: position, accuracy, speed (m/s), altitude (m, empty if not recorded). Points imported from Google Maps have no accuracy or speed. |
     | `data/journal.csv` | Journal factors per day, separated by `;`. |
     | `data/training_log.csv` | Training diary, one row per set: exercise, reps, weight (kg), seconds, distance (m). `exercise_key` is the same for German and English names. |
     | `data/calendar.csv` | Calendar events with heart rate during the event, 15 minutes before and the usual level around it. |

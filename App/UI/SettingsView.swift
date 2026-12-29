@@ -194,11 +194,14 @@ struct SettingsView: View {
                     EmptyView()
                 }
             }
+            NavigationLink(model.loc("Google-Maps-Zeitachse importieren", "Import Google Maps Timeline")) {
+                TimelineImportView()
+            }
             Button(model.loc("Alle Wege löschen", "Delete all routes"), role: .destructive) {
                 confirmDeleteTracks = true
             }
             .confirmationDialog(
-                model.loc("Alle aufgezeichneten Wege löschen? Das lässt sich nicht rückgängig machen. Eine eingeschaltete Aufzeichnung läuft weiter.", "Delete all recorded routes? This cannot be undone. Recording stays on if it is on."),
+                model.loc("Alle aufgezeichneten und importierten Wege löschen? Das lässt sich nicht rückgängig machen. Eine eingeschaltete Aufzeichnung läuft weiter.", "Delete all recorded and imported routes? This cannot be undone. Recording stays on if it is on."),
                 isPresented: $confirmDeleteTracks,
                 titleVisibility: .visible
             ) {

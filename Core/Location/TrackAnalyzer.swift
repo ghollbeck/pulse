@@ -45,7 +45,8 @@ public enum TrackAnalyzer {
     // MARK: - Auswertung
 
     public static func analyze(
-        dayKey: String, points: [TrackPoint], heartRate: [HRSample], detail: Detail = .fine
+        dayKey: String, points: [TrackPoint], heartRate: [HRSample], imported: [ImportedSegment] = [],
+        detail: Detail = .fine
     ) -> TrackDay {
         let points = cleaned(points)
         let pulse = PulseCurve(heartRate)
@@ -74,8 +75,29 @@ public enum TrackAnalyzer {
                 runs.append(TrackRun(kind: run.kind, samples: simplified(run.samples, detail)))
             }
         }
-        let stays = visits.map {
+        var stays = visits.map {
             TrackStay(lat: $0.lat, lon: $0.lon, start: $0.start, end: $0.end, bpm: pulse.mean(from: $0.start, to: $0.end))
+        }
+        if !imported.isEmpty {
+            for segment in outside(points, imported) {
+                guard segment.kind != .stay else {
+                    let place = segment.nodes[0]
+                    stays.append(TrackStay(
+                        lat: place.lat, lon: place.lon, start: segment.start, end: segment.end,
+                        bpm: pulse.mean(from: segment.start, to: segment.end)
+                    ))
+                    continue
+                }
+                let samples = samples(of: segment) { pulse.value(at: $0) }
+                if segment.kind == .onFoot {
+                    let moved = movement(samples)
+                    distance += moved.distance
+                    movingTime += moved.time
+                }
+                runs.append(TrackRun(kind: segment.kind == .onFoot ? .onFoot : .transport, samples: simplified(samples, detail)))
+            }
+            runs.sort { $0.id < $1.id }
+            stays.sort { $0.start < $1.start }
         }
         return TrackDay(dayKey: dayKey, runs: runs, stays: stays, distance: distance, movingTime: movingTime)
     }

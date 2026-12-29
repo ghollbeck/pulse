@@ -62,7 +62,8 @@ public enum ExportExtras {
         return "\"" + plain.replacingOccurrences(of: "\"", with: "\"\"") + "\""
     }
 
-    /// Aufgezeichnete Wege, eine Datei je Tag.
+    /// Aufgezeichnete Wege, eine Datei je Tag. Punkte aus Google Maps stehen ohne
+    /// Genauigkeit und Tempo darin, Google liefert beides nicht.
     public static func routes(_ store: TrackStore) -> [ExportExtra] {
         store.dayKeys.map { key in
             ExportExtra(path: path("routes", key), source: store.trackFingerprint(for: key)) {
@@ -74,7 +75,10 @@ public enum ExportExtras {
                         number(point.accuracy, 1), number(point.speed, 2), number(point.altitude, 1),
                     ].joined(separator: ",")
                 }
-                return (["time_utc,latitude,longitude,accuracy_m,speed_mps,altitude_m"] + rows).joined(separator: "\n") + "\n"
+                let imported = store.imported(for: key).flatMap(\.nodes).map { node in
+                    "\(formatter.string(from: node.t)),\(number(node.lat, 6)),\(number(node.lon, 6)),,,"
+                }
+                return (["time_utc,latitude,longitude,accuracy_m,speed_mps,altitude_m"] + (rows + imported).sorted()).joined(separator: "\n") + "\n"
             }
         }
     }

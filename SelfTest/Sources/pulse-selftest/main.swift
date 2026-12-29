@@ -1134,6 +1134,7 @@ runGitHubBackupTests()
 // MARK: Karte
 
 runTrackMapTests()
+runTimelineImportTests()
 
 // MARK: Coach
 

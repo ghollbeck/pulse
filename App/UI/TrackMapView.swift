@@ -85,6 +85,7 @@ struct TrackMapView: View {
     private struct LoadKey: Equatable {
         var frameKey: String
         var revision: Int
+        var pastRevision: Int
         var hasTracks: Bool
         var lastSyncAt: Date?
         var isActive: Bool
@@ -100,6 +101,7 @@ struct TrackMapView: View {
             // Während der Aufzeichnung zählt das alle 15 s hoch. Vergangene Zeiträume
             // ändern sich nicht, Monat und Jahr genügt es alle paar Minuten.
             revision: !includesToday ? 0 : (period == .month || period == .year ? revision / 10 : revision),
+            pastRevision: tracker.pastRevision,
             hasTracks: model.trackRange != nil,
             lastSyncAt: model.lastSyncAt,
             isActive: scenePhase != .background,
