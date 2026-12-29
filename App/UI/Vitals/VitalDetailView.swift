@@ -54,6 +54,7 @@ struct VitalDetailView: View {
                             .padding(.horizontal, 34)
                     }
                     .frame(width: 210, height: 210)
+                    .padding(.bottom, -20) // der Bogen ist unten offen
                 }
                 PillBadge(text: reading.status, color: reading.color)
                 Text(reading.note)
@@ -108,7 +109,7 @@ struct VitalDetailView: View {
     @ViewBuilder
     private func contributors(_ reading: VitalReading) -> some View {
         if !reading.factors.isEmpty || !reading.facts.isEmpty {
-            SectionCard(model.loc("Einflussfaktoren", "Contributing factors")) {
+            SectionCard(reading.factors.isEmpty ? "Details" : model.loc("Einflussfaktoren", "Contributing factors")) {
                 VStack(alignment: .leading, spacing: 16) {
                     if !reading.facts.isEmpty {
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 130), spacing: 12, alignment: .topLeading)], alignment: .leading, spacing: 14) {

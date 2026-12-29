@@ -481,9 +481,11 @@ struct VitalReader {
             reading.note = loc("Niedriger als sonst bei dir.", "Lower than usual for you.")
         }
         guard let lower = status.lowerBound else { return reading }
-        reading.color = Theme.bandColor(status.state)
+        // Ein niedriger Ruhepuls ist kein Warnzeichen, ein niedriger Sauerstoffwert schon.
+        let lowColor = metric == .spo2 ? Theme.orange : Theme.strainBlue
+        reading.color = status.state == .below ? lowColor : Theme.bandColor(status.state)
 
-        let below = (loc("Niedrig", "Low"), Theme.orange)
+        let below = (loc("Niedrig", "Low"), lowColor)
         let normal = (loc("Normalbereich", "Normal range"), Theme.green)
         if let upper = status.upperBound, upper > lower {
             let margin = (upper - lower) / 2

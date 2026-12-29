@@ -55,7 +55,7 @@ struct VitalsDashboardView: View {
 struct VitalTile: View {
     @Environment(AppModel.self) private var model
     let reading: VitalReading
-    @ScaledMetric(relativeTo: .title2) private var minHeight: CGFloat = 116
+    @ScaledMetric(relativeTo: .title2) private var minHeight: CGFloat = 100
 
     var body: some View {
         NavigationLink {

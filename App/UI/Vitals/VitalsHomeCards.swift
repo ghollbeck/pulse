@@ -220,6 +220,8 @@ private struct WeeklyRowView: View {
         if row.metric == .load || row.metric == .steps, let previous = row.previous, previous > 0 {
             return "\(VitalFormat.whole(abs(delta) / previous * 100)) %"
         }
+        // Differenz zweier Prozentwerte: Punkte, nicht Prozent.
+        if row.metric == .recovery { return VitalFormat.whole(abs(delta)) }
         return format(abs(delta))
     }
 
