@@ -84,11 +84,21 @@ public struct TokenSet: Codable, Sendable {
     public var accessToken: String
     public var refreshToken: String?
     public var expiry: Date
+    /// Tatsächlich erteilte Rechte; fehlt bei älteren gespeicherten Tokens.
+    public var scope: String?
 
-    public init(accessToken: String, refreshToken: String?, expiry: Date) {
+    public init(accessToken: String, refreshToken: String?, expiry: Date, scope: String? = nil) {
         self.accessToken = accessToken
         self.refreshToken = refreshToken
         self.expiry = expiry
+        self.scope = scope
+    }
+
+    /// Google lässt einzelne Häkchen abwählen, deshalb nach der Anmeldung prüfen.
+    public func grants(_ required: [String]) -> Bool {
+        guard let scope else { return true }
+        let granted = Set(scope.split(separator: " ").map(String.init))
+        return required.allSatisfy(granted.contains)
     }
 
     public var isExpiringSoon: Bool {
@@ -125,15 +135,25 @@ public enum AuthError: Error, LocalizedError, Sendable {
 /// inklusive Keychain-Persistenz und automatischem Refresh.
 public final class GoogleAuth: @unchecked Sendable {
     public static let keychainService = "com.gaborhollbeck.pulse.oauth"
-    private let keychainAccount = "google"
+    /// Ohne Zusatz die Gesundheitsdaten; der Kalender hat eine eigene Anmeldung,
+    /// damit das eine das andere weder erweitert noch trennt.
+    private let keychainAccount: String
+    private let scopes: [String]
     private let session: URLSession
     private let usesKeychain: Bool
     private let lock = NSLock()
     private var _tokens: TokenSet?
 
-    public init(session: URLSession = .shared, usesKeychain: Bool = true) {
+    public init(
+        session: URLSession = .shared,
+        usesKeychain: Bool = true,
+        keychainAccount: String = "google",
+        scopes: [String] = HealthScopes.read
+    ) {
         self.session = session
         self.usesKeychain = usesKeychain
+        self.keychainAccount = keychainAccount
+        self.scopes = scopes
         if usesKeychain,
            let data = Keychain.load(service: Self.keychainService, account: keychainAccount),
            let stored = try? Self.decoder.decode(TokenSet.self, from: data) {
@@ -160,7 +180,7 @@ public final class GoogleAuth: @unchecked Sendable {
             URLQueryItem(name: "client_id", value: config.clientID),
             URLQueryItem(name: "redirect_uri", value: redirect),
             URLQueryItem(name: "response_type", value: "code"),
-            URLQueryItem(name: "scope", value: HealthScopes.scopeString),
+            URLQueryItem(name: "scope", value: scopes.joined(separator: " ")),
             URLQueryItem(name: "code_challenge", value: pkce.challenge),
             URLQueryItem(name: "code_challenge_method", value: "S256"),
             URLQueryItem(name: "state", value: state),
@@ -193,7 +213,8 @@ public final class GoogleAuth: @unchecked Sendable {
         let tokens = TokenSet(
             accessToken: response.accessToken,
             refreshToken: response.refreshToken,
-            expiry: Date().addingTimeInterval(response.expiresIn ?? 3600)
+            expiry: Date().addingTimeInterval(response.expiresIn ?? 3600),
+            scope: response.scope
         )
         store(tokens)
         return tokens
@@ -221,7 +242,8 @@ public final class GoogleAuth: @unchecked Sendable {
         let updated = TokenSet(
             accessToken: response.accessToken,
             refreshToken: response.refreshToken ?? refreshToken,
-            expiry: Date().addingTimeInterval(response.expiresIn ?? 3600)
+            expiry: Date().addingTimeInterval(response.expiresIn ?? 3600),
+            scope: response.scope ?? current.scope
         )
         store(updated)
         return updated
@@ -263,11 +285,13 @@ public final class GoogleAuth: @unchecked Sendable {
         let accessToken: String
         let refreshToken: String?
         let expiresIn: Double?
+        let scope: String?
 
         enum CodingKeys: String, CodingKey {
             case accessToken = "access_token"
             case refreshToken = "refresh_token"
             case expiresIn = "expires_in"
+            case scope
         }
     }
 
