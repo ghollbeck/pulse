@@ -49,6 +49,30 @@ public enum DemoTracks {
         [gate, park, column, bellevue, culture, reichstag],
     ]
 
+    /// Erfundene sanfte Hügel, damit Höhe und Steigung im Demo etwas zeigen.
+    /// Der echte Tiergarten ist flach.
+    private static func altitude(_ place: Place) -> Double {
+        52 + 14 * sin((place.lon - 13.35) * 420) + 9 * cos((place.lat - 52.51) * 900)
+    }
+
+    /// Erfundener Puls für Demo-Tage, deren Minutenpuls die App nach 28 Tagen
+    /// verworfen hat: sonst wären Monat und Jahr im Demo fast grau.
+    public static func pulse(for record: DayRecord, points: [TrackPoint]) -> [HRSample] {
+        guard record.hrSamples.isEmpty else { return record.hrSamples }
+        let resting = record.restingHR ?? 55
+        var result: [HRSample] = []
+        var level = resting + 12
+        for point in points where point.t.timeIntervalSince(result.last?.t ?? .distantPast) >= 60 {
+            let speed = point.speed ?? 0
+            // Schnelle Punkte sind im Demo Radfahrten, die weniger anstrengen als Laufen.
+            let target = resting + 12 + (speed > 6 ? 62 : speed * 24)
+            level += (target - level) * 0.35
+            let wave = 4 * sin(point.t.timeIntervalSinceReferenceDate / 210)
+            result.append(HRSample(t: point.t, bpm: (level + wave).rounded()))
+        }
+        return result
+    }
+
     // MARK: - Tagesplan
 
     private struct Event {
@@ -276,7 +300,8 @@ public enum DemoTracks {
                 lat: place.lat + offset.north / 111_195,
                 lon: place.lon + offset.east / (111_195 * cos(place.lat * .pi / 180)),
                 accuracy: accuracy,
-                speed: speed
+                speed: speed,
+                altitude: DemoTracks.altitude(place)
             ))
         }
 

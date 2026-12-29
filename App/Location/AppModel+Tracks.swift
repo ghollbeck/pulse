@@ -50,7 +50,7 @@ extension AppModel {
         var pending: [(key: String, samples: [HRSample])] = []
         for key in tracks.dayKeys {
             guard let samples = store.days[key]?.hrSamples, !samples.isEmpty,
-                  savedPulse[key] != samples else { continue }
+                  savedPulse[key] != samples || !tracks.hasPulse(for: key) else { continue }
             savedPulse[key] = samples
             pending.append((key, samples))
         }

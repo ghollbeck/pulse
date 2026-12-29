@@ -1,7 +1,9 @@
 import Foundation
 
 /// Speicher für GPS-Spuren: je Kalendertag eine Textdatei, an die nur angehängt
-/// wird. Zeile: Unixzeit,Breite,Länge,Genauigkeit,Geschwindigkeit (letzte ggf. leer).
+/// wird. Zeile: Unixzeit,Breite,Länge,Genauigkeit,Geschwindigkeit[,Höhe]
+/// (Geschwindigkeit ggf. leer). Das sechste Feld gibt es erst seit der Höhenkarte
+/// und nur mit gemessener Höhe; Zeilen mit fünf Feldern bleiben gültig.
 /// Bleibt ausschließlich auf dem Gerät.
 public final class TrackStore: @unchecked Sendable {
     private static let trackExtension = "track"
@@ -56,11 +58,12 @@ public final class TrackStore: @unchecked Sendable {
         var result: [TrackPoint] = []
         result.reserveCapacity(data.count / 40)
         Self.parseLines(data) { fields in
-            guard fields.count == 5,
+            guard fields.count == 5 || fields.count == 6,
                   let t = fields[0], let lat = fields[1], let lon = fields[2], let accuracy = fields[3],
                   abs(lat) <= 90, abs(lon) <= 180 else { return }
             result.append(TrackPoint(
-                t: Date(timeIntervalSince1970: t), lat: lat, lon: lon, accuracy: accuracy, speed: fields[4]
+                t: Date(timeIntervalSince1970: t), lat: lat, lon: lon, accuracy: accuracy, speed: fields[4],
+                altitude: fields.count == 6 ? fields[5] : nil
             ))
         }
         if zip(result, result.dropFirst()).contains(where: { $0.t >= $1.t }) {
@@ -109,6 +112,22 @@ public final class TrackStore: @unchecked Sendable {
 
     public func pulse(for dayKey: String) -> [HRSample] {
         read(dayKey, Self.pulseExtension).map(Self.parsePulse) ?? []
+    }
+
+    public func hasPulse(for dayKey: String) -> Bool {
+        Self.isValid(dayKey) && FileManager.default.fileExists(atPath: url(dayKey, Self.pulseExtension).path)
+    }
+
+    /// Ändert sich, sobald Weg oder Pulskopie des Tages neu geschrieben wurden.
+    /// Erspart es, unveränderte Tage für Monat und Jahr erneut auszuwerten.
+    public func fingerprint(for dayKey: String) -> String {
+        guard Self.isValid(dayKey) else { return "" }
+        return [Self.trackExtension, Self.pulseExtension].map { ext in
+            let file = try? FileManager.default.attributesOfItem(atPath: url(dayKey, ext).path)
+            let size = (file?[.size] as? NSNumber)?.intValue ?? 0
+            let changed = (file?[.modificationDate] as? Date)?.timeIntervalSinceReferenceDate ?? 0
+            return "\(size)@\(changed)"
+        }.joined(separator: "|")
     }
 
     // MARK: - Löschen
@@ -259,6 +278,10 @@ public final class TrackStore: @unchecked Sendable {
         bytes.append(comma)
         if let speed = point.speed, speed >= 0, speed < 10_000 {
             append(speed, decimals: 2, to: &bytes)
+        }
+        if let altitude = point.altitude, abs(altitude) < 20_000 {
+            bytes.append(comma)
+            append(altitude, decimals: 1, to: &bytes)
         }
         bytes.append(newline)
     }

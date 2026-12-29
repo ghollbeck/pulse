@@ -28,9 +28,25 @@ public enum TrackAnalyzer {
     /// Hält zu Fuß niemand 25 Sekunden lang.
     private static let certainTransportSpeed = 9.5
 
+    // Höhe
+    private static let altitudeHalfWindow: TimeInterval = 20
+    /// Steigung über so viele Meter vor und nach dem Punkt.
+    private static let slopeHalfDistance = 40.0
+    private static let slopeMinDistance = 40.0
+    private static let steepest = 45.0
+
+    /// Wie viel beim Ausdünnen erhalten bleibt.
+    public enum Detail: String, Sendable {
+        case fine
+        /// Für Monat und Jahr: viele Tage übereinander, aber deutlich weniger Punkte.
+        case coarse
+    }
+
     // MARK: - Auswertung
 
-    public static func analyze(dayKey: String, points: [TrackPoint], heartRate: [HRSample]) -> TrackDay {
+    public static func analyze(
+        dayKey: String, points: [TrackPoint], heartRate: [HRSample], detail: Detail = .fine
+    ) -> TrackDay {
         let points = cleaned(points)
         let pulse = PulseCurve(heartRate)
         let visits = findVisits(points)
@@ -40,8 +56,14 @@ public enum TrackAnalyzer {
         var movingTime = 0.0
         for path in paths(points, visits: visits) {
             let speeds = smoothedSpeeds(path)
-            let samples = zip(path, speeds).map { node, speed in
-                TrackSample(t: node.t, lat: node.lat, lon: node.lon, speed: speed, bpm: pulse.value(at: node.t))
+            let altitudes = smoothedAltitudes(path)
+            let slopes = slopes(path, altitudes)
+            let samples = path.indices.map { index in
+                let node = path[index]
+                return TrackSample(
+                    t: node.t, lat: node.lat, lon: node.lon, speed: speeds[index], bpm: pulse.value(at: node.t),
+                    altitude: altitudes[index], slope: slopes[index]
+                )
             }
             for run in split(samples) {
                 if run.kind == .onFoot {
@@ -49,7 +71,7 @@ public enum TrackAnalyzer {
                     distance += moved.distance
                     movingTime += moved.time
                 }
-                runs.append(TrackRun(kind: run.kind, samples: simplified(run.samples)))
+                runs.append(TrackRun(kind: run.kind, samples: simplified(run.samples, detail)))
             }
         }
         let stays = visits.map {
@@ -454,6 +476,46 @@ public enum TrackAnalyzer {
         return result
     }
 
+    /// Mittel über rund 40 s. Punkte ohne eigene Höhe übernehmen die ihrer
+    /// Nachbarn; ist auch dort keine gemessen, bleibt der Wert nil.
+    private static func smoothedAltitudes(_ path: [TrackPoint]) -> [Double?] {
+        guard path.contains(where: { $0.altitude != nil }) else { return Array(repeating: nil, count: path.count) }
+        var sums = [0.0], counts = [0]
+        for point in path {
+            sums.append(sums[sums.count - 1] + (point.altitude ?? 0))
+            counts.append(counts[counts.count - 1] + (point.altitude == nil ? 0 : 1))
+        }
+        var low = 0, high = 0
+        var result = path.indices.map { index -> Double? in
+            while path[index].t.timeIntervalSince(path[low].t) > altitudeHalfWindow { low += 1 }
+            while high + 1 < path.count, path[high + 1].t.timeIntervalSince(path[index].t) <= altitudeHalfWindow { high += 1 }
+            let count = counts[high + 1] - counts[low]
+            return count > 0 ? (sums[high + 1] - sums[low]) / Double(count) : nil
+        }
+        // Anfang und Ende sind Ortsmittelpunkte ohne Höhe.
+        if result.count > 1 {
+            result[0] = result[0] ?? result[1]
+            result[result.count - 1] = result[result.count - 1] ?? result[result.count - 2]
+        }
+        return result
+    }
+
+    /// Steigung in Prozent über rund 80 m; auf kürzeren Stücken wäre sie nur Rauschen.
+    private static func slopes(_ path: [TrackPoint], _ altitudes: [Double?]) -> [Double?] {
+        guard altitudes.contains(where: { $0 != nil }) else { return altitudes }
+        var way = [0.0]
+        for index in path.indices.dropFirst() { way.append(way[index - 1] + meters(path[index - 1], path[index])) }
+        var low = 0, high = 0
+        return path.indices.map { index in
+            while low < index, way[index] - way[low + 1] >= slopeHalfDistance { low += 1 }
+            high = max(high, index)
+            while high + 1 < path.count, way[high] - way[index] < slopeHalfDistance { high += 1 }
+            let length = way[high] - way[low]
+            guard length >= slopeMinDistance, let from = altitudes[low], let to = altitudes[high] else { return nil }
+            return Stats.clamp((to - from) / length * 100, -steepest, steepest)
+        }
+    }
+
     // MARK: - Zu Fuß oder Fahrt
 
     private static func split(_ samples: [TrackSample]) -> [TrackRun] {
@@ -555,17 +617,18 @@ public enum TrackAnalyzer {
     }
 
     /// Lässt in langen Wegstücken Punkte weg, die auf gerader Strecke weder bei
-    /// Puls noch Tempo etwas Neues zeigen: Die Karte zeichnet bis zu 30 Tage.
-    private static func simplified(_ samples: [TrackSample]) -> [TrackSample] {
-        guard samples.count > 400 else { return samples }
+    /// Puls, Tempo noch Höhe etwas Neues zeigen: Die Karte zeichnet bis zu einem Jahr.
+    private static func simplified(_ samples: [TrackSample], _ detail: Detail) -> [TrackSample] {
+        guard samples.count > (detail == .fine ? 400 : 2) else { return samples }
+        let tolerance = detail == .fine ? Tolerance.fine : .coarse
         var result = [samples[0]]
         var kept = 0
         for index in 1..<(samples.count - 1) {
             let a = samples[kept]
             let b = samples[index + 1]
-            if b.t.timeIntervalSince(a.t) <= 30,
-               meters(a.lat, a.lon, b.lat, b.lon) <= 100,
-               (kept + 1...index).allSatisfy({ isRedundant(samples[$0], a, b) }) {
+            if b.t.timeIntervalSince(a.t) <= tolerance.duration,
+               meters(a.lat, a.lon, b.lat, b.lon) <= tolerance.length,
+               (kept + 1...index).allSatisfy({ isRedundant(samples[$0], a, b, tolerance) }) {
                 continue
             }
             result.append(samples[index])
@@ -575,15 +638,32 @@ public enum TrackAnalyzer {
         return result
     }
 
-    private static func isRedundant(_ p: TrackSample, _ a: TrackSample, _ b: TrackSample) -> Bool {
-        let span = b.t.timeIntervalSince(a.t)
-        let f = span > 0 ? p.t.timeIntervalSince(a.t) / span : 0
-        guard abs(p.speed - (a.speed + (b.speed - a.speed) * f)) <= 0.15 else { return false }
-        switch (a.bpm, p.bpm, b.bpm) {
-        case (nil, nil, nil): break
-        case let (x?, y?, z?): if abs(y - (x + (z - x) * f)) > 1.5 { return false }
+    private struct Tolerance {
+        var duration: TimeInterval, length: Double // längster Abstand zweier Punkte
+        var offset: Double, speed: Double, bpm: Double, altitude: Double, slope: Double
+
+        static let fine = Tolerance(duration: 30, length: 100, offset: 1.5, speed: 0.15, bpm: 1.5, altitude: 1, slope: 1)
+        static let coarse = Tolerance(duration: 120, length: 400, offset: 5, speed: 0.4, bpm: 4, altitude: 4, slope: 3)
+    }
+
+    /// Weicht `p` höchstens um `limit` von der Geraden a–b ab?
+    private static func isClose(_ p: Double?, _ a: Double?, _ b: Double?, _ f: Double, _ limit: Double) -> Bool {
+        switch (a, p, b) {
+        case (nil, nil, nil): return true
+        case let (x?, y?, z?): return abs(y - (x + (z - x) * f)) <= limit
         default: return false
         }
+    }
+
+    private static func isRedundant(
+        _ p: TrackSample, _ a: TrackSample, _ b: TrackSample, _ tolerance: Tolerance
+    ) -> Bool {
+        let span = b.t.timeIntervalSince(a.t)
+        let f = span > 0 ? p.t.timeIntervalSince(a.t) / span : 0
+        guard isClose(p.speed, a.speed, b.speed, f, tolerance.speed),
+              isClose(p.bpm, a.bpm, b.bpm, f, tolerance.bpm),
+              isClose(p.altitude, a.altitude, b.altitude, f, tolerance.altitude),
+              isClose(p.slope, a.slope, b.slope, f, tolerance.slope) else { return false }
         // Abstand von der Sehne a–b in Metern.
         let scale = cos(a.lat * .pi / 180)
         let bx = (b.lon - a.lon) * scale, by = b.lat - a.lat
@@ -591,7 +671,7 @@ public enum TrackAnalyzer {
         let square = bx * bx + by * by
         let along = square > 0 ? Stats.clamp((px * bx + py * by) / square, 0, 1) : 0
         let dx = px - along * bx, dy = py - along * by
-        return sqrt(dx * dx + dy * dy) * 111_194.9266 <= 1.5
+        return sqrt(dx * dx + dy * dy) * 111_194.9266 <= tolerance.offset
     }
 }
 
