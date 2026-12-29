@@ -14,6 +14,7 @@ public struct TrackScale: Equatable, Sendable {
     public let median: Double
     /// 98. Perzentil, robust gegen einzelne Ausreißer.
     public let top: Double
+    public let maximum: Double
     /// Band, in dem die meiste Zeit verging.
     public let mainBand: Int
 
@@ -75,6 +76,7 @@ public struct TrackScale: Equatable, Sendable {
         mean = values.reduce(0) { $0 + $1.value * $1.weight } / sum
         median = percentile(0.5)
         top = percentile(0.98)
+        maximum = values[values.count - 1].value
         var weights = [Double](repeating: 0, count: edges.count + 1)
         for entry in values { weights[Self.band(entry.value, edges)] += entry.weight }
         mainBand = weights.indices.max { weights[$0] < weights[$1] } ?? 0

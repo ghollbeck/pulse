@@ -1,19 +1,5 @@
 import Foundation
 
-/// Zeitraum, den die Karte zeigt.
-enum TrackSpan: Int, CaseIterable, Identifiable, Sendable {
-    case day = 1
-    case week = 7
-    case month = 30
-
-    var id: Int { rawValue }
-
-    /// Tage bis einschließlich `end`.
-    func keys(endingAt end: String) -> [String] {
-        DayKey.keys(from: DayKey.addDays(end, 1 - rawValue), to: end)
-    }
-}
-
 /// Linienstück mit durchgehend gleicher Machart, fertig für einen Renderer.
 struct TrackLine: Hashable, Sendable {
     struct Point: Hashable, Sendable {
@@ -36,8 +22,8 @@ struct TrackPlace: Hashable, Sendable {
     var lat: Double
     var lon: Double
     var minutes: Double
-    /// Lage auf der Puls-Skala, 0–1.
-    var pulseLevel: Double?
+    /// Mittelwerte nach Verweildauer, für Puls und Zone.
+    var values: [TrackMetric: Double]
 }
 
 /// Ein Zeitpunkt auf dem Weg: gescrubbt, angetippt oder angeflogen.
@@ -48,13 +34,6 @@ struct TrackPick: Equatable, Sendable {
     /// nil in Aufzeichnungslücken.
     var sample: TrackSample?
     var activity: Activity?
-
-    /// Tempo gilt nur zu Fuß.
-    var speed: Double? { activity == .onFoot ? sample?.speed : nil }
-
-    func value(for metric: TrackMetric) -> Double? {
-        metric == .pulse ? sample?.bpm : speed
-    }
 }
 
 /// Balken des Zeitstreifens.
@@ -62,7 +41,7 @@ struct TrackStrip: Sendable {
     enum Bar: Equatable, Sendable {
         case gap
         case noValue
-        case value(Double) // Lage auf der Farbskala, 0–1
+        case value(Double)
     }
 
     static let count = 72
@@ -79,8 +58,28 @@ struct TrackStrip: Sendable {
     }
 }
 
+/// Balken im Überblick: ein Tag, im Jahr ein Monat.
+struct TrackPeriodBar: Identifiable, Sendable {
+    /// Erster Tag; ein Tipp öffnet diesen Tag bzw. Monat.
+    var key: String
+    var distance = 0.0
+    var hasTrack = false
+    /// Mittelwert je Messgröße, färbt den Balken wie die Karte.
+    var values: [TrackMetric: Double] = [:]
+
+    var id: String { key }
+}
+
+/// Die große Zahl, wenn nichts ausgewählt ist.
+struct TrackHeadline: Equatable {
+    enum Kind { case average, typicalTime, steepest, mostOften }
+    var value: Double?
+    var kind: Kind
+}
+
 /// Alles, was Karte und Panel zeigen, einmal abseits des Main-Threads berechnet.
-/// Enthält beide Metriken, damit der Wechsel sofort geht.
+/// Enthält alle Skalen, damit der Wechsel der Messgröße sofort geht; die Linien
+/// entstehen je Messgröße, Darstellung und Zoomstufe bei Bedarf (`artwork`).
 struct TrackScene: Sendable, Identifiable {
     struct Bounds: Sendable {
         var minLat: Double, maxLat: Double, minLon: Double, maxLon: Double
@@ -89,63 +88,143 @@ struct TrackScene: Sendable, Identifiable {
     let id = UUID()
     /// Gleicher Schlüssel = gleicher Ausschnitt, die Kamera bleibt stehen.
     let frameKey: String
+    let period: TrackPeriod
     let days: [TrackDay]
-    let isSingleDay: Bool
+    let context: TrackContext
     let scales: [TrackMetric: TrackScale]
-    let lines: [TrackMetric: [TrackLine]]
     let places: [TrackPlace]
     let bounds: Bounds?
-    /// Minutenpuls während der Aufzeichnung.
+    /// Minutenpuls während der Aufzeichnung, nur bei einem einzelnen Tag.
     let heartRate: [HRSample]
     let averagePulse: Double?
     let highest: TrackPick?
     let lowest: TrackPick?
     let distance: Double
+    let movingTime: TimeInterval
     /// Mittleres Tempo zu Fuß in m/s.
     let averageSpeed: Double?
+    /// Tage, an denen es unterwegs etwas zu zeichnen gibt, nicht nur Aufenthalte.
+    let daysWithPaths: Int
+    /// Davon mit Höhe. Ältere Aufzeichnungen haben keine.
+    let daysWithAltitude: Int
     /// Nur bei einem einzelnen Tag.
     let strips: [TrackMetric: TrackStrip]
+    /// Nur im Überblick.
+    let bars: [TrackPeriodBar]
+    private let artworks = TrackArtworkCache()
 
+    var isSingleDay: Bool { period == .day }
     var isEmpty: Bool { bounds == nil }
 
-    init(frameKey: String, days: [TrackDay], isSingleDay: Bool, heartRate allHeartRate: [HRSample]) {
-        self.frameKey = frameKey
-        self.days = days
-        self.isSingleDay = isSingleDay
+    /// nil, wenn die Task inzwischen abgebrochen wurde.
+    static func build(
+        frameKey: String, period: TrackPeriod, range: ClosedRange<String>, load: TrackLoad
+    ) async -> TrackScene? {
+        // Rechnet lange: die abgebrochene Task soll es nicht erst am Ende merken.
+        guard !Task.isCancelled else { return nil }
+        let scene = TrackScene(frameKey: frameKey, period: period, range: range, load: load)
+        return Task.isCancelled ? nil : scene
+    }
 
+    private init(frameKey: String, period: TrackPeriod, range: ClosedRange<String>, load: TrackLoad) {
+        let days = load.days.map(\.day)
+        let isSingleDay = period == .day
+        var context = load.context
+        if !isSingleDay { context.grid = TrackGrid(days: days) }
+        self.frameKey = frameKey
+        self.period = period
+        self.days = days
+        self.context = context
+
+        let metrics = TrackMetric.available(in: period)
         var scales: [TrackMetric: TrackScale] = [:]
-        for metric in TrackMetric.allCases {
-            scales[metric] = TrackScale(days: days, metric: metric)
+        for metric in metrics where !Task.isCancelled {
+            scales[metric] = TrackScale(days: days, metric: metric, context: context)
         }
         self.scales = scales
-
-        // Über viele Tage reicht ein gröberer Weg, sonst werden es zu viele Overlays.
-        let spacing: Double = days.count > 7 ? 25 : days.count > 1 ? 10 : 3
-        var lines: [TrackMetric: [TrackLine]] = [:]
-        for metric in TrackMetric.allCases {
-            lines[metric] = days.flatMap(\.runs).flatMap {
-                Self.lines(of: $0, metric: metric, scale: scales[metric], spacing: spacing)
-            }
-        }
-        self.lines = lines
-        places = Self.places(days.flatMap(\.stays), scale: scales[.pulse])
+        places = Self.places(days, context: context, limit: isSingleDay || period == .week ? nil : 40)
         bounds = Self.bounds(of: days)
 
-        let spans = Self.spans(of: days)
-        let heartRate = Self.located(allHeartRate, in: spans)
+        let heartRate = isSingleDay ? load.days.flatMap(\.heartRate) : []
         self.heartRate = heartRate
-        averagePulse = Self.averagePulse(heartRate, days: days)
+        let pulseCount = load.days.reduce(0) { $0 + $1.pulseCount }
+        averagePulse = pulseCount > 0
+            ? load.days.reduce(0) { $0 + $1.pulseSum } / Double(pulseCount)
+            : scales[.pulse]?.mean
         highest = Self.extreme(heartRate, days: days, by: >)
         lowest = Self.extreme(heartRate, days: days, by: <)
 
         let distance = days.reduce(0) { $0 + $1.distance }
         let moving = days.reduce(0) { $0 + $1.movingTime }
         self.distance = distance
+        movingTime = moving
         averageSpeed = distance >= 100 && moving >= 60 ? distance / moving : nil
+        daysWithPaths = days.filter { !$0.runs.isEmpty }.count
+        daysWithAltitude = days.filter { day in
+            day.runs.contains { $0.samples.contains { $0.altitude != nil } }
+        }.count
 
         strips = isSingleDay && !days.isEmpty
-            ? Self.strips(day: days[0], spans: spans, heartRate: heartRate, scales: scales)
+            ? Self.strips(day: days[0], metrics: metrics, context: context, heartRate: heartRate)
             : [:]
+        bars = isSingleDay || days.isEmpty
+            ? []
+            : Self.bars(days, period: period, range: range, metrics: metrics, context: context)
+    }
+
+    // MARK: - Werte
+
+    /// Messwert an der gewählten Stelle. Tempo, Aufwand und Höhe gibt es nur unterwegs.
+    func value(of pick: TrackPick, _ metric: TrackMetric) -> Double? {
+        guard let sample = pick.sample, let activity = pick.activity else { return nil }
+        if activity == .stay, [.speed, .elevation, .slope].contains(metric) { return nil }
+        return context.day(DayKey.string(from: sample.t)).value(sample, onFoot: activity == .onFoot, metric)
+    }
+
+    func headline(_ metric: TrackMetric) -> TrackHeadline {
+        let scale = scales[metric]
+        switch metric {
+        case .pulse: return TrackHeadline(value: averagePulse, kind: .average)
+        case .pace: return TrackHeadline(value: averageSpeed, kind: .average)
+        case .time: return TrackHeadline(value: scale?.median, kind: .typicalTime)
+        case .slope: return TrackHeadline(value: scale?.top, kind: .steepest)
+        case .frequency: return TrackHeadline(value: scale?.maximum, kind: .mostOften)
+        case .recovery, .sleep:
+            // Jeder Tag zählt gleich, egal wie lang der Weg war.
+            let values = days.compactMap { (metric == .recovery ? context.recovery : context.sleep)[$0.dayKey] }
+            return TrackHeadline(value: values.isEmpty ? nil : Stats.mean(values), kind: .average)
+        case .zone, .effort, .speed, .elevation:
+            return TrackHeadline(value: scale?.mean, kind: .average)
+        }
+    }
+
+    // MARK: - Zeichnung
+
+    /// Blockiert, nur abseits des Main Threads aufrufen. nil nach Abbruch.
+    func artwork(_ key: TrackArtwork.Key) -> TrackArtwork? {
+        if let cached = artworks.value(for: key) { return cached }
+        var artwork = TrackArtwork()
+        if let level = key.zoomLevel {
+            artwork.groups = TrackGeometry.build(
+                days: days, metric: key.metric, scale: scales[key.metric], context: context,
+                style: key.style, metersPerPoint: pow(2, Double(level))
+            ).groups
+        } else {
+            for day in days {
+                let context = self.context.day(day.dayKey)
+                artwork.lines += day.runs.flatMap {
+                    Self.lines(of: $0, metric: key.metric, scale: scales[key.metric], context: context)
+                }
+            }
+        }
+        guard !Task.isCancelled else { return nil }
+        artworks.store(artwork, for: key)
+        return artwork
+    }
+
+    /// Der einzelne Tag behält den stufenlosen Verlauf von MapKit.
+    func usesGradient(_ metric: TrackMetric, _ style: TrackRouteStyle) -> Bool {
+        isSingleDay && style == .smooth && metric != .zone
     }
 
     // MARK: - Auswahl
@@ -187,7 +266,7 @@ struct TrackScene: Sendable, Identifiable {
         return result
     }
 
-    private static func pick(at time: Date, days: [TrackDay], heartRate: [HRSample]) -> TrackPick {
+    fileprivate static func pick(at time: Date, days: [TrackDay], heartRate: [HRSample]) -> TrackPick {
         guard var sample = TrackAnalyzer.nearest(in: days, to: time) else {
             return TrackPick(time: time, sample: nil, activity: nil)
         }
@@ -232,7 +311,10 @@ struct TrackScene: Sendable, Identifiable {
     /// Kurze Stücke halten den Verlauf genau und das Zeichnen schnell.
     private static let chunk = 90
 
-    private static func lines(of run: TrackRun, metric: TrackMetric, scale: TrackScale?, spacing: Double) -> [TrackLine] {
+    private static func lines(
+        of run: TrackRun, metric: TrackMetric, scale: TrackScale?, context: TrackContext.Day
+    ) -> [TrackLine] {
+        let spacing = 3.0
         let isTransport = run.kind == .transport
         var points: [TrackLine.Point] = []
         var kept: TrackSample?
@@ -243,8 +325,9 @@ struct TrackScene: Sendable, Identifiable {
                 guard gap >= spacing || (isLast && gap > 0.1) else { continue }
             }
             kept = sample
-            let value = metric == .pulse ? sample.bpm : (isTransport ? nil : sample.speed)
-            points.append(.init(lat: sample.lat, lon: sample.lon, level: zipLevel(value, scale)))
+            let value = context.value(sample, onFoot: !isTransport, metric)
+            let level = value.flatMap { value in scale?.position(value) }
+            points.append(.init(lat: sample.lat, lon: sample.lon, level: level))
         }
         guard points.count >= 2 else { return [] }
 
@@ -258,11 +341,6 @@ struct TrackScene: Sendable, Identifiable {
             start = i + 1
         }
         return result
-    }
-
-    private static func zipLevel(_ value: Double?, _ scale: TrackScale?) -> Double? {
-        guard let value, let scale else { return nil }
-        return scale.position(value)
     }
 
     private static func line(_ points: [TrackLine.Point], isTransport: Bool, isColored: Bool) -> TrackLine {
@@ -282,27 +360,38 @@ struct TrackScene: Sendable, Identifiable {
 
     // MARK: - Orte und Ausschnitt
 
-    private static func places(_ stays: [TrackStay], scale: TrackScale?) -> [TrackPlace] {
+    /// `limit`: nur die Orte mit der meisten Zeit, sonst verdecken sie die Wege.
+    private static func places(_ days: [TrackDay], context: TrackContext, limit: Int?) -> [TrackPlace] {
         struct Group {
-            var lat: Double, lon: Double, minutes = 0.0, weighted = 0.0, pulseMinutes = 0.0
+            var lat: Double, lon: Double, minutes = 0.0
+            var sums: [TrackMetric: (value: Double, weight: Double)] = [:]
         }
         var groups: [Group] = []
-        for stay in stays {
-            let index = groups.firstIndex { TrackAnalyzer.distance($0.lat, $0.lon, stay.lat, stay.lon) < 60 }
-            var group = index.map { groups[$0] } ?? Group(lat: stay.lat, lon: stay.lon)
-            group.minutes += stay.minutes
-            if let bpm = stay.bpm {
-                group.weighted += bpm * max(stay.minutes, 1)
-                group.pulseMinutes += max(stay.minutes, 1)
+        for day in days {
+            let context = context.day(day.dayKey)
+            for stay in day.stays {
+                let index = groups.firstIndex {
+                    // Erst grob vergleichen: über ein Jahr sind es Tausende Aufenthalte.
+                    abs($0.lat - stay.lat) < 0.0006 && TrackAnalyzer.distance($0.lat, $0.lon, stay.lat, stay.lon) < 60
+                }
+                var group = index.map { groups[$0] } ?? Group(lat: stay.lat, lon: stay.lon)
+                group.minutes += stay.minutes
+                for metric in [TrackMetric.pulse, .zone] {
+                    guard let value = context.value(stay.sample, onFoot: false, metric) else { continue }
+                    let weight = max(stay.minutes, 1)
+                    let old = group.sums[metric] ?? (0, 0)
+                    group.sums[metric] = (old.value + value * weight, old.weight + weight)
+                }
+                if let index { groups[index] = group } else { groups.append(group) }
             }
-            if let index { groups[index] = group } else { groups.append(group) }
+        }
+        if let limit, groups.count > limit {
+            groups = Array(groups.sorted { $0.minutes > $1.minutes }.prefix(limit))
         }
         return groups.map { group in
             TrackPlace(
-                lat: group.lat,
-                lon: group.lon,
-                minutes: group.minutes,
-                pulseLevel: zipLevel(group.pulseMinutes > 0 ? group.weighted / group.pulseMinutes : nil, scale)
+                lat: group.lat, lon: group.lon, minutes: group.minutes,
+                values: group.sums.mapValues { $0.value / $0.weight }
             )
         }
     }
@@ -354,7 +443,8 @@ struct TrackScene: Sendable, Identifiable {
     }
 
     /// Nur gültige Werte, zu denen es auch einen Ort gibt.
-    private static func located(_ samples: [HRSample], in spans: [Span]) -> [HRSample] {
+    static func located(_ samples: [HRSample], in days: [TrackDay]) -> [HRSample] {
+        let spans = spans(of: days)
         var index = 0
         let valid = samples.filter { $0.bpm > 0 && $0.bpm.isFinite }
         return valid.sorted { $0.t < $1.t }.filter { sample in
@@ -362,13 +452,6 @@ struct TrackScene: Sendable, Identifiable {
             while index < spans.count, spans[index].end < sample.t { index += 1 }
             return index < spans.count && spans[index].start < end
         }
-    }
-
-    private static func averagePulse(_ samples: [HRSample], days: [TrackDay]) -> Double? {
-        let values = samples.isEmpty
-            ? days.flatMap(\.runs).flatMap(\.samples).compactMap(\.bpm)
-            : samples.map(\.bpm)
-        return values.isEmpty ? nil : values.reduce(0, +) / Double(values.count)
     }
 
     private static func extreme(
@@ -389,10 +472,12 @@ struct TrackScene: Sendable, Identifiable {
 
     private static func strips(
         day: TrackDay,
-        spans: [Span],
-        heartRate: [HRSample],
-        scales: [TrackMetric: TrackScale]
+        metrics: [TrackMetric],
+        context: TrackContext,
+        heartRate: [HRSample]
     ) -> [TrackMetric: TrackStrip] {
+        let spans = spans(of: [day])
+        let context = context.day(day.dayKey)
         guard let start = spans.first?.start, let end = spans.last?.end else { return [:] }
         // Mindestens eine Stunde, damit ein frischer Tag nicht aufgebläht wirkt.
         let window = DateInterval(start: start, duration: max(end.timeIntervalSince(start), 3600))
@@ -405,7 +490,7 @@ struct TrackScene: Sendable, Identifiable {
             let to = from.addingTimeInterval(width)
             covered[i] = spans.contains { $0.start < to && $0.end >= from }
         }
-        func bars(_ values: [(t: Date, value: Double)], _ scale: TrackScale?) -> [TrackStrip.Bar] {
+        func bars(_ values: [(t: Date, value: Double)]) -> [TrackStrip.Bar] {
             var sums = [Double](repeating: 0, count: count)
             var counts = [Int](repeating: 0, count: count)
             for (t, value) in values {
@@ -414,12 +499,11 @@ struct TrackScene: Sendable, Identifiable {
                 counts[i] += 1
             }
             return (0..<count).map { i in
-                if counts[i] > 0, let scale { return .value(scale.position(sums[i] / Double(counts[i]))) }
+                if counts[i] > 0 { return .value(sums[i] / Double(counts[i])) }
                 return covered[i] ? .noValue : .gap
             }
         }
 
-        let walked = day.runs.filter { $0.kind == .onFoot }.flatMap(\.samples)
         // Balken schmaler als eine Minute: Lücken zwischen den Minutenwerten füllen.
         var pulse = heartRate.map { (t: $0.t, value: $0.bpm) }
         if width < 60 {
@@ -429,9 +513,95 @@ struct TrackScene: Sendable, Identifiable {
                 if let value = bpm(at: t, in: heartRate) { pulse.append((t: t, value: value)) }
             }
         }
-        return [
-            .pulse: TrackStrip(window: window, bars: bars(pulse, scales[.pulse])),
-            .pace: TrackStrip(window: window, bars: bars(walked.map { (t: $0.t, value: $0.speed) }, scales[.pace])),
-        ]
+        return Dictionary(uniqueKeysWithValues: metrics.map { metric in
+            var values: [(t: Date, value: Double)] = []
+            if metric == .pulse || metric == .zone {
+                values = pulse.compactMap { beat in
+                    context.value(TrackSample(t: beat.t, lat: 0, lon: 0, speed: 0, bpm: beat.value), onFoot: false, metric)
+                        .map { (t: beat.t, value: $0) }
+                }
+            } else {
+                for run in day.runs {
+                    for sample in run.samples {
+                        guard let value = context.value(sample, onFoot: run.kind == .onFoot, metric) else { continue }
+                        values.append((t: sample.t, value: value))
+                    }
+                }
+            }
+            return (metric, TrackStrip(window: window, bars: bars(values)))
+        })
+    }
+
+    // MARK: - Balken im Überblick
+
+    private static func bars(
+        _ days: [TrackDay], period: TrackPeriod, range: ClosedRange<String>,
+        metrics: [TrackMetric], context: TrackContext
+    ) -> [TrackPeriodBar] {
+        // Im Jahr ein Balken je Monat: der Schlüssel ist dessen erster Tag.
+        func barKey(_ key: String) -> String { period == .year ? key.prefix(7) + "-01" : key }
+        var bars: [TrackPeriodBar] = []
+        var indices: [String: Int] = [:]
+        for key in DayKey.keys(from: range.lowerBound, to: range.upperBound) where barKey(key) == key {
+            indices[key] = bars.count
+            bars.append(TrackPeriodBar(key: key))
+        }
+        var sums = [[TrackMetric: (value: Double, weight: Double)]](repeating: [:], count: bars.count)
+        for day in days {
+            guard let index = indices[barKey(day.dayKey)], !Task.isCancelled else { continue }
+            bars[index].distance += day.distance
+            bars[index].hasTrack = true
+            let context = context.day(day.dayKey)
+            for metric in metrics {
+                var total = 0.0, weight = 0.0
+                for run in day.runs {
+                    for sample in run.samples {
+                        guard let value = context.value(sample, onFoot: run.kind == .onFoot, metric) else { continue }
+                        total += value
+                        weight += 1
+                    }
+                }
+                let old = sums[index][metric] ?? (0, 0)
+                sums[index][metric] = (old.value + total, old.weight + weight)
+            }
+        }
+        for index in bars.indices {
+            bars[index].values = sums[index].compactMapValues { $0.weight > 0 ? $0.value / $0.weight : nil }
+        }
+        return bars
+    }
+}
+
+// MARK: - Zeichnung
+
+/// Linien einer Messgröße: entweder mit echtem Verlauf (ein Tag) oder als
+/// Gruppen gleicher Farbe für eine Zoomstufe.
+struct TrackArtwork: Sendable {
+    struct Key: Hashable, Sendable {
+        var metric: TrackMetric
+        var style: TrackRouteStyle
+        /// Zweierlogarithmus der Meter je Bildschirmpunkt; nil = unabhängig vom Zoom.
+        var zoomLevel: Int?
+    }
+
+    var lines: [TrackLine] = []
+    var groups: [TrackGeometry.Group] = []
+}
+
+private final class TrackArtworkCache: @unchecked Sendable {
+    private let lock = NSLock()
+    private var entries: [(key: TrackArtwork.Key, artwork: TrackArtwork)] = []
+    private let limit = 10
+
+    func value(for key: TrackArtwork.Key) -> TrackArtwork? {
+        lock.withLock { entries.first { $0.key == key }?.artwork }
+    }
+
+    func store(_ artwork: TrackArtwork, for key: TrackArtwork.Key) {
+        lock.withLock {
+            entries.removeAll { $0.key == key }
+            if entries.count >= limit { entries.removeFirst() }
+            entries.append((key, artwork))
+        }
     }
 }

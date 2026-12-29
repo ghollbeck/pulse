@@ -13,6 +13,7 @@ func runTrackMapTests() {
     testTrackGeometry()
     testTrackFrequency()
     testTrackYear()
+    testTrackDemo()
 }
 
 private let key = "2026-03-10"
@@ -334,4 +335,18 @@ private func testTrackYear() {
     check(load < 30, "Laden und Auswerten: \(ms(load))")
     check(grid < 6 && scaling < 12, "Häufigkeit \(ms(grid)), alle Skalen \(ms(scaling))")
     check(slowest < 10, "Linien einer Zoomstufe: höchstens \(ms(slowest))")
+}
+
+// MARK: - Demo
+
+private func testTrackDemo() {
+    section("Karte: Demo")
+    let record = DemoData.generate(daysBack: 60, seed: 42)[DayKey.addDays(DayKey.today(), -50)]!
+    let points = DemoTracks.points(for: record)
+    let pulse = DemoTracks.pulse(for: record, points: points)
+    let day = TrackAnalyzer.analyze(dayKey: record.date, points: points, heartRate: pulse, detail: .coarse)
+    let samples = day.runs.flatMap(\.samples)
+    let known = samples.filter { $0.bpm != nil && $0.altitude != nil && $0.slope != nil }.count
+    check(record.hrSamples.isEmpty && !samples.isEmpty && known * 10 >= samples.count * 9, "Demo-Tag ohne Minutenpuls hat trotzdem Puls, Höhe und Steigung (\(known)/\(samples.count))")
+    check(samples.allSatisfy { ($0.bpm ?? 100) > 45 && ($0.bpm ?? 100) < 200 && abs($0.slope ?? 0) < 20 }, "Demo-Werte plausibel")
 }

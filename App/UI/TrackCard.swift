@@ -13,14 +13,19 @@ struct TrackNotice: Equatable {
 struct TrackCard: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let scene: TrackScene?
-    /// false, solange noch der vorige Tag zu sehen ist.
+    /// false, solange noch der vorige Zeitraum zu sehen ist.
     let isCurrent: Bool
+    let period: TrackPeriod
     @Binding var metric: TrackMetric
+    let style: TrackRouteStyle
     let selection: TrackSelection
     let notice: TrackNotice?
     let showsDemo: Bool
     let onFly: (TrackPick) -> Void
+    /// Tipp auf einen Balken im Überblick.
+    let onOpen: (String) -> Void
     let onAction: (TrackNotice.Action) -> Void
 
     var body: some View {
@@ -39,8 +44,15 @@ struct TrackCard: View {
     private func content(_ scene: TrackScene) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             header(scene)
+            if let scale = scene.scales[metric] {
+                TrackLegend(scale: scale, style: style)
+                    .transition(.opacity)
+            }
             if let strip = scene.strips[metric] {
-                TrackStripView(scene: scene, strip: strip, metric: metric, selection: selection)
+                TrackStripView(scene: scene, strip: strip, metric: metric, style: style, selection: selection)
+            }
+            if !scene.bars.isEmpty {
+                TrackPeriodBars(scene: scene, metric: metric, style: style, onOpen: onOpen)
             }
             stats(scene)
             if let notice { hint(notice) }
@@ -50,6 +62,7 @@ struct TrackCard: View {
         .trackGlass(in: RoundedRectangle(cornerRadius: 32, style: .continuous))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(model.loc("Zusammenfassung", "Summary"))
+        .animation(reduceMotion ? nil : .smooth(duration: 0.35), value: style)
     }
 
     // MARK: - Kopf
@@ -61,51 +74,47 @@ struct TrackCard: View {
             HStack(alignment: .top, spacing: 12) {
                 TrackReadout(scene: scene, metric: metric, selection: selection, showsDemo: showsDemo)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                controls(scene).frame(width: 148)
+                metricMenu
             }
         } else {
             VStack(alignment: .leading, spacing: 14) {
+                metricMenu
                 TrackReadout(scene: scene, metric: metric, selection: selection, showsDemo: showsDemo)
-                controls(scene)
             }
         }
     }
 
-    private func controls(_ scene: TrackScene) -> some View {
-        VStack(spacing: 14) {
-            Picker(model.loc("Farbe", "Color"), selection: $metric.animation(.smooth(duration: 0.35))) {
-                Text(model.loc("Puls", "Pulse")).tag(TrackMetric.pulse)
-                Text(model.loc("Tempo", "Pace")).tag(TrackMetric.pace)
+    private var metricMenu: some View {
+        Menu {
+            ForEach(TrackText.groups(in: period), id: \.title) { group in
+                Picker(group.title, selection: $metric.animation(reduceMotion ? nil : .smooth(duration: 0.35))) {
+                    ForEach(group.metrics) { metric in
+                        Label(TrackText.name(metric), systemImage: TrackText.symbol(metric)).tag(metric)
+                    }
+                }
+                .pickerStyle(.inline)
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            legend(scene)
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: TrackText.symbol(metric))
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(TrackRamp.color(0.6, metric))
+                Text(TrackText.name(metric))
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Theme.textPrimary)
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(Theme.textSecondary)
+            }
+            .lineLimit(1)
+            .padding(.horizontal, 12)
+            .frame(minHeight: 36)
+            .background(Capsule().fill(Theme.textPrimary.opacity(0.08)))
+            .contentShape(Rectangle().inset(by: -4))
         }
-    }
-
-    private func legend(_ scene: TrackScene) -> some View {
-        let scale = scene.scales[metric]
-        let low = TrackText.value(scale?.low, metric)
-        let high = TrackText.value(scale?.high, metric)
-        return HStack(spacing: 7) {
-            Text(low)
-            Capsule()
-                .fill(TrackRamp.gradient(metric))
-                .frame(height: 4)
-            Text(high)
-        }
-        .font(.caption.monospacedDigit())
-        .foregroundStyle(Theme.textSecondary)
-        .lineLimit(1)
-        .fixedSize(horizontal: false, vertical: true)
-        .opacity(scale == nil ? 0 : 1)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(model.loc("Farbskala", "Color scale"))
-        .accessibilityValue(model.loc(
-            "\(low) bis \(high) \(TrackText.unit(metric))",
-            "\(low) to \(high) \(TrackText.unit(metric))"
-        ))
-        .accessibilityHidden(scale == nil)
+        .fixedSize(horizontal: true, vertical: false)
+        .accessibilityLabel(model.loc("Farbe", "Color"))
+        .accessibilityValue(TrackText.name(metric))
     }
 
     // MARK: - Werte
@@ -126,6 +135,17 @@ struct TrackCard: View {
     @ViewBuilder
     private func statCells(_ scene: TrackScene) -> some View {
         stat(value: TrackText.distance(scene.distance), label: model.loc("zu Fuß", "on foot"))
+        if scene.isSingleDay {
+            extremeCells(scene)
+        } else {
+            let days = scene.daysWithPaths
+            stat(value: Fmt.hm(scene.movingTime / 60), unit: "h", label: model.loc("in Bewegung", "moving"))
+            stat(value: "\(days)", label: days == 1 ? model.loc("Tag mit Weg", "day with a path") : model.loc("Tage mit Wegen", "days with paths"))
+        }
+    }
+
+    @ViewBuilder
+    private func extremeCells(_ scene: TrackScene) -> some View {
         extreme(scene.highest, name: "Max", spoken: model.loc("Höchster Puls", "Highest pulse"), scene)
         extreme(scene.lowest, name: "Min", spoken: model.loc("Niedrigster Puls", "Lowest pulse"), scene)
     }
@@ -147,6 +167,7 @@ struct TrackCard: View {
                 .foregroundStyle(Theme.textSecondary)
         }
         .lineLimit(1)
+        .minimumScaleFactor(0.75)
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
     }
@@ -247,10 +268,12 @@ private struct TrackReadout: View {
 
     var body: some View {
         let pick = selection.pick
-        let average = metric == .pulse ? scene.averagePulse : scene.averageSpeed
-        let value = TrackText.value(pick.map { $0.value(for: metric) } ?? average, metric)
-        let caption = pick.map { TrackText.caption($0, metric, withDay: !scene.isSingleDay) }
-            ?? model.loc("Durchschnitt", "Average")
+        let headline = scene.headline(metric)
+        let number = pick.map { scene.value(of: $0, metric) } ?? headline.value
+        let value = TrackText.value(number, metric)
+        let unit = TrackText.unit(metric, number)
+        let caption = pick.map { TrackText.caption($0, metric, in: scene) }
+            ?? TrackText.caption(headline, metric, scene.scales[metric])
 
         VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline, spacing: 5) {
@@ -259,7 +282,7 @@ private struct TrackReadout: View {
                     .kerning(-1)
                     .foregroundStyle(Theme.textPrimary)
                     .contentTransition(selection.isScrubbing ? .identity : .numericText())
-                Text(TrackText.unit(metric))
+                Text(unit)
                     .font(.callout.weight(.medium))
                     .foregroundStyle(Theme.textSecondary)
             }
@@ -282,8 +305,8 @@ private struct TrackReadout: View {
         .lineLimit(1)
         .minimumScaleFactor(0.75)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(metric == .pulse ? model.loc("Puls", "Pulse") : model.loc("Tempo", "Pace"))
-        .accessibilityValue("\(value) \(TrackText.unit(metric)), \(caption)\(showsDemo ? ", Demo" : "")")
+        .accessibilityLabel(TrackText.name(metric))
+        .accessibilityValue("\(value) \(unit), \(caption)\(showsDemo ? ", Demo" : "")")
     }
 }
 
@@ -294,6 +317,7 @@ private struct TrackStripView: View {
     let scene: TrackScene
     let strip: TrackStrip
     let metric: TrackMetric
+    let style: TrackRouteStyle
     let selection: TrackSelection
     @GestureState private var isDragging = false
 
@@ -363,22 +387,22 @@ private struct TrackStripView: View {
         guard let pick = selection.pick else {
             return "\(Fmt.clock(strip.window.start)) – \(Fmt.clock(strip.window.end))"
         }
-        let value = TrackText.value(pick.value(for: metric), metric)
-        return "\(value) \(TrackText.unit(metric)), \(TrackText.caption(pick, metric, withDay: false))"
+        return "\(TrackText.withUnit(scene.value(of: pick, metric), metric)), \(TrackText.caption(pick, metric, in: scene))"
     }
 
     private var bars: some View {
-        TrackBars(bars: strip.bars, metric: metric).equatable()
+        TrackBars(bars: strip.bars, scale: scene.scales[metric], style: style).equatable()
     }
 }
 
 /// Reine Zeichnung, wird beim Scrubben nicht neu berechnet.
 private struct TrackBars: View, Equatable {
     let bars: [TrackStrip.Bar]
-    let metric: TrackMetric
+    let scale: TrackScale?
+    let style: TrackRouteStyle
 
     nonisolated static func == (lhs: TrackBars, rhs: TrackBars) -> Bool {
-        lhs.metric == rhs.metric && lhs.bars == rhs.bars
+        lhs.scale == rhs.scale && lhs.style == rhs.style && lhs.bars == rhs.bars
     }
 
     var body: some View {
@@ -393,9 +417,10 @@ private struct TrackBars: View, Equatable {
                     continue
                 case .noValue:
                     break
-                case .value(let level):
-                    height = 5 + CGFloat(level) * (size.height - 5)
-                    color = TrackRamp.color(level, metric)
+                case .value(let value):
+                    guard let scale else { break }
+                    height = 5 + CGFloat(scale.position(value)) * (size.height - 5)
+                    color = TrackRamp.color(scale.level(value, style), scale.metric)
                 }
                 let rect = CGRect(
                     x: (CGFloat(index) + 0.5) * pitch - width / 2,

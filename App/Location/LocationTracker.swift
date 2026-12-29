@@ -137,6 +137,7 @@ final class LocationTracker: NSObject {
 
     /// Löscht alle Wege; eine laufende Aufzeichnung läuft weiter.
     func deleteAllTracks() {
+        TrackLoader.clearCache()
         buffer = []
         store.wipe()
         backupExcluded = false
