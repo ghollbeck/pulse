@@ -142,8 +142,8 @@ struct EventImpactCard: View {
                         .font(.footnote.weight(.semibold))
                     }
                     Text(model.loc(
-                        "Puls im Termin gegenüber den Stunden rundherum, ohne Sport und Schlaf. Aus den letzten 28 Tagen.",
-                        "Heart rate during the event against the hours around it, without workouts and sleep. From the last 28 days."
+                        "Puls im Termin gegenüber den Stunden rundherum, ohne Sport und Schlaf.",
+                        "Heart rate during the event against the hours around it, without workouts and sleep."
                     ))
                     .font(.caption2)
                     .foregroundStyle(Theme.textSecondary)

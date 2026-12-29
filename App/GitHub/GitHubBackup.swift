@@ -227,12 +227,10 @@ final class GitHubBackup {
                 vitals: model.vitals[day.key]
             )
         }
-        // Fehlt der Minutenpuls eines Tages, sinkt sein Strain und damit auch der
-        // Schlafbedarf der Tage danach. Eine Woche Abstand hält das heraus.
-        let reliableDays = max(1, model.store.hrRetentionDays - 7)
         return ExportInput(
             days: days, scores: scores,
-            scoresReliableFrom: DayKey.addDays(DayKey.today(), -reliableDays),
+            // Der Minutenpuls bleibt dauerhaft, also zählen überall die lokalen Scores.
+            scoresReliableFrom: days.keys.min() ?? DayKey.today(),
             settings: ExportSettings(
                 age: model.age, sex: model.sex, maxHeartRate: model.strainConfig.maxHR,
                 baseSleepNeedMinutes: model.baseSleepNeedMinutes,

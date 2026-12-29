@@ -15,8 +15,8 @@ final class AppModel {
         static let clientID = "google.clientID"
         static let onboarded = "app.onboarded"
         static let demoMode = "app.demoMode"
-        static let daysBack = "sync.daysBack"
-        static let hrDaysBack = "sync.hrDaysBack"
+        static let historyCursor = "sync.historyCursor"
+        static let historyDone = "sync.historyDone"
         static let sleepNeed = "calc.sleepNeedMinutes"
         static let age = "calc.age"
         static let sex = "calc.sex"
@@ -34,6 +34,9 @@ final class AppModel {
 
     /// Identifier des Hintergrund-Sync-Tasks (muss in Info.plist unter
     /// BGTaskSchedulerPermittedIdentifiers stehen).
+    /// So viele Tage prüft jeder Sync neu; Älteres lädt einmalig der Verlauf.
+    private static let recentDays = 30
+
     static let refreshTaskID = "com.gaborhollbeck.pulse.refresh"
 
     /// App-Sprache; wirkt sofort auf alle Texte (kein Neustart nötig).
@@ -70,12 +73,6 @@ final class AppModel {
             defaults.set(demoMode, forKey: Keys.demoMode)
             TrainingLog.shared.use(demo: demoMode)
         }
-    }
-    var daysBack: Int {
-        didSet { defaults.set(daysBack, forKey: Keys.daysBack) }
-    }
-    var hrDaysBack: Int {
-        didSet { defaults.set(hrDaysBack, forKey: Keys.hrDaysBack) }
     }
     var baseSleepNeedMinutes: Double {
         didSet {
@@ -136,6 +133,15 @@ final class AppModel {
 
     // MARK: - Laufzeit-Zustand
 
+    /// Ganzer Verlauf geladen? Der Zeiger merkt sich nach einem Abbruch, bis zu
+    /// welchem Tag er schon da ist.
+    private(set) var historyComplete: Bool {
+        didSet { defaults.set(historyComplete, forKey: Keys.historyDone) }
+    }
+    private(set) var loadingHistory = false
+    private var historyCursor: String? {
+        didSet { defaults.set(historyCursor, forKey: Keys.historyCursor) }
+    }
     private(set) var syncing = false
     private(set) var syncMessage = ""
     private(set) var syncFraction: Double = 0
@@ -221,8 +227,8 @@ final class AppModel {
         clientID = defaults.string(forKey: Keys.clientID) ?? ""
         onboarded = defaults.bool(forKey: Keys.onboarded)
         demoMode = defaults.bool(forKey: Keys.demoMode)
-        daysBack = (defaults.object(forKey: Keys.daysBack) as? Int) ?? 60
-        hrDaysBack = (defaults.object(forKey: Keys.hrDaysBack) as? Int) ?? 14
+        historyComplete = defaults.bool(forKey: Keys.historyDone)
+        historyCursor = defaults.string(forKey: Keys.historyCursor)
         baseSleepNeedMinutes = (defaults.object(forKey: Keys.sleepNeed) as? Double) ?? 456
         age = (defaults.object(forKey: Keys.age) as? Int) ?? 30
         sex = (defaults.string(forKey: Keys.sex)).flatMap(BiologicalSex.init(rawValue:)) ?? .unspecified
@@ -453,7 +459,7 @@ final class AppModel {
             recoveries[key] = RecoveryEngine.compute(
                 dateKey: key,
                 today: record,
-                history: history,
+                history: history.count > 365 ? Array(history.suffix(365)) : history,
                 sleepPerformance: sleepAnalyses[key]?.performance
             )
             history.append(record)
@@ -463,8 +469,13 @@ final class AppModel {
 
         // Biologisches „Pulse Alter" je Tag aus dem 30-Tage-Fenster.
         var ages: [String: AgeResult] = [:]
-        for key in keys {
-            let window = store.chronological(upTo: key, count: AgeEngine.calibrationNeed)
+        let pulse = PulseHistogram(store.days)
+        let records = keys.compactMap { store.days[$0] }
+        var first = 0
+        for (index, key) in keys.enumerated() {
+            let from = DayKey.addDays(key, -(AgeEngine.calibrationNeed - 1))
+            while first < index, records[first].date < from { first += 1 }
+            let window = Array(records[first...index])
             guard !window.isEmpty else { continue }
             let sleepPerf = window.compactMap { record -> Double? in
                 guard let analysis = sleepAnalyses[record.date], analysis.hasData else { return nil }
@@ -476,7 +487,7 @@ final class AppModel {
                 vo2maxValues: window.compactMap { $0.vo2max },
                 rmssdValues: window.compactMap { $0.hrvRmssd },
                 restingHRValues: window.compactMap { $0.restingHR },
-                observedMaxHR: Self.robustMaxHR(window),
+                observedMaxHR: pulse.maximum(for: window),
                 maxHROverride: maxHROverride > 0 ? maxHROverride : nil,
                 sleepPerformances: sleepPerf,
                 stepsValues: window.compactMap { $0.steps.map(Double.init) },
@@ -510,14 +521,6 @@ final class AppModel {
             language: language,
             appearance: appearance
         )
-    }
-
-    /// Robuster beobachteter Maxpuls (97,5. Perzentil) über die Intraday-HF des
-    /// Fensters; nil bei zu wenig Samples (verhindert Artefakt-Ausreißer).
-    private static func robustMaxHR(_ window: [DayRecord]) -> Double? {
-        let bpms = window.flatMap { $0.hrSamples.map(\.bpm) }
-        guard bpms.count >= 300 else { return nil }
-        return Stats.percentile(bpms, 0.975)
     }
 
     /// Beispieldaten mit Terminen, die den Puls sichtbar bewegen.
@@ -617,7 +620,7 @@ final class AppModel {
         // Phase 1: alle Tagesmetriken — danach sofort speichern und anzeigen.
         let daily = await engine.syncDailyMetrics(
             existingDays: store.days,
-            daysBack: daysBackOverride ?? daysBack
+            daysBack: daysBackOverride ?? Self.recentDays
         ) { [weak self] progress in
             Task { @MainActor in
                 self?.syncMessage = progress.message
@@ -638,7 +641,7 @@ final class AppModel {
         // Phase 2: Intraday-Herzfrequenz — nur fehlende Tage, parallel.
         let hr = await engine.syncIntradayHeartRate(
             existingDays: store.days,
-            hrDaysBack: hrDaysBackOverride ?? hrDaysBack
+            hrDaysBack: hrDaysBackOverride ?? Self.recentDays
         ) { [weak self] progress in
             Task { @MainActor in
                 self?.syncMessage = progress.message
@@ -657,10 +660,89 @@ final class AppModel {
             lastError = "Sync mit Warnungen abgeschlossen – Details im Sync-Protokoll."
         }
 
+        if !historyComplete, daysBackOverride == nil {
+            await loadHistory(engine)
+        }
+
         rescheduleRoutineNotifications()
         maybeShowJournalPrompt()
         await CalendarModel.shared.refresh(clientID: clientID)
         GitHubBackup.shared.syncFinished(self)
+    }
+
+    /// Lädt alles, was Google noch hat, in Abschnitten von 90 Tagen rückwärts.
+    /// Jeder Abschnitt wird sofort gespeichert. Ende nach einem Jahr ohne Daten.
+    private func loadHistory(_ engine: SyncEngine) async {
+        loadingHistory = true
+        defer { loadingHistory = false }
+        let chunk = 90
+        let oldest = "2009-01-01" // davor gab es keine Fitbit
+        var end = historyCursor ?? DayKey.today()
+        var emptyChunks = 0
+        var log: [SyncLogEntry] = []
+        while end > oldest {
+            let start = DayKey.addDays(end, -(chunk - 1))
+            let label = loc("Verlauf laden: ", "Loading history: ") + Fmt.monthYear(start)
+            syncMessage = label
+            syncFraction = 0
+            let result = await engine.syncHistory(existingDays: store.days, endingAt: end, days: chunk) { [weak self] fraction in
+                Task { @MainActor in
+                    guard self?.loadingHistory == true else { return }
+                    self?.syncMessage = label
+                    self?.syncFraction = fraction
+                }
+            }
+            // Währenddessen beendet oder gelöscht: nichts zurückschreiben.
+            guard isConnected, !demoMode else { return }
+            store.replaceAll(result.days)
+            keepPulseForTracks()
+            store.save()
+            recomputeAll()
+            guard !result.failed else {
+                syncLog += log + result.log.filter(\.isError)
+                lastError = loc("Der Verlauf ist noch nicht vollständig. Der nächste Sync macht hier weiter.", "Your history isn't complete yet. The next sync continues from here.")
+                return
+            }
+            log.append(SyncLogEntry(metric: loc("Verlauf", "History"), detail: "\(Fmt.monthYear(start)): \(result.daysWithData) \(loc("Tage", "days"))"))
+            emptyChunks = result.daysWithData == 0 ? emptyChunks + 1 : 0
+            end = DayKey.addDays(start, -1)
+            historyCursor = end
+            if emptyChunks >= 4 { break }
+        }
+        syncLog += log
+        historyComplete = true
+        historyCursor = nil
+        LocationTracker.shared.contentChanged()
+    }
+
+    /// Beim Öffnen: ein noch unvollständiger Verlauf lädt von selbst weiter.
+    func resumeHistoryIfNeeded() async {
+        guard onboarded, isConnected, !demoMode, !historyComplete, !syncing else { return }
+        await syncNow()
+    }
+
+    /// Verlauf noch einmal von vorn, z. B. nachdem alte Daten bei Google ankamen.
+    func reloadHistory() async {
+        historyCursor = nil
+        historyComplete = false
+        await syncNow()
+    }
+
+    /// Erster Tag je Messgröße: So weit reichen die Daten wirklich zurück.
+    var historyReach: [(name: String, since: String, days: Int)] {
+        let keys = store.sortedKeys
+        func reach(_ name: String, _ has: (DayRecord) -> Bool) -> (name: String, since: String, days: Int)? {
+            let hits = keys.filter { store.days[$0].map(has) == true }
+            return hits.first.map { (name, $0, hits.count) }
+        }
+        return [
+            reach(loc("Minutenpuls", "Minute heart rate")) { $0.hrSamples.count >= 300 },
+            reach("HRV") { $0.hrvRmssd != nil },
+            reach(loc("Schlaf", "Sleep")) { !$0.sleepSessions.isEmpty },
+            reach(loc("Ruhepuls", "Resting HR")) { $0.restingHR != nil },
+            reach(loc("Workouts", "Workouts")) { !$0.workouts.isEmpty },
+            reach(loc("Schritte", "Steps")) { ($0.steps ?? 0) > 0 },
+        ].compactMap { $0 }
     }
 
     func disconnect() {
@@ -693,6 +775,8 @@ final class AppModel {
         syncLog = []
         lastSyncAt = nil
         connectedAt = nil
+        historyCursor = nil
+        historyComplete = false
         demoMode = false
         onboarded = false
         profileName = nil

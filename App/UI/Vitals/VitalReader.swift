@@ -82,7 +82,7 @@ struct VitalReader {
     private func missingNote(_ kind: VitalKind) -> String {
         switch kind {
         case .trainingReadiness: return loc("Braucht mindestens Schlaf oder HFV-Status und einen weiteren Faktor wie eine aufgezeichnete Einheit.", "Needs at least sleep or HRV Status plus another factor, such as a recorded workout.")
-        case .bodyBattery, .stress: return loc("Braucht Minutenpuls und einen Ruhepuls. Der Minutenpuls bleibt 28 Tage gespeichert.", "Needs minute heart rate and a resting heart rate. Minute heart rate is kept for 28 days.")
+        case .bodyBattery, .stress: return loc("Braucht Minutenpuls und einen Ruhepuls.", "Needs minute heart rate and a resting heart rate.")
         case .hrvStatus: return loc("Braucht HRV aus mindestens 4 der letzten 7 Nächte.", "Needs HRV from at least 4 of the last 7 nights.")
         case .sleepScore: return loc("Für diese Nacht ist kein Schlaf erfasst.", "No sleep was recorded for this night.")
         case .recoveryTime: return loc("In den letzten 28 Tagen ist keine Einheit aufgezeichnet.", "No workout was recorded in the last 28 days.")

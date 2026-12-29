@@ -7,14 +7,13 @@ public final class MetricsStore {
     public private(set) var days: [String: DayRecord] = [:]
     public let fileURL: URL
 
-    /// Intraday-HR wird nur für die letzten N Tage aufbewahrt, um die Datei klein zu halten.
-    public var hrRetentionDays: Int = 28
-    /// HRV hat nur rund 100 Werte je Nacht und bleibt deshalb länger erhalten.
-    public var hrvRetentionDays: Int = 90
+    /// Messreihen liegen kompakt neben days.json und bleiben dauerhaft.
+    private let archive: SampleArchive
 
     public init(directory: URL, filename: String = "days.json") {
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         self.fileURL = directory.appendingPathComponent(filename)
+        archive = SampleArchive(directory: directory.appendingPathComponent("samples", isDirectory: true))
         load()
     }
 
@@ -22,7 +21,10 @@ public final class MetricsStore {
         guard let data = try? Data(contentsOf: fileURL) else { return }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
-        if let decoded = try? decoder.decode([String: DayRecord].self, from: data) {
+        if var decoded = try? decoder.decode([String: DayRecord].self, from: data) {
+            // Ältere Versionen hatten die Reihen in days.json; sie bleiben, bis
+            // der nächste Speichervorgang sie ins Archiv übernimmt.
+            archive.load(into: &decoded)
             // Ältere Versionen haben ungültige Messwerte mitgespeichert.
             days = Self.cleaned(decoded)
         }
@@ -30,11 +32,18 @@ public final class MetricsStore {
 
     @discardableResult
     public func save() -> Bool {
-        pruneSamples()
+        // Erst das Archiv, dann days.json: Bricht es dazwischen ab, fehlt nichts.
+        let archived = archive.save(days)
+        var slim = days
+        for key in archived {
+            slim[key]?.hrSamples = []
+            slim[key]?.hrvSamples = nil
+            slim[key]?.stepSamples = nil
+        }
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.sortedKeys]
-        guard let data = try? encoder.encode(days) else { return false }
+        guard let data = try? encoder.encode(slim) else { return false }
         do {
             try data.write(to: fileURL, options: .atomic)
             return true
@@ -45,6 +54,7 @@ public final class MetricsStore {
 
     public func wipe() {
         days = [:]
+        archive.wipe()
         try? FileManager.default.removeItem(at: fileURL)
     }
 
@@ -98,21 +108,5 @@ public final class MetricsStore {
         let end = DayKey.addDays(key, -1)
         let start = DayKey.addDays(key, -count)
         return DayKey.keys(from: start, to: end).compactMap { days[$0] }
-    }
-
-    // MARK: - Pflege
-
-    private func pruneSamples() {
-        let cutoff = DayKey.addDays(DayKey.today(), -hrRetentionDays)
-        for (key, var record) in days where key < cutoff && (!record.hrSamples.isEmpty || record.stepSamples != nil) {
-            record.hrSamples = []
-            record.stepSamples = nil
-            days[key] = record
-        }
-        let hrvCutoff = DayKey.addDays(DayKey.today(), -hrvRetentionDays)
-        for (key, var record) in days where key < hrvCutoff && record.hrvSamples != nil {
-            record.hrvSamples = nil
-            days[key] = record
-        }
     }
 }

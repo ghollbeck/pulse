@@ -72,7 +72,7 @@ private func testTrackAltitudeStorage() {
 }
 
 private func testTrackPulseRetention() {
-    section("Karte: Puls nach 28 Tagen")
+    section("Karte: Puls alter Wege")
     let directory = temporaryDirectory()
     defer { try? FileManager.default.removeItem(at: directory) }
     let oldKey = DayKey.addDays(DayKey.today(), -200)
@@ -92,7 +92,7 @@ private func testTrackPulseRetention() {
     tracks.savePulse(metrics.days[oldKey]!.hrSamples, for: oldKey)
     metrics.save()
     let reloaded = MetricsStore(directory: directory).days[oldKey]
-    check(reloaded?.hrSamples.isEmpty == true && reloaded?.restingHR == 55, "MetricsStore verwirft den Minutenpuls, der Ruhepuls bleibt")
+    check(reloaded?.hrSamples.count == 30 && reloaded?.restingHR == 55, "MetricsStore behält den Minutenpuls dauerhaft")
     let pulse = TrackStore(directory: directory).pulse(for: oldKey)
     check(pulse.count == 30 && tracks.hasPulse(for: oldKey), "Pulskopie des Wegs bleibt")
     let analyzed = TrackAnalyzer.analyze(dayKey: oldKey, points: points, heartRate: pulse, detail: .coarse)

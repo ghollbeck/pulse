@@ -31,6 +31,7 @@ struct PulseApp: App {
                     case .active:
                         if model.launchedLocked { model = AppModel() }
                         model.maybeShowJournalPrompt()
+                        Task { await model.resumeHistoryIfNeeded() }
                     default:
                         break
                     }

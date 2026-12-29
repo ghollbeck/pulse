@@ -80,12 +80,11 @@ enum ExportReadme {
     Pulse's own estimates.
 
     The settings behind the scores (age, sex, height, weight, maximum heart rate, base sleep need) are in the
-    manifest. Older days keep the scores they had when their heart rate was complete.
+    manifest. A day keeps its old scores if the app later has less heart rate for it.
 
     ## Good to know
 
-    - The app keeps minute heart rate for a few weeks only. Days uploaded later than that have
-      `heartRateSamples: []`. Samples that are already here are never removed.
+    - Days without the watch have `heartRateSamples: []`. Samples that are already here are never removed.
     - An empty list or missing value means "no data", not zero.
     - Routes, journal and calendar are missing if they are switched off in the app. Times in these files are UTC.
 

@@ -269,12 +269,21 @@ public struct DayRecord: Codable, Sendable {
     /// Zeitpunkt des letzten Intraday-HF-Loads. Liegt er NACH dem Tagesende,
     /// ist der Tag vollständig und wird beim nächsten Sync übersprungen.
     public var hrSyncedAt: Date?
+    /// Abfrageweg des letzten HF-Loads. Vor Version 2 fehlten Tage, die mehr als
+    /// eine Woche zurücklagen, ganz oder teilweise; sie werden neu geladen.
+    public var hrVersion: Int?
+    public static let currentHRVersion = 2
 
     public init(date: String) {
         self.date = date
         self.sleepSessions = []
         self.workouts = []
         self.hrSamples = []
+    }
+
+    public var hasMeasurements: Bool {
+        restingHR != nil || hrvRmssd != nil || respiratoryRate != nil || spo2Avg != nil || bodyTemp != nil
+            || vo2max != nil || (steps ?? 0) > 0 || !sleepSessions.isEmpty || !workouts.isEmpty || !hrSamples.isEmpty
     }
 
     /// Hauptschlaf = als solcher markierte Session, sonst die längste.

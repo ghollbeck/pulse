@@ -75,7 +75,7 @@ struct GitHubBackupView: View {
         } header: {
             Text(model.loc("Was hochgeladen wird", "What is uploaded"))
         } footer: {
-            Text(model.loc("Pulse hebt den Puls je Minute nur 28 Tage auf. Auf GitHub bleibt er dauerhaft: Ein vollständiger Tag wird nie durch einen gekürzten ersetzt.\n\nWege zeigen, wo du wohnst und arbeitest. Ausschalten stoppt neue Uploads; was schon auf GitHub liegt, bleibt dort.", "Pulse keeps heart rate per minute for 28 days only. On GitHub it stays for good: a complete day is never replaced by a trimmed one.\n\nRoutes show where you live and work. Switching something off stops new uploads; what is already on GitHub stays there."))
+            Text(model.loc("Ein vollständiger Tag wird nie durch einen gekürzten ersetzt.\n\nWege zeigen, wo du wohnst und arbeitest. Ausschalten stoppt neue Uploads; was schon auf GitHub liegt, bleibt dort.", "A complete day is never replaced by a trimmed one.\n\nRoutes show where you live and work. Switching something off stops new uploads; what is already on GitHub stays there."))
         }
     }
 

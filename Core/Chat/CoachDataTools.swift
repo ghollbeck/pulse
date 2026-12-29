@@ -39,7 +39,7 @@ enum CoachFormat {
 
 struct DailySummaryTool: CoachTool {
     let name = "get_daily_summaries"
-    let description = "Daily scores and metrics for a date range: recovery, strain, sleep, HRV, resting heart rate, respiratory rate, SpO2, skin temperature, VO2max, steps, stress, Body Battery, Training Readiness, Sleep Score, load ratio, intensity minutes, workout count. Use granularity week for ranges over 92 days. null means not measured. strain_estimated marks days whose strain was estimated from workouts and steps because heart rate samples are only kept for 28 days; do not compare those with measured days."
+    let description = "Daily scores and metrics for a date range: recovery, strain, sleep, HRV, resting heart rate, respiratory rate, SpO2, skin temperature, VO2max, steps, stress, Body Battery, Training Readiness, Sleep Score, load ratio, intensity minutes, workout count. Use granularity week for ranges over 92 days. null means not measured. strain_estimated marks days whose strain was estimated from workouts and steps because there is no minute heart rate for them; do not compare those with measured days."
     let parameters: [CoachParameter] = [
         .startDate, .endDate,
         CoachParameter("granularity", .oneOf(["day", "week"]), "day: one row per day (max 92 days). week: averages per week starting Monday (max 400 days). null = day.", optional: true),
@@ -142,7 +142,7 @@ struct SleepNightTool: CoachTool {
 
 struct HeartRateTool: CoachTool {
     let name = "get_heart_rate"
-    let description = "Intraday heart rate for a time window of up to 48 hours, averaged into at most 96 buckets, with minutes per intensity zone. Only the last 28 days have samples."
+    let description = "Intraday heart rate for a time window of up to 48 hours, averaged into at most 96 buckets, with minutes per intensity zone. Only days with the watch worn have samples."
     let parameters = [
         CoachParameter("start_time", .string, "Local start time, YYYY-MM-DDTHH:MM."),
         CoachParameter("end_time", .string, "Local end time, YYYY-MM-DDTHH:MM."),

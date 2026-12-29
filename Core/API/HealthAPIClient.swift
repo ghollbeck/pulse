@@ -57,9 +57,10 @@ public final class HealthAPIClient: @unchecked Sendable {
     }
 
     enum ReadVariant: CaseIterable {
-        case reconcileRange
         case listRange
+        /// Alles ab Start, neueste zuerst: nur wenn der Datentyp kein Ende erlaubt.
         case listFrom
+        case reconcileRange
     }
 
     /// Zeitformat des Filterwerts — je Datentyp unterschiedlich.
@@ -108,12 +109,13 @@ public final class HealthAPIClient: @unchecked Sendable {
             endValue = Self.filterFormatter.string(from: end)
         case .civilDate:
             startValue = DayKey.string(from: start)
-            endValue = DayKey.string(from: end)
+            endValue = DayKey.addDays(DayKey.string(from: end), 1) // Ende ist ausschließlich
         case .civilDateTime:
             startValue = Self.civilDateTimeFormatter.string(from: start)
             endValue = Self.civilDateTimeFormatter.string(from: end)
         }
-        let rangeFilter = "\(fieldPath) >= \"\(startValue)\" AND \(fieldPath) <= \"\(endValue)\""
+        // Die API kennt nur >= und <. Mit <= antwortet sie mit 400.
+        let rangeFilter = "\(fieldPath) >= \"\(startValue)\" AND \(fieldPath) < \"\(endValue)\""
         let fromFilter = "\(fieldPath) >= \"\(startValue)\""
 
         let variants: [ReadVariant]
@@ -142,6 +144,50 @@ public final class HealthAPIClient: @unchecked Sendable {
         throw APIError.allVariantsFailed(lastError.map { "\($0.localizedDescription)" } ?? "unbekannt")
     }
 
+    private static let maximumPages = 60
+
+    // MARK: - Minutenpuls als Rollup
+
+    /// Längster Zeitraum je Anfrage: 6 Tage × 1440 Minuten passen auf eine Seite.
+    public static let rollupDays = 6
+
+    /// Mittlerer Puls je Minute, von Google gerechnet: eine Anfrage statt rund
+    /// neun Seiten Sekundenwerten je Tag. nil, wenn die Antwort nicht lesbar ist;
+    /// dann gelten die Einzelwerte.
+    public func fetchHeartRateMinutes(start: Date, end: Date) async throws -> [HRSample]? {
+        var samples: [HRSample] = []
+        var pageToken: String?
+        var received = 0
+        var pages = 0
+        repeat {
+            var body: [String: Any] = [
+                "range": [
+                    "startTime": Self.filterFormatter.string(from: start),
+                    "endTime": Self.filterFormatter.string(from: end),
+                ],
+                "windowSize": "60s",
+                "pageSize": 10_000,
+            ]
+            if let pageToken { body["pageToken"] = pageToken }
+            let json = try await getJSON(path: "/users/me/dataTypes/heart-rate/dataPoints:rollUp", query: [], body: body)
+            let points = (json["rollupDataPoints"] as? [[String: Any]]) ?? []
+            received += points.count
+            samples += points.compactMap(Self.parseHeartRateMinute)
+            pageToken = (json["nextPageToken"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+            pages += 1
+        } while pageToken != nil && pages < Self.maximumPages
+        guard pageToken == nil, received == 0 || !samples.isEmpty else { return nil }
+        return samples.filter { $0.t >= start && $0.t < end }.sorted { $0.t < $1.t }
+    }
+
+    public static func parseHeartRateMinute(_ point: [String: Any]) -> HRSample? {
+        guard let time = JSONExtract.date(from: point["startTime"]) ?? JSONExtract.firstDate(in: point, keys: ["startTime"]),
+              let bpm = JSONExtract.firstDouble(in: point["heartRate"] ?? point, keys: [
+                  "beatsPerMinuteAvg", "beatsPerMinuteAverage", "averageBeatsPerMinute", "avgBeatsPerMinute", "bpmAvg", "average", "avg",
+              ]), bpm.isFinite, bpm > 0 else { return nil }
+        return HRSample(t: Date(timeIntervalSince1970: (time.timeIntervalSince1970 / 60).rounded(.down) * 60), bpm: bpm)
+    }
+
     private func fetchPaginated(type: String, filter: String, reconcile: Bool) async throws -> [[String: Any]] {
         var results: [[String: Any]] = []
         var pageToken: String?
@@ -163,7 +209,9 @@ public final class HealthAPIClient: @unchecked Sendable {
             results.append(contentsOf: points)
             pageToken = json["nextPageToken"] as? String
             pages += 1
-        } while pageToken != nil && pages < 60
+        } while pageToken != nil && pages < Self.maximumPages
+        // Ein abgeschnittenes Ergebnis darf nicht als vollständig durchgehen.
+        guard pageToken == nil else { throw APIError.badResponse("Mehr als \(Self.maximumPages) Seiten für \(type)") }
 
         return results
     }
@@ -374,7 +422,7 @@ public final class HealthAPIClient: @unchecked Sendable {
 
     // MARK: - HTTP
 
-    private func getJSON(path: String, query: [URLQueryItem]) async throws -> [String: Any] {
+    private func getJSON(path: String, query: [URLQueryItem], body: [String: Any]? = nil) async throws -> [String: Any] {
         guard var components = URLComponents(url: Self.baseURL.appendingPathComponent(path), resolvingAgainstBaseURL: false) else {
             throw APIError.badResponse("Ungültiger Pfad")
         }
@@ -393,7 +441,11 @@ public final class HealthAPIClient: @unchecked Sendable {
             await throttle()
             let token = try await auth.validAccessToken(config: config)
             var request = URLRequest(url: url)
-            request.httpMethod = "GET"
+            request.httpMethod = body == nil ? "GET" : "POST"
+            if let body {
+                request.httpBody = try JSONSerialization.data(withJSONObject: body)
+                request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            }
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
             request.setValue("application/json", forHTTPHeaderField: "Accept")
 

@@ -126,16 +126,13 @@ struct SettingsView: View {
                 LabeledContent(model.loc("Letzter Sync", "Last sync"), value: Fmt.relative(lastSync))
             }
 
-            Picker(model.loc("Zeitraum (Backfill)", "Range (backfill)"), selection: $model.daysBack) {
-                Text(model.loc("30 Tage", "30 days")).tag(30)
-                Text(model.loc("60 Tage", "60 days")).tag(60)
-                Text(model.loc("90 Tage", "90 days")).tag(90)
-                Text(model.loc("180 Tage", "180 days")).tag(180)
-            }
-            Picker(model.loc("Intraday-Herzfrequenz", "Intraday heart rate"), selection: $model.hrDaysBack) {
-                Text(model.loc("7 Tage", "7 days")).tag(7)
-                Text(model.loc("14 Tage", "14 days")).tag(14)
-                Text(model.loc("28 Tage", "28 days")).tag(28)
+            NavigationLink {
+                HistoryView()
+            } label: {
+                LabeledContent(model.loc("Verlauf", "History")) {
+                    Text(model.loadingHistory ? model.loc("Lädt …", "Loading …")
+                        : model.historyComplete ? model.loc("Vollständig", "Complete") : model.loc("Noch nicht vollständig", "Not complete yet"))
+                }
             }
 
             NavigationLink(model.loc("Sync-Protokoll", "Sync log")) {
@@ -327,6 +324,61 @@ struct SettingsView: View {
                 .font(.footnote)
                 .foregroundStyle(Theme.textSecondary)
         }
+    }
+}
+
+// MARK: - Verlauf
+
+/// Wie weit die Daten bei Google wirklich zurückreichen.
+struct HistoryView: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        List {
+            Group {
+                Section {
+                    ForEach(model.historyReach, id: \.name) { row in
+                        LabeledContent(row.name) {
+                            VStack(alignment: .trailing, spacing: 2) {
+                                Text(model.loc("seit \(Fmt.dayMonthYear(row.since))", "since \(Fmt.dayMonthYear(row.since))"))
+                                Text(model.loc("\(row.days) Tage", "\(row.days) days")).font(.caption)
+                            }
+                        }
+                    }
+                } header: {
+                    Text(model.loc("Vorhandene Daten", "Available data"))
+                } footer: {
+                    Text(model.loc(
+                        "Stress, Body Battery und Belastung brauchen Puls je Minute und einen Ruhepuls. Trainingsbereitschaft und Recovery brauchen dazu Nächte mit der Uhr. Davor lässt sich nichts nachrechnen.",
+                        "Stress, Body Battery and load need heart rate by the minute and a resting heart rate. Training Readiness and recovery also need nights with the watch. Nothing can be calculated before that."
+                    ))
+                }
+                Section {
+                    Button {
+                        Task { await model.reloadHistory() }
+                    } label: {
+                        HStack {
+                            Text(model.syncing ? model.syncMessage : model.loc("Ganzen Verlauf neu laden", "Reload full history"))
+                            Spacer()
+                            if model.syncing { ProgressView() }
+                        }
+                    }
+                    .disabled(!model.isConnected || model.syncing)
+                    if model.loadingHistory {
+                        ProgressView(value: model.syncFraction).tint(Theme.teal)
+                    }
+                } footer: {
+                    Text(model.loc(
+                        "Pulse fragt Google rückwärts ab, bis ein ganzes Jahr leer ist. Lass die App dabei offen; nach einer Unterbrechung geht es beim nächsten Sync weiter.",
+                        "Pulse asks Google backwards until a whole year is empty. Keep the app open meanwhile; after an interruption the next sync continues."
+                    ))
+                }
+            }
+            .themedRows()
+        }
+        .themedList()
+        .navigationTitle(model.loc("Verlauf", "History"))
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 

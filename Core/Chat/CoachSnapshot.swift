@@ -114,7 +114,7 @@ public struct CoachSnapshot: Sendable {
         return !record.hrSamples.isEmpty || !record.workouts.isEmpty || record.steps != nil
     }
 
-    /// Pulswerte werden nur 28 Tage behalten. Danach ist Strain aus Workouts
+    /// Ohne Minutenpuls ist Strain aus Workouts
     /// und Schritten geschätzt und nicht mit gemessenen Tagen vergleichbar.
     public func strainIsEstimated(_ key: String) -> Bool {
         hasActivity(key) && days[key]?.hrSamples.isEmpty == true
