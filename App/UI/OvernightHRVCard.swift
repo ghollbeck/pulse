@@ -72,13 +72,6 @@ private struct OvernightHRVReading: View {
 
 // MARK: - Diagramm
 
-private struct OvernightHRVBand: Identifiable {
-    let id: Int
-    let stage: SleepStage
-    let start: Date
-    let end: Date
-}
-
 private struct OvernightHRVChart: View {
     @Environment(AppModel.self) private var model
 
@@ -87,219 +80,111 @@ private struct OvernightHRVChart: View {
     let nightly: Double?
     let sleep: SleepSession?
 
-    @State private var selectedTime: Date?
-
-    private var points: [SeriesPoint] {
-        IntradaySeries.points(samples.map { (t: $0.t, value: $0.rmssd) }, maxGap: 11 * 60)
-    }
-
-    /// Hauptschlaf, erweitert um alle Messwerte; nie mit Breite null.
-    private var xDomain: ClosedRange<Date> {
-        var dates = samples.map(\.t)
-        if let sleep {
-            dates.append(sleep.start)
-            dates.append(sleep.end)
-        }
-        let lower = dates.min() ?? Date()
-        let upper = dates.max() ?? lower
-        guard upper.timeIntervalSince(lower) >= 60 else {
-            return lower.addingTimeInterval(-15 * 60)...upper.addingTimeInterval(15 * 60)
-        }
-        return lower...upper
-    }
-
-    private var yDomain: ClosedRange<Double> {
-        let lowest = min(summary.min, nightly ?? summary.min)
-        let highest = max(summary.max, nightly ?? summary.max)
-        return max(0, lowest - 8)...(highest + 10)
-    }
-
-    private var bands: [OvernightHRVBand] {
-        let domain = xDomain
-        return (sleep?.stages ?? []).enumerated().compactMap { index, span in
-            let start = max(span.start, domain.lowerBound)
-            let end = min(span.end, domain.upperBound)
-            guard span.stage != .unknown, end > start else { return nil }
-            return OvernightHRVBand(id: index, stage: span.stage, start: start, end: end)
-        }
-    }
-
-    private func stage(at time: Date) -> SleepStage? {
-        sleep?.stages.first { $0.start <= time && time < $0.end }?.stage
-    }
+    @State private var viewport: ZoomViewport?
 
     var body: some View {
-        let points = self.points
-        let bands = self.bands
-        let selected = selectedTime.flatMap {
-            IntradaySeries.nearest(points, to: $0, within: 5 * 60)
-        }
-
         VStack(alignment: .leading, spacing: 14) {
-            VStack(alignment: .leading, spacing: 6) {
-                reading(selected)
-                chart(points: points, bands: bands, selected: selected)
-                legend(bands)
-                    .padding(.top, 2)
+            VStack(alignment: .leading, spacing: 8) {
+                if let viewport {
+                    ZoomChart(
+                        content: content,
+                        viewport: viewport,
+                        height: 200,
+                        accessibilityName: model.loc("HRV-Verlauf über die Nacht", "HRV through the night")
+                    )
+                }
+                legend
             }
 
             HStack(alignment: .top) {
                 StatCell(label: "Min", value: ms(summary.min))
-                StatCell(label: model.loc("Mittel", "Average"), value: ms(summary.mean), color: Theme.teal)
+                StatCell(label: model.loc("Nachtmittel", "Nightly avg"), value: ms(nightly ?? summary.mean), color: Theme.teal)
                 StatCell(label: "Max", value: ms(summary.max))
-                StatCell(label: model.loc("Messwerte", "Readings"), value: "\(summary.count)")
+                StatCell(label: model.loc("Verlauf", "Trend"), value: drift)
             }
 
             Text(model.loc(
-                "Ein RMSSD-Wert pro 5 Minuten Schlaf. Lücken sind Zeitfenster mit zu viel Bewegung.",
-                "One RMSSD value per 5 minutes of sleep. Gaps are windows with too much movement."
+                "Kräftige Linie: geglätteter Verlauf aus den Messwerten rundherum. Zart dahinter: ein RMSSD-Wert pro 5 Minuten Schlaf. Lücken sind Zeitfenster mit zu viel Bewegung.",
+                "Bold line: smoothed curve from the surrounding readings. Faint behind it: one RMSSD value per 5 minutes of sleep. Gaps are windows with too much movement."
             ))
             .font(.caption)
             .foregroundStyle(Theme.textSecondary)
             .fixedSize(horizontal: false, vertical: true)
         }
+        .onAppear { if viewport == nil { place() } }
+        .onChange(of: samples) { place() }
     }
 
-    // MARK: Ablesung
-
-    @ViewBuilder
-    private func reading(_ selected: SeriesPoint?) -> some View {
-        if let selected {
-            OvernightHRVReading(value: selected.value, detail: detail(for: selected))
-        } else if let selectedTime {
-            OvernightHRVReading(
-                value: nil,
-                detail: model.loc("Keine Messung", "No reading") + " · " + clock(selectedTime)
-            )
-        } else {
-            OvernightHRVReading(
-                value: nightly ?? summary.mean,
-                detail: model.loc("Nachtmittel", "nightly average")
-            )
+    private func place() {
+        var times = samples.map(\.t.timeIntervalSinceReferenceDate)
+        if let sleep {
+            times.append(sleep.start.timeIntervalSinceReferenceDate)
+            times.append(sleep.end.timeIntervalSinceReferenceDate)
         }
+        guard let first = times.min(), let last = times.max() else { return }
+        let start = first - 600
+        let end = max(last + 600, start + ChartMath.hour)
+        viewport = ZoomViewport(span: end - start, bounds: start...end, spans: min(ChartMath.hour, end - start)...(end - start))
     }
 
-    private func detail(for point: SeriesPoint) -> String {
-        guard let stage = stage(at: point.t), stage != .unknown else { return clock(point.t) }
-        return clock(point.t) + " · " + Theme.stageName(stage)
+    private var readings: [(t: Double, value: Double)] {
+        samples.map { (t: $0.t.timeIntervalSinceReferenceDate, value: $0.rmssd) }
     }
 
-    private func clock(_ date: Date) -> String {
-        Fmt.clock(date) + model.loc(" Uhr", "")
+    private var content: ZoomChartContent {
+        let format: (Double) -> String = { "\(Int($0.rounded())) ms" }
+        let smooth = Smoothing.loess(readings)
+        var raw = ZoomSeries(
+            id: "raw", name: model.loc("Messwerte", "Readings"), color: Theme.teal,
+            style: .line(area: false),
+            lods: [ChartLOD(unit: .sample, maxSpan: .infinity, points: ChartBuilder.raw(readings, maxGap: 11 * 60))],
+            format: format
+        )
+        var series = [raw]
+        if !smooth.isEmpty {
+            raw.opacity = 0.4
+            raw.lineWidth = 1
+            raw.showsInReadout = false
+            var curve = ZoomSeries(
+                id: "smooth", name: "HRV", color: Theme.teal,
+                lods: [ChartLOD(unit: .hours, maxSpan: .infinity, points: smooth)],
+                format: format
+            )
+            curve.lineWidth = 3
+            series = [raw, curve]
+        }
+        let spans = (sleep?.stages ?? [])
+            .filter { $0.stage != .unknown && $0.end > $0.start }
+            .map { ZoomSpan(x0: $0.start.timeIntervalSinceReferenceDate, x1: $0.end.timeIntervalSinceReferenceDate, stage: $0.stage) }
+        return ZoomChartContent(
+            series: series,
+            domain: .fitted(minimum: 20, floor: 0),
+            axisFormat: { "\(Int($0.rounded()))" },
+            spans: spans,
+            spanLimit: .infinity
+        )
+    }
+
+    /// Anfang gegen Ende der geglätteten Kurve: Steigende HRV heißt, der
+    /// Körper hat sich im Lauf der Nacht erholt.
+    private var drift: String {
+        let curve = Smoothing.loess(readings).map(\.mean)
+        guard curve.count >= 12 else { return "–" }
+        let part = curve.count / 4
+        let change = Stats.mean(Array(curve.suffix(part))) - Stats.mean(Array(curve.prefix(part)))
+        return String(format: "%+.0f ms", change)
     }
 
     private func ms(_ value: Double) -> String {
         "\(Int(value.rounded())) ms"
     }
 
-    // MARK: Chart
-
-    private func chart(points: [SeriesPoint], bands: [OvernightHRVBand], selected: SeriesPoint?) -> some View {
-        let yRange = yDomain
-
-        return Chart {
-            bandMarks(bands, yRange: yRange)
-            averageMark
-            curveMarks(points)
-            selectionMarks(selected)
-        }
-        .chartXScale(domain: xDomain)
-        .chartYScale(domain: yRange)
-        .chartXSelection(value: $selectedTime)
-        .chartXAxis {
-            AxisMarks(values: .automatic(desiredCount: 5)) { value in
-                AxisGridLine().foregroundStyle(Theme.stroke)
-                AxisValueLabel {
-                    if let date = value.as(Date.self) {
-                        Text(Fmt.clock(date))
-                            .foregroundStyle(Theme.textSecondary)
-                    }
-                }
-            }
-        }
-        .chartYAxis { defaultYAxis() }
-        .frame(height: 190)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(model.loc("HRV-Verlauf über die Nacht", "HRV through the night"))
-        .accessibilityValue(accessibilitySummary)
-    }
-
-    @ChartContentBuilder
-    private func bandMarks(_ bands: [OvernightHRVBand], yRange: ClosedRange<Double>) -> some ChartContent {
-        ForEach(bands) { band in
-            RectangleMark(
-                xStart: .value("Beginn", band.start),
-                xEnd: .value("Ende", band.end),
-                yStart: .value("unten", yRange.lowerBound),
-                yEnd: .value("oben", yRange.upperBound)
-            )
-            .foregroundStyle(Theme.stageColor(band.stage).opacity(0.13))
-        }
-    }
-
-    @ChartContentBuilder
-    private var averageMark: some ChartContent {
-        if let nightly {
-            RuleMark(y: .value("Nachtmittel", nightly))
-                .foregroundStyle(Theme.textPrimary.opacity(0.5))
-                .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
-        }
-    }
-
-    @ChartContentBuilder
-    private func curveMarks(_ points: [SeriesPoint]) -> some ChartContent {
-        ForEach(points) { point in
-            LineMark(
-                x: .value("Zeit", point.t),
-                y: .value("HRV", point.value),
-                series: .value("Abschnitt", point.segment)
-            )
-            .foregroundStyle(Theme.teal)
-            .interpolationMethod(.linear)
-            .lineStyle(StrokeStyle(lineWidth: 1.4))
-        }
-        ForEach(points) { point in
-            PointMark(
-                x: .value("Zeit", point.t),
-                y: .value("HRV", point.value)
-            )
-            .foregroundStyle(Theme.teal)
-            .symbolSize(12)
-        }
-    }
-
-    @ChartContentBuilder
-    private func selectionMarks(_ selected: SeriesPoint?) -> some ChartContent {
-        if let selected {
-            RuleMark(x: .value("Zeit", selected.t))
-                .foregroundStyle(Theme.textSecondary.opacity(0.45))
-                .lineStyle(StrokeStyle(lineWidth: 1))
-            PointMark(
-                x: .value("Zeit", selected.t),
-                y: .value("HRV", selected.value)
-            )
-            .foregroundStyle(Theme.teal)
-            .symbolSize(70)
-        }
-    }
-
-    private var accessibilitySummary: String {
-        let average = Int((nightly ?? summary.mean).rounded())
-        let lowest = Int(summary.min.rounded())
-        let highest = Int(summary.max.rounded())
-        return model.loc(
-            "Nachtmittel \(average) Millisekunden, Minimum \(lowest), Maximum \(highest), \(summary.count) Messwerte",
-            "Nightly average \(average) milliseconds, minimum \(lowest), maximum \(highest), \(summary.count) readings"
-        )
-    }
-
     // MARK: Legende
 
     @ViewBuilder
-    private func legend(_ bands: [OvernightHRVBand]) -> some View {
-        let present = Set(bands.map(\.stage))
+    private var legend: some View {
+        let present = Set((sleep?.stages ?? []).map(\.stage))
         let stages = [SleepStage.awake, .rem, .light, .deep].filter { present.contains($0) }
-
         HStack(spacing: 10) {
             ForEach(stages, id: \.self) { stage in
                 HStack(spacing: 4) {
@@ -307,15 +192,6 @@ private struct OvernightHRVChart: View {
                         .fill(Theme.stageColor(stage).opacity(0.45))
                         .frame(width: 9, height: 9)
                     Text(Theme.stageName(stage))
-                }
-            }
-            if nightly != nil {
-                HStack(spacing: 4) {
-                    HStack(spacing: 2) {
-                        Capsule().frame(width: 5, height: 1.5)
-                        Capsule().frame(width: 5, height: 1.5)
-                    }
-                    Text(model.loc("Nachtmittel", "Nightly avg"))
                 }
             }
         }

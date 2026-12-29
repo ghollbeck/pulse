@@ -175,6 +175,8 @@ final class AppModel {
     let store: MetricsStore
     let journal: JournalStore
     let auth = GoogleAuth()
+    /// Zählt jede Neuberechnung; daran erkennen Diagramme neue Daten.
+    private(set) var chartRevision = 0
     private(set) var strainResults: [String: StrainResult] = [:]
     private(set) var sleepAnalyses: [String: SleepAnalysis] = [:]
     private(set) var recoveryResults: [String: RecoveryResult] = [:]
@@ -247,7 +249,7 @@ final class AppModel {
 
         // Demo-Daten älterer Versionen enthalten noch keinen HRV-Verlauf.
         if demoMode, !store.days.values.contains(where: { $0.hrvSamples != nil }) {
-            store.replaceAll(DemoData.generate(daysBack: 120, seed: 42))
+            store.replaceAll(Self.demoDays())
             store.save()
         }
 
@@ -481,6 +483,9 @@ final class AppModel {
             selectedDayKey = last
         }
 
+        chartRevision += 1
+        CalendarModel.shared.dataChanged(days: store.days, demo: demoMode)
+
         // Tages-Snapshot für die Widgets aktualisieren.
         let today = DayKey.today()
         let todayRecovery = recoveryResults[today]
@@ -503,11 +508,16 @@ final class AppModel {
         return Stats.percentile(bpms, 0.975)
     }
 
+    /// Beispieldaten mit Terminen, die den Puls sichtbar bewegen.
+    private static func demoDays() -> [String: DayRecord] {
+        DemoCalendar.applyPulse(to: DemoData.generate(daysBack: 120, seed: 42), daysBack: 28)
+    }
+
     // MARK: - Aktionen
 
     func startDemo() {
         keepPulseForTracks() // echte Daten werden gleich ersetzt
-        store.replaceAll(DemoData.generate(daysBack: 120, seed: 42))
+        store.replaceAll(Self.demoDays())
         store.save()
         demoMode = true
         onboarded = true
@@ -637,6 +647,7 @@ final class AppModel {
 
         rescheduleRoutineNotifications()
         maybeShowJournalPrompt()
+        await CalendarModel.shared.refresh(clientID: clientID)
     }
 
     func disconnect() {
@@ -650,6 +661,7 @@ final class AppModel {
     func resetAll() {
         LocationTracker.shared.disable()
         LocationTracker.shared.deleteAllTracks()
+        CalendarModel.shared.disconnect()
         resetMetrics()
     }
 

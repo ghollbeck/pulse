@@ -2,6 +2,7 @@ import SwiftUI
 
 struct HealthMonitorView: View {
     @Environment(AppModel.self) private var model
+    @State private var viewport: ZoomViewport?
 
     var body: some View {
         NavigationStack {
@@ -15,6 +16,7 @@ struct HealthMonitorView: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
 
                         if model.hasData {
+                            if let viewport { ZoomLevelPicker(viewport: viewport) }
                             ForEach(model.healthStatuses, id: \.kind) { status in
                                 metricCard(status)
                             }
@@ -27,6 +29,9 @@ struct HealthMonitorView: View {
                 }
             }
             .navigationTitle(model.loc("Gesundheit", "Health"))
+            .onAppear {
+                if viewport == nil { viewport = ZoomViewport(days: 30, firstKey: model.availableKeys.first) }
+            }
         }
     }
 
@@ -64,23 +69,22 @@ struct HealthMonitorView: View {
                         .foregroundStyle(Theme.textSecondary)
                 }
 
-                let points = trendPoints(model.trend(30) { record in
-                    metricValue(status.kind, record)
-                })
-                if points.count >= 2 {
-                    Sparkline(points: points, color: Theme.bandColor(status.state))
+                if let viewport {
+                    MetricChart(metric: status.kind.chartMetric, viewport: viewport, height: 130, showsEvents: false)
                 }
             }
         }
     }
+}
 
-    private func metricValue(_ kind: HealthMetricKind, _ record: DayRecord) -> Double? {
-        switch kind {
-        case .restingHR: return record.restingHR
-        case .hrv: return record.hrvRmssd
-        case .respiratoryRate: return record.respiratoryRate
-        case .spo2: return record.spo2Avg
-        case .bodyTemp: return record.bodyTemp
+private extension HealthMetricKind {
+    var chartMetric: ChartMetric {
+        switch self {
+        case .restingHR: return .restingHR
+        case .hrv: return .hrv
+        case .respiratoryRate: return .respiration
+        case .spo2: return .spo2
+        case .bodyTemp: return .skinTemperature
         }
     }
 }

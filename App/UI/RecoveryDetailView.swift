@@ -12,8 +12,8 @@ struct RecoveryDetailView: View {
                         heroCard(recovery)
                         componentsCard(recovery)
                         OvernightHRVCard()
-                        hrvCard(recovery)
-                        rhrCard(recovery)
+                        hrvCard
+                        rhrCard
                     } else {
                         EmptyDataHint(text: model.loc("Keine Recovery-Daten für diesen Tag.", "No recovery data for this day."))
                     }
@@ -111,40 +111,11 @@ struct RecoveryDetailView: View {
         return Theme.red
     }
 
-    private func hrvCard(_ recovery: RecoveryResult) -> some View {
-        SectionCard(model.loc("HRV – letzte 30 Tage", "HRV – last 30 days")) {
-            let points = trendPoints(model.trend(30) { $0.hrvRmssd })
-            if points.count >= 2 {
-                BaselineLineChart(
-                    points: points,
-                    baseline: recovery.hrvBaseline,
-                    color: Theme.teal,
-                    isLogBaseline: true
-                )
-                Text(model.loc("Band = persönliche Baseline ± 1 SD. Höher als das Band ist gut, darunter deutet auf Belastung hin.", "Band = personal baseline ± 1 SD. Above the band is good, below suggests strain."))
-                    .font(.caption2)
-                    .foregroundStyle(Theme.textSecondary)
-            } else {
-                EmptyDataHint(text: model.loc("Noch zu wenige HRV-Nächte.", "Not enough HRV nights yet."))
-            }
-        }
+    private var hrvCard: some View {
+        MetricChartCard(title: "HRV", metric: .hrv, days: 30, endingAt: model.selectedDayKey, note: model.loc("Band = persönliche Baseline ± 1 SD. Höher als das Band ist gut, darunter deutet auf Belastung hin.", "Band = personal baseline ± 1 SD. Above the band is good, below suggests strain."))
     }
 
-    private func rhrCard(_ recovery: RecoveryResult) -> some View {
-        SectionCard(model.loc("Ruhepuls – letzte 30 Tage", "Resting HR – last 30 days")) {
-            let points = trendPoints(model.trend(30) { $0.restingHR })
-            if points.count >= 2 {
-                BaselineLineChart(
-                    points: points,
-                    baseline: recovery.rhrBaseline,
-                    color: Theme.red
-                )
-                Text(model.loc("Ein erhöhter Ruhepuls gegenüber der Baseline ist ein frühes Zeichen für Stress, Krankheit oder unvollständige Erholung.", "A resting heart rate above your baseline is an early sign of stress, illness or incomplete recovery."))
-                    .font(.caption2)
-                    .foregroundStyle(Theme.textSecondary)
-            } else {
-                EmptyDataHint(text: model.loc("Noch zu wenige Ruhepuls-Werte.", "Not enough resting HR values yet."))
-            }
-        }
+    private var rhrCard: some View {
+        MetricChartCard(title: model.loc("Ruhepuls", "Resting HR"), metric: .restingHR, days: 30, endingAt: model.selectedDayKey, note: model.loc("Ein erhöhter Ruhepuls gegenüber der Baseline ist ein frühes Zeichen für Stress, Krankheit oder unvollständige Erholung.", "A resting heart rate above your baseline is an early sign of stress, illness or incomplete recovery."))
     }
 }

@@ -138,30 +138,6 @@ struct SleepDetailView: View {
     }
 
     private var trendCard: some View {
-        SectionCard(model.loc("Letzte 14 Nächte", "Last 14 nights")) {
-            let slept = trendPoints(model.trend(14) { record in
-                model.sleep(for: record.date)?.hasData == true ? model.sleep(for: record.date)?.sleptMinutes : nil
-            })
-            let need = trendPoints(model.trend(14) { record in
-                model.sleep(for: record.date)?.needMinutes
-            })
-            if slept.count >= 2 {
-                SleepTrendChart(slept: slept, need: need)
-                HStack(spacing: 14) {
-                    HStack(spacing: 5) {
-                        RoundedRectangle(cornerRadius: 2).fill(Theme.sleepPurple).frame(width: 10, height: 10)
-                        Text(model.loc("Geschlafen", "Slept"))
-                    }
-                    HStack(spacing: 5) {
-                        Capsule().fill(Theme.textPrimary.opacity(0.7)).frame(width: 12, height: 2)
-                        Text(model.loc("Bedarf", "Need"))
-                    }
-                }
-                .font(.caption2)
-                .foregroundStyle(Theme.textSecondary)
-            } else {
-                EmptyDataHint(text: model.loc("Noch zu wenige Nächte für den Trend.", "Not enough nights for a trend yet."))
-            }
-        }
+        MetricChartCard(title: model.loc("Schlaf-Verlauf", "Sleep over time"), metric: .sleep, days: 14, endingAt: model.selectedDayKey, note: model.loc("Zoome auf eine Nacht, um die Schlafphasen zu sehen.", "Zoom in on a night to see its sleep stages."))
     }
 }

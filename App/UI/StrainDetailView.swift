@@ -212,15 +212,6 @@ struct StrainDetailView: View {
     }
 
     private var trendCard: some View {
-        SectionCard(model.loc("Strain – letzte 14 Tage", "Strain – last 14 days")) {
-            let points = trendPoints(model.trend(14) { record in
-                model.strain(for: record.date)?.strain
-            })
-            if points.count >= 2 {
-                StrainLineChart(points: points)
-            } else {
-                EmptyDataHint(text: model.loc("Noch zu wenige Tage für den Trend.", "Not enough days for a trend yet."))
-            }
-        }
+        MetricChartCard(title: model.loc("Strain-Verlauf", "Strain over time"), metric: .strain, days: 14, endingAt: model.selectedDayKey)
     }
 }

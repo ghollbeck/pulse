@@ -19,6 +19,7 @@ struct SettingsView: View {
                     connectionSection
                     syncSection
                     notificationsSection
+                    CalendarSettingsSection()
                     locationSection
                     ProfileFields(model: model)
                     calculationSection(model: $model)

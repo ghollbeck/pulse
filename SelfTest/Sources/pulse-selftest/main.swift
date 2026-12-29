@@ -1117,6 +1117,9 @@ let historyCheck = reloaded.history(before: sortedKeys.last!, days: 30)
 check(historyCheck.count == 30, "history(before:) liefert 30 Tage")
 try? FileManager.default.removeItem(at: tempDir)
 
+runChartTests()
+runCalendarTests()
+
 // MARK: Ergebnis
 
 print("")

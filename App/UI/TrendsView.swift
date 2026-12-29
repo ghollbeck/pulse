@@ -1,41 +1,78 @@
 import SwiftUI
 
+/// Alle Diagramme teilen sich ein Zeitfenster: Zoomt man eines, zoomen alle.
 struct TrendsView: View {
     @Environment(AppModel.self) private var model
-    @State private var range = 30
+    @State private var viewport: ZoomViewport?
 
-    private var today: String { DayKey.today() }
+    private static let metrics: [ChartMetric] = [
+        .recoveryStrain, .heartRate, .hrv, .sleep, .restingHR, .steps, .respiration, .spo2,
+    ]
 
     var body: some View {
+        @Bindable var calendar = CalendarModel.shared
         NavigationStack {
             ZStack {
                 Theme.bg.ignoresSafeArea()
-                ScrollView {
-                    VStack(spacing: 14) {
-                        Picker("Zeitraum", selection: $range) {
-                            Text(model.loc("7 Tage", "7 days")).tag(7)
-                            Text(model.loc("30 Tage", "30 days")).tag(30)
-                            Text(model.loc("90 Tage", "90 days")).tag(90)
-                        }
-                        .pickerStyle(.segmented)
-
-                        if model.hasData {
-                            summaryCard
-                            recoveryStrainCard
-                            sleepCard
-                            hrvCard
-                            rhrCard
-                            journalInsightsCard
-                        } else {
-                            EmptyDataHint(text: model.loc("Keine Daten vorhanden.", "No data available."))
+                if model.hasData, let viewport {
+                    VStack(spacing: 0) {
+                        ZoomLevelPicker(viewport: viewport)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 8)
+                        ScrollView {
+                            LazyVStack(spacing: 14) {
+                                ForEach(Self.metrics) { metric in
+                                    let content = ChartContentCache.shared.content(metric, model: model)
+                                    if !content.isEmpty {
+                                        SectionCard(metric.title(model.language)) {
+                                            MetricChart(metric: metric, viewport: viewport)
+                                        }
+                                    }
+                                }
+                                EventImpactCard()
+                                journalInsightsCard
+                                Text(model.loc(
+                                    "Zwei Finger zoomen, ein Finger schiebt, Halten liest ab. Punkte über den Diagrammen sind Termine: antippen für Details.",
+                                    "Pinch to zoom, drag to move, hold to read values. Dots above the charts are events: tap one for details."
+                                ))
+                                .font(.caption2)
+                                .foregroundStyle(Theme.textSecondary)
+                                .multilineTextAlignment(.center)
+                                .padding(.horizontal, 24)
+                            }
+                            .padding(.horizontal, 16)
+                            .padding(.bottom, 24)
                         }
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 24)
+                } else {
+                    EmptyDataHint(text: model.loc("Keine Daten vorhanden.", "No data available."))
+                        .padding(16)
                 }
             }
             .navigationTitle("Trends")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                if calendar.hasEvents {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button {
+                            withAnimation(.snappy) { calendar.showsOnCharts.toggle() }
+                        } label: {
+                            Image(systemName: calendar.showsOnCharts ? "calendar.circle.fill" : "calendar.circle")
+                        }
+                        .accessibilityLabel(calendar.showsOnCharts
+                            ? model.loc("Termine ausblenden", "Hide events")
+                            : model.loc("Termine zeigen", "Show events"))
+                    }
+                }
+            }
+            .onAppear(perform: prepare)
+            .onChange(of: model.chartRevision) { prepare() }
         }
+    }
+
+    private func prepare() {
+        let bounds = ZoomViewport.bounds(from: model.availableKeys.first)
+        if let viewport { viewport.setBounds(bounds) } else { viewport = ZoomViewport(span: 30 * ChartMath.day, bounds: bounds) }
     }
 
     private var journalInsightsCard: some View {
@@ -96,179 +133,6 @@ struct TrendsView: View {
                 total: Double(JournalEngine.assessmentMinRecoveryDays)
             )
             .tint(Theme.teal)
-        }
-    }
-
-    // MARK: - Datenreihen
-
-    /// Ab 90 Tagen werden alle Charts auf Wochenmittel aggregiert —
-    /// 90 Tagesbalken auf Handybreite sind nicht lesbar.
-    private var isWeekly: Bool { range >= 90 }
-
-    private func adaptive(_ raw: [(key: String, value: Double)]) -> [TrendPoint] {
-        trendPoints(isWeekly ? TrendMath.weeklyMean(raw) : raw)
-    }
-
-    private var rawRecovery: [(key: String, value: Double)] {
-        model.trend(range, endingAt: today) { record in
-            model.recovery(for: record.date).map { Double($0.score) }
-        }
-    }
-
-    private var rawStrain: [(key: String, value: Double)] {
-        model.trend(range, endingAt: today) { record in
-            model.strain(for: record.date)?.strain
-        }
-    }
-
-    private var rawSleep: [(key: String, value: Double)] {
-        model.trend(range, endingAt: today) { record in
-            let analysis = model.sleep(for: record.date)
-            return (analysis?.hasData == true) ? analysis?.sleptMinutes : nil
-        }
-    }
-
-    private var rawHrv: [(key: String, value: Double)] {
-        model.trend(range, endingAt: today) { $0.hrvRmssd }
-    }
-
-    private var recoveryPoints: [TrendPoint] { adaptive(rawRecovery) }
-    private var strainPoints: [TrendPoint] { adaptive(rawStrain) }
-    private var sleepPoints: [TrendPoint] { adaptive(rawSleep) }
-
-    private var needPoints: [TrendPoint] {
-        adaptive(model.trend(range, endingAt: today) { record in
-            model.sleep(for: record.date)?.needMinutes
-        })
-    }
-
-    private var hrvPoints: [TrendPoint] { adaptive(rawHrv) }
-
-    private var rhrPoints: [TrendPoint] {
-        adaptive(model.trend(range, endingAt: today) { $0.restingHR })
-    }
-
-    /// Kleine Fußnote unter Wochen-Charts.
-    @ViewBuilder
-    private var weeklyNote: some View {
-        if isWeekly {
-            Text(model.loc("Ein Punkt = Wochenmittel", "One point = weekly average"))
-                .font(.caption2)
-                .foregroundStyle(Theme.textSecondary.opacity(0.8))
-        }
-    }
-
-    // MARK: - Karten
-
-    private var summaryCard: some View {
-        SectionCard(model.loc("Durchschnitt (\(range) Tage)", "Average (\(range) days)")) {
-            HStack(spacing: 12) {
-                StatCell(
-                    label: "Recovery",
-                    value: average(rawRecovery).map { "\(Int($0.rounded())) %" } ?? "–",
-                    color: average(rawRecovery).map { Theme.recoveryColor(score: Int($0)) } ?? Theme.textPrimary
-                )
-                StatCell(
-                    label: "Strain",
-                    value: average(rawStrain).map { String(format: "%.1f", $0) } ?? "–",
-                    color: Theme.strainBlue
-                )
-                StatCell(
-                    label: model.loc("Schlaf", "Sleep"),
-                    value: average(rawSleep).map { "\(Fmt.hm($0)) h" } ?? "–",
-                    color: Theme.sleepPurple
-                )
-                StatCell(
-                    label: "HRV",
-                    value: average(rawHrv).map { "\(Int($0.rounded())) ms" } ?? "–",
-                    color: Theme.teal
-                )
-            }
-        }
-    }
-
-    private func average(_ pairs: [(key: String, value: Double)]) -> Double? {
-        guard !pairs.isEmpty else { return nil }
-        return pairs.reduce(0) { $0 + $1.value } / Double(pairs.count)
-    }
-
-    private var recoveryStrainCard: some View {
-        SectionCard("Recovery vs. Strain") {
-            if recoveryPoints.count >= 2 {
-                if range == 30 {
-                    // Tageswerte gedimmt, Trend über 7-Tage-Durchschnittslinien.
-                    RecoveryStrainChart(
-                        recovery: recoveryPoints,
-                        strain: trendPoints(TrendMath.movingAverage(rawStrain, window: 7)),
-                        recoveryTrend: trendPoints(TrendMath.movingAverage(rawRecovery, window: 7)),
-                        barOpacity: 0.22,
-                        showStrainSymbols: false,
-                        aggregationNote: model.loc("Linien = 7-Tage-Schnitt", "Lines = 7-day average")
-                    )
-                } else if isWeekly {
-                    RecoveryStrainChart(
-                        recovery: recoveryPoints,
-                        strain: strainPoints,
-                        aggregationNote: model.loc("Wochenmittel", "Weekly average"),
-                        barUnit: .weekOfYear
-                    )
-                } else {
-                    RecoveryStrainChart(recovery: recoveryPoints, strain: strainPoints)
-                }
-                Text(model.loc("Ideal: hohe Recovery an Tagen vor hohem Strain. Dauerhaft hoher Strain bei niedriger Recovery deutet auf Übertraining hin.", "Ideal: high recovery on days before high strain. Persistently high strain with low recovery suggests overtraining."))
-                    .font(.caption2)
-                    .foregroundStyle(Theme.textSecondary)
-            } else {
-                EmptyDataHint(text: model.loc("Noch zu wenige Tage.", "Not enough days yet."))
-            }
-        }
-    }
-
-    private var sleepCard: some View {
-        SectionCard(model.loc("Schlafdauer vs. Bedarf", "Sleep vs. need")) {
-            if sleepPoints.count >= 2 {
-                SleepTrendChart(slept: sleepPoints, need: needPoints, barUnit: isWeekly ? .weekOfYear : .day)
-                weeklyNote
-            } else {
-                EmptyDataHint(text: model.loc("Noch zu wenige Nächte.", "Not enough nights yet."))
-            }
-        }
-    }
-
-    /// Letzter Tages-Key mit Recovery — bei Wochenmitteln zeigt der letzte
-    /// Chart-Punkt auf einen Montag, der selbst keine Recovery haben muss.
-    private var latestRecoveryKey: String {
-        rawRecovery.last?.key ?? today
-    }
-
-    private var hrvCard: some View {
-        SectionCard("HRV") {
-            if hrvPoints.count >= 2 {
-                BaselineLineChart(
-                    points: hrvPoints,
-                    baseline: model.recovery(for: latestRecoveryKey)?.hrvBaseline,
-                    color: Theme.teal,
-                    isLogBaseline: true
-                )
-                weeklyNote
-            } else {
-                EmptyDataHint(text: model.loc("Noch zu wenige HRV-Werte.", "Not enough HRV values yet."))
-            }
-        }
-    }
-
-    private var rhrCard: some View {
-        SectionCard(model.loc("Ruhepuls", "Resting HR")) {
-            if rhrPoints.count >= 2 {
-                BaselineLineChart(
-                    points: rhrPoints,
-                    baseline: model.recovery(for: latestRecoveryKey)?.rhrBaseline,
-                    color: Theme.red
-                )
-                weeklyNote
-            } else {
-                EmptyDataHint(text: model.loc("Noch zu wenige Ruhepuls-Werte.", "Not enough resting HR values yet."))
-            }
         }
     }
 }
