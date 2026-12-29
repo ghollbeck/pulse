@@ -20,8 +20,8 @@ All notable changes to this project are documented here. The format is based on
 - **Smoothed overnight HRV curve** (local regression) over the 5-minute readings.
 - **Calendar events in charts**: connect Google Calendar or the iPhone's calendars, see
   events as dots and how your heart rate compared with the hours around them.
-- **Map metrics and overviews**: speed, pace, HR zone, effort, elevation, slope, time of day
-  and more; week, month and year with every route overlaid; smooth or stepped colours.
+- **Map metrics and overviews**: speed, pace, HR zone, effort, stress, Body Battery, elevation, slope,
+  time of day and more; week, month and year with every route overlaid; smooth or stepped colours.
 - **GitHub backup**: uploads your Google data to a private repository of your own. Public
   repositories are refused.
 - **Stress** counts walking as activity, uses a scale tuned on real days, and is green when low.

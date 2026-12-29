@@ -160,7 +160,32 @@ private func testTrackMetricValues() {
     check(day.value(walk, onFoot: true, .recovery) == 72 && day.value(walk, onFoot: true, .sleep) == 88, "Tageswerte")
     check(day.value(walk, onFoot: false, .pace) == nil && day.value(walk, onFoot: false, .effort) == nil && day.value(walk, onFoot: false, .speed) != nil, "Fahrten: Geschwindigkeit ja, Tempo und Aufwand nein")
     check(day.value(sample(0, speed: 0.2, bpm: 95), onFoot: true, .effort) == nil, "Kein Aufwand im Stehen")
+    let vitals = context.withVitals().day(key)
+    check(vitals.value(walk, onFoot: true, .readiness) == 71 && vitals.value(walk, onFoot: true, .sleepScore) == 83, "Trainingsbereitschaft und Sleep Score je Tag")
+    let midnight = DayKey.date(from: key)!
+    func at(_ minute: Double) -> TrackSample { TrackSample(t: midnight.addingTimeInterval(minute * 60), lat: 0, lon: 0, speed: 1, bpm: nil) }
+    var gaps = TrackContext()
+    gaps.stress[key] = TrackCurve([(t: at(0).t, value: 20), (t: at(60).t, value: 80), (t: at(300).t, value: 40), (t: at(301).t, value: .nan)])
+    let stress = gaps.day(key)
+    check(stress.value(at(30), onFoot: true, .stress) == 50, "Ein Spaziergang wird zwischen davor und danach überbrückt")
+    check(stress.value(at(180), onFoot: true, .stress) == nil && stress.value(at(70), onFoot: true, .stress) == 80, "Lange Lücke bleibt leer")
+    check(stress.value(at(310), onFoot: true, .stress) == 40 && stress.value(at(400), onFoot: true, .stress) == nil, "Nach der letzten Messung nur kurz weiter")
+    check(TrackContext().day(key).value(walk, onFoot: true, .bodyBattery) == nil, "Ohne Kurve kein Wert")
     check(context.day("2026-03-11").value(walk, onFoot: true, .recovery) == nil, "Tag ohne Erholung bleibt leer")
+}
+
+private extension TrackContext {
+    /// Stress und Body Battery alle 5 Minuten über den ganzen Tag.
+    func withVitals() -> TrackContext {
+        var copy = self
+        let start = DayKey.date(from: key)!
+        let wave = (0..<288).map { (t: start.addingTimeInterval(Double($0) * 300), value: 50 + 45 * sin(Double($0) / 9)) }
+        copy.stress[key] = TrackCurve(wave)
+        copy.bodyBattery[key] = TrackCurve(wave)
+        copy.readiness[key] = 71
+        copy.sleepScore[key] = 83
+        return copy
+    }
 }
 
 private func testTrackBands() {
@@ -172,6 +197,7 @@ private func testTrackBands() {
     }
     let days = [day(samples)]
     let context = TrackContext(maxHR: 190, restingHR: [key: 50], recovery: [key: 72], sleep: [key: 88], grid: TrackGrid(days: days))
+        .withVitals()
     for metric in TrackMetric.allCases {
         guard let scale = TrackScale(days: days, metric: metric, context: context) else {
             problems.append("\(metric): keine Skala")

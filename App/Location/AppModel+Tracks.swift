@@ -19,6 +19,14 @@ extension AppModel {
             context.restingHR[key] = record?.restingHR
             context.recovery[key] = recoveryResults[key].map { Double($0.score) }
             context.sleep[key] = sleepAnalyses[key].flatMap { $0.hasData ? $0.performance : nil }
+            if let day = vitals[key] {
+                context.readiness[key] = day.readiness.map { Double($0.score) }
+                context.sleepScore[key] = day.sleepScore.map { Double($0.score) }
+                if !day.curve.isEmpty {
+                    context.stress[key] = TrackCurve(day.curve.compactMap { point in point.stress.map { (t: point.t, value: $0) } })
+                    context.bodyBattery[key] = TrackCurve(day.curve.map { (t: $0.t, value: $0.battery) })
+                }
+            }
             return .init(key: key, synced: record?.hrSamples ?? [], demo: demoMode ? record : nil)
         }
         return TrackLoad(

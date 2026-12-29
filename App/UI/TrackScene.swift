@@ -189,11 +189,11 @@ struct TrackScene: Sendable, Identifiable {
         case .time: return TrackHeadline(value: scale?.median, kind: .typicalTime)
         case .slope: return TrackHeadline(value: scale?.top, kind: .steepest)
         case .frequency: return TrackHeadline(value: scale?.maximum, kind: .mostOften)
-        case .recovery, .sleep:
+        case .recovery, .sleep, .readiness, .sleepScore:
             // Jeder Tag zählt gleich, egal wie lang der Weg war.
-            let values = days.compactMap { (metric == .recovery ? context.recovery : context.sleep)[$0.dayKey] }
+            let values = days.compactMap { context.dailyValues(metric)[$0.dayKey] }
             return TrackHeadline(value: values.isEmpty ? nil : Stats.mean(values), kind: .average)
-        case .zone, .effort, .speed, .elevation:
+        case .zone, .effort, .speed, .elevation, .stress, .bodyBattery:
             return TrackHeadline(value: scale?.mean, kind: .average)
         }
     }
@@ -376,7 +376,7 @@ struct TrackScene: Sendable, Identifiable {
                 }
                 var group = index.map { groups[$0] } ?? Group(lat: stay.lat, lon: stay.lon)
                 group.minutes += stay.minutes
-                for metric in [TrackMetric.pulse, .zone] {
+                for metric in TrackMetric.allCases where metric.coversStays {
                     guard let value = context.value(stay.sample, onFoot: false, metric) else { continue }
                     let weight = max(stay.minutes, 1)
                     let old = group.sums[metric] ?? (0, 0)
@@ -515,7 +515,7 @@ struct TrackScene: Sendable, Identifiable {
         }
         return Dictionary(uniqueKeysWithValues: metrics.map { metric in
             var values: [(t: Date, value: Double)] = []
-            if metric == .pulse || metric == .zone {
+            if metric.coversStays {
                 values = pulse.compactMap { beat in
                     context.value(TrackSample(t: beat.t, lat: 0, lon: 0, speed: 0, bpm: beat.value), onFoot: false, metric)
                         .map { (t: beat.t, value: $0) }

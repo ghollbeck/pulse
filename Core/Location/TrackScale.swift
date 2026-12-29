@@ -47,7 +47,7 @@ public struct TrackScale: Equatable, Sendable {
                     values.append((value, weight))
                 }
             }
-            if metric == .pulse || metric == .zone {
+            if metric.coversStays {
                 for stay in day.stays {
                     guard let value = context.value(stay.sample, onFoot: false, metric), value.isFinite else { continue }
                     values.append((value, Stats.clamp(stay.minutes * 60, 1, Self.maxStayWeight)))
@@ -147,7 +147,7 @@ public struct TrackScale: Equatable, Sendable {
     private static func range(_ metric: TrackMetric, _ low: Double, _ high: Double, max top: Double) -> (low: Double, high: Double) {
         let minSpan: Double
         switch metric {
-        case .zone, .recovery: return (0, 100)
+        case .zone, .recovery, .stress, .bodyBattery, .readiness, .sleepScore: return (0, 100)
         case .sleep: return (50, 100)
         case .frequency: return (1, max(2, top))
         case .slope:
@@ -173,6 +173,10 @@ public struct TrackScale: Equatable, Sendable {
         case .zone: return StrainEngine.zoneLowerBounds.map { $0 * 100 }
         case .recovery: return [33.5, 66.5] // wie die Ampel der Erholung
         case .sleep: return [60, 70, 80, 90]
+        // Dieselben Stufen wie auf den Vitalseiten, zwischen ganzen Zahlen.
+        case .stress, .bodyBattery: return [25.5, 50.5, 75.5]
+        case .readiness: return [24.5, 49.5, 74.5, 94.5]
+        case .sleepScore: return [59.5, 79.5, 89.5]
         case .slope: return [-8, -3, 3, 8]
         case .frequency:
             // Zwischen ganzen Tagen, damit „3“ eindeutig in einem Band liegt.

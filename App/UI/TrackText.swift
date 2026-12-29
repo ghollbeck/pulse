@@ -13,9 +13,10 @@ enum TrackText {
         let available = TrackMetric.available(in: period)
         return [
             (loc("Herz", "Heart"), [.pulse, .zone, .effort]),
+            (loc("Körper", "Body"), [.stress, .bodyBattery]),
             (loc("Bewegung", "Movement"), [.pace, .speed, .time]),
             (loc("Gelände", "Terrain"), [.elevation, .slope]),
-            (loc("Über mehrere Tage", "Across days"), [.frequency, .recovery, .sleep]),
+            (loc("Über mehrere Tage", "Across days"), [.frequency, .recovery, .readiness, .sleep, .sleepScore]),
         ].map { (title: $0.0, metrics: $0.1.filter(available.contains)) }.filter { !$0.metrics.isEmpty }
     }
 
@@ -32,6 +33,10 @@ enum TrackText {
         case .frequency: return loc("Häufigkeit", "Frequency")
         case .recovery: return loc("Erholung", "Recovery")
         case .sleep: return loc("Schlaf", "Sleep")
+        case .stress: return "Stress"
+        case .bodyBattery: return "Body Battery"
+        case .readiness: return loc("Trainingsbereitschaft", "Training Readiness")
+        case .sleepScore: return "Sleep Score"
         }
     }
 
@@ -48,6 +53,10 @@ enum TrackText {
         case .frequency: return "repeat"
         case .recovery: return "bolt.heart.fill"
         case .sleep: return "moon.fill"
+        case .stress: return "brain.head.profile"
+        case .bodyBattery: return "bolt.fill"
+        case .readiness: return "gauge.with.dots.needle.67percent"
+        case .sleepScore: return "bed.double.fill"
         }
     }
 
@@ -57,6 +66,9 @@ enum TrackText {
         case .effort:
             return loc("Herzschläge über Ruhepuls je 100 m. Weniger heißt: derselbe Weg fiel leichter.",
                        "Heartbeats above resting per 100 m. Lower means the same path felt easier.")
+        case .stress:
+            return loc("Beim Gehen ist Stress nicht messbar. Dort zeigt die Linie den Verlauf zwischen den Werten davor und danach.",
+                       "Stress can\u{2019}t be measured while walking. There the line runs between the values before and after.")
         case .frequency:
             return loc("An wie vielen Tagen du dort unterwegs warst.", "On how many days you passed there.")
         default:
@@ -73,7 +85,7 @@ enum TrackText {
         case .speed: return value < 9.95 ? decimal(value) : whole(value)
         case .time: return hour(value)
         case .slope: return (value.rounded() > 0 ? "+" : "") + whole(value)
-        case .pulse, .zone, .effort, .elevation, .frequency, .recovery, .sleep: return whole(value)
+        case .pulse, .zone, .effort, .elevation, .frequency, .recovery, .sleep, .stress, .bodyBattery, .readiness, .sleepScore: return whole(value)
         }
     }
 
@@ -86,6 +98,7 @@ enum TrackText {
         case .speed: return "km/h"
         case .time: return loc("Uhr", "")
         case .elevation: return "m"
+        case .stress, .bodyBattery, .readiness, .sleepScore: return ""
         case .frequency: return value.map { $0.rounded() == 1 } == true ? loc("Tag", "day") : loc("Tage", "days")
         }
     }
@@ -120,10 +133,10 @@ enum TrackText {
         if scale.metric == .zone { return zone(index) }
         let (lower, upper) = scale.bounds(ofBand: index)
         switch scale.metric {
-        case .frequency, .recovery:
+        case .frequency, .recovery, .stress, .bodyBattery, .readiness, .sleepScore:
             // Ganze Zahlen, die Grenzen liegen dazwischen.
-            let from = lower.map { Int($0.rounded(.up)) } ?? (scale.metric == .recovery ? 0 : 1)
-            guard let upper else { return scale.metric == .recovery ? "\(from)–100" : "\(from)+" }
+            let from = lower.map { Int($0.rounded(.up)) } ?? (scale.metric == .frequency ? 1 : 0)
+            guard let upper else { return scale.metric == .frequency ? "\(from)+" : "\(from)–100" }
             let to = Int(upper.rounded(.down))
             return from == to ? "\(from)" : "\(from)–\(to)"
         case .pace:

@@ -398,7 +398,14 @@ struct TrackMapView: View {
             if isMissing {
                 return TrackNotice(text: model.loc("Tempo gibt es nur zu Fuß.", "Pace is only available on foot."))
             }
-        case .recovery, .sleep:
+        case .stress, .bodyBattery:
+            if isMissing {
+                return TrackNotice(text: model.loc(
+                    "Stress und Body Battery gibt es nur für Tage mit Minutenpuls, also die letzten Wochen.",
+                    "Stress and Body Battery need heart rate by the minute, so only recent weeks have them."
+                ))
+            }
+        case .recovery, .sleep, .readiness, .sleepScore:
             if isMissing {
                 return TrackNotice(text: model.loc(
                     "Für diese Tage fehlen die Werte aus der Nacht.", "Overnight values are missing for these days."
@@ -417,8 +424,8 @@ struct TrackMapView: View {
         case .off:
             return TrackNotice(
                 text: model.loc(
-                    "Pulse zeichnet auf, wo du unterwegs bist. Alles bleibt auf diesem iPhone.",
-                    "Pulse records where you go. Everything stays on this iPhone."
+                    "Pulse zeichnet auf, wo du unterwegs bist. Alles bleibt auf diesem iPhone, außer dein privates GitHub-Backup enthält Wege.",
+                    "Pulse records where you go. Everything stays on this iPhone, unless your private GitHub backup includes routes."
                 ),
                 button: model.loc("Aufzeichnung einschalten", "Turn on recording"),
                 action: .enable

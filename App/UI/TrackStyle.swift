@@ -44,6 +44,13 @@ enum TrackRamp {
                          light: [0xE2BC55, 0xC29312, 0x946B00, 0x664900, 0x3A2900])
         case .recovery:
             return Stops(dark: [0xEF5350, 0xF5C542, 0x2FD673], light: [0xC02424, 0xCF9700, 0x0E7339])
+        case .stress:
+            // Grün = ruhig, wie auf der Stress-Seite.
+            return Stops(dark: [0x2FD673, 0xB9D94C, 0xFF9F4A, 0xEF5350], light: [0x0E7339, 0x7D9E00, 0xD05A00, 0xB01818])
+        case .bodyBattery, .sleepScore:
+            return Stops(dark: [0xEF5350, 0xFF9F4A, 0x35D0BA, 0x4A9DFF], light: [0xB01818, 0xD05A00, 0x0B8D7E, 0x1A64C8])
+        case .readiness:
+            return Stops(dark: [0xEF5350, 0xFF9F4A, 0x2FD673, 0x4A9DFF, 0x9B8CFF], light: [0xB01818, 0xD05A00, 0x0E7339, 0x1A64C8, 0x6350D0])
         case .sleep:
             return Stops(dark: [0x463C85, 0x6F5FD0, 0x9B8CFF, 0xC9C0FF, 0xF1EEFF],
                          light: [0xB3A8F0, 0x8877E3, 0x6350D0, 0x43339A, 0x251A5E])

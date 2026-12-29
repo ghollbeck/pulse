@@ -4,18 +4,28 @@ import Foundation
 public enum TrackMetric: String, CaseIterable, Sendable, Identifiable {
     // Herz
     case pulse, zone, effort
+    // Vitalwerte im Tagesverlauf
+    case stress, bodyBattery
     // Bewegung
     case pace, speed, time
     // Gelände
     case elevation, slope
     // Nur im Überblick über mehrere Tage
-    case frequency, recovery, sleep
+    case frequency, recovery, sleep, readiness, sleepScore
 
     public var id: String { rawValue }
 
     /// Ein Tag hat nur einen Wert, die Karte wäre einfarbig.
     public var needsSeveralDays: Bool {
-        self == .frequency || self == .recovery || self == .sleep
+        switch self {
+        case .frequency, .recovery, .sleep, .readiness, .sleepScore: return true
+        default: return false
+        }
+    }
+
+    /// Hat auch an einem Ort ohne Bewegung einen Wert.
+    public var coversStays: Bool {
+        self == .pulse || self == .zone || self == .stress || self == .bodyBattery
     }
 
     public static func available(in period: TrackPeriod) -> [TrackMetric] {
@@ -77,6 +87,37 @@ public enum TrackPeriod: String, CaseIterable, Sendable, Identifiable {
     }
 }
 
+/// Verlauf eines Vitalwerts über den Tag, chronologisch.
+public struct TrackCurve: Sendable {
+    private let times: [Double]
+    private let values: [Double]
+
+    public init(_ points: [(t: Date, value: Double)]) {
+        let usable = points.filter { $0.value.isFinite }.sorted { $0.t < $1.t }
+        times = usable.map(\.t.timeIntervalSinceReferenceDate)
+        values = usable.map(\.value)
+    }
+
+    /// Zwischen zwei Messungen linear. Beim Gehen gibt es keinen Stresswert, die
+    /// Lücke überbrücken deshalb die Werte davor und danach, höchstens 90 Minuten.
+    func value(at date: Date, maxGap: Double = 90 * 60, edge: Double = 15 * 60) -> Double? {
+        guard let first = times.first, let last = times.last else { return nil }
+        let t = date.timeIntervalSinceReferenceDate
+        if t <= first { return first - t <= edge ? values[0] : nil }
+        if t >= last { return t - last <= edge ? values[values.count - 1] : nil }
+        var low = 0, high = times.count - 1
+        while high - low > 1 {
+            let middle = (low + high) / 2
+            if times[middle] <= t { low = middle } else { high = middle }
+        }
+        guard times[high] - times[low] <= maxGap else {
+            if t - times[low] <= edge { return values[low] }
+            return times[high] - t <= edge ? values[high] : nil
+        }
+        return values[low] + (values[high] - values[low]) * (t - times[low]) / max(times[high] - times[low], 1)
+    }
+}
+
 /// Was die Messgrößen über den Weg hinaus brauchen.
 public struct TrackContext: Sendable {
     /// Ohne gemessenen Ruhepuls rechnet auch die StrainEngine mit 62.
@@ -87,6 +128,10 @@ public struct TrackContext: Sendable {
     /// Tageswerte in Prozent.
     public var recovery: [String: Double]
     public var sleep: [String: Double]
+    public var readiness: [String: Double] = [:]
+    public var sleepScore: [String: Double] = [:]
+    public var stress: [String: TrackCurve] = [:]
+    public var bodyBattery: [String: TrackCurve] = [:]
     public var grid: TrackGrid?
 
     public init(
@@ -100,11 +145,23 @@ public struct TrackContext: Sendable {
         self.grid = grid
     }
 
+    /// Tageswerte der Größen, die nur einen Wert je Tag haben.
+    public func dailyValues(_ metric: TrackMetric) -> [String: Double] {
+        switch metric {
+        case .recovery: return recovery
+        case .sleep: return sleep
+        case .readiness: return readiness
+        case .sleepScore: return sleepScore
+        default: return [:]
+        }
+    }
+
     /// Einmal je Tag auflösen statt je Punkt.
     public func day(_ key: String) -> Day {
         Day(
             start: DayKey.date(from: key), maxHR: maxHR, restingHR: restingHR[key] ?? Self.fallbackRestingHR,
-            recovery: recovery[key], sleep: sleep[key], grid: grid
+            recovery: recovery[key], sleep: sleep[key], readiness: readiness[key], sleepScore: sleepScore[key],
+            stress: stress[key], bodyBattery: bodyBattery[key], grid: grid
         )
     }
 
@@ -117,11 +174,15 @@ public struct TrackContext: Sendable {
         let restingHR: Double
         let recovery: Double?
         let sleep: Double?
+        let readiness: Double?
+        let sleepScore: Double?
+        let stress: TrackCurve?
+        let bodyBattery: TrackCurve?
         let grid: TrackGrid?
 
         /// Messwert an einem Punkt; nil, wenn es dort keinen gibt.
         /// Einheiten: bpm, % der Pulsreserve, Schläge je 100 m, m/s (Tempo), km/h,
-        /// Stunden seit Mitternacht, m, %, Tage, %, %.
+        /// Stunden seit Mitternacht, m, %, Tage, %, %. Vitalwerte 0–100.
         public func value(_ sample: TrackSample, onFoot: Bool, _ metric: TrackMetric) -> Double? {
             switch metric {
             case .pulse:
@@ -149,6 +210,14 @@ public struct TrackContext: Sendable {
                 return recovery
             case .sleep:
                 return sleep
+            case .stress:
+                return stress?.value(at: sample.t)
+            case .bodyBattery:
+                return bodyBattery?.value(at: sample.t)
+            case .readiness:
+                return readiness
+            case .sleepScore:
+                return sleepScore
             }
         }
     }
