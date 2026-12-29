@@ -18,6 +18,7 @@ struct SettingsView: View {
                     appearanceSection
                     connectionSection
                     syncSection
+                    GitHubBackupSection()
                     notificationsSection
                     CalendarSettingsSection()
                     locationSection
@@ -299,7 +300,7 @@ struct SettingsView: View {
                 confirmReset = true
             }
             .confirmationDialog(
-                model.loc("Alle lokalen Daten, aufgezeichneten Wege und die Google-Verbindung löschen? Die Wegaufzeichnung wird ausgeschaltet.", "Delete all local data, recorded routes and the Google connection? Route recording is turned off."),
+                model.loc("Alle lokalen Daten, aufgezeichneten Wege und die Google-Verbindung löschen? Die Wegaufzeichnung und das GitHub-Backup werden ausgeschaltet; Daten auf GitHub bleiben dort.", "Delete all local data, recorded routes and the Google connection? Route recording and the GitHub backup are turned off; data on GitHub stays there."),
                 isPresented: $confirmReset,
                 titleVisibility: .visible
             ) {
@@ -310,7 +311,7 @@ struct SettingsView: View {
                 Button(model.loc("Abbrechen", "Cancel"), role: .cancel) {}
             }
         } footer: {
-            Text(model.loc("Alle Daten liegen ausschließlich lokal auf diesem iPhone (in Application Support). Es gibt keinen Server.", "All data lives exclusively on this iPhone (in Application Support). There is no server."))
+            Text(model.loc("Alle Daten liegen ausschließlich lokal auf diesem iPhone (in Application Support). Es gibt keinen Server. Ausnahme: das GitHub-Backup, wenn du es einrichtest.", "All data lives exclusively on this iPhone (in Application Support). There is no server. The exception is the GitHub backup, if you set it up."))
         }
     }
 

@@ -1124,6 +1124,10 @@ runCalendarTests()
 
 runVitalsTests()
 
+// MARK: GitHub-Backup
+
+runGitHubBackupTests()
+
 // MARK: Ergebnis
 
 print("")

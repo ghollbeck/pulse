@@ -655,6 +655,7 @@ final class AppModel {
         rescheduleRoutineNotifications()
         maybeShowJournalPrompt()
         await CalendarModel.shared.refresh(clientID: clientID)
+        GitHubBackup.shared.syncFinished(self)
     }
 
     func disconnect() {
@@ -669,6 +670,7 @@ final class AppModel {
         LocationTracker.shared.disable()
         LocationTracker.shared.deleteAllTracks()
         CalendarModel.shared.disconnect()
+        GitHubBackup.shared.disconnect()
         resetMetrics()
     }
 

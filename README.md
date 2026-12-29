@@ -53,7 +53,8 @@ against your own baseline. No server, no subscription, no tracking.
   Messages, Save Image). Nothing leaves the app until you pick a target.
 
 All data stays **local on the iPhone** (in Application Support). No account on
-any server, no analytics. Recorded routes never leave the phone and are excluded from its
+any server, no analytics. The one exception is the optional **GitHub backup** (*More →
+GitHub backup*), which uploads your Google data to a private repository of your own. Recorded routes never leave the phone and are excluded from its
 backup; map images come from Apple Maps, so Apple sees which area you view.
 
 ## Why the Google Health API (not the Fitbit Web API)?
