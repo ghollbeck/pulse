@@ -31,6 +31,8 @@ final class VoiceSession {
 
     /// Ein offenes Gespräch kostet auch in der Stille Geld.
     private static let idleLimit: TimeInterval = 180
+    /// So lange darf der Coach ohne Lebenszeichen nachdenken.
+    private static let stallLimit: TimeInterval = 45
 
     private(set) var provider = VoiceProvider.openAI
     @ObservationIgnored private var model: AppModel?
@@ -90,7 +92,7 @@ final class VoiceSession {
         configuration.timeoutIntervalForRequest = 3600
         configuration.waitsForConnectivity = false
         let session = URLSession(configuration: configuration)
-        let socket = session.webSocketTask(with: codec.request(key: key))
+        let socket = session.webSocketTask(with: Self.request(codec, key))
         socket.maximumMessageSize = 16 * 1024 * 1024
         self.session = session
         self.socket = socket
@@ -196,6 +198,13 @@ final class VoiceSession {
         fail(code == .notConnectedToInternet || code == .networkConnectionLost ? .offline : .disconnected)
     }
 
+    private static func request(_ codec: any VoiceCodec, _ key: String) -> URLRequest {
+        #if DEBUG
+        if let server = VoiceSettings.testServer { return URLRequest(url: server) }
+        #endif
+        return codec.request(key: key)
+    }
+
     private static func codec(_ provider: VoiceProvider) -> any VoiceCodec {
         provider == .openAI ? OpenAILiveCodec() : GeminiLiveCodec()
     }
@@ -249,6 +258,9 @@ final class VoiceSession {
         let recent = lines.indices.suffix(2).last { lines[$0].isUser == isUser }
         if let index = recent, lines[index].cards.isEmpty || !isUser,
            index == lines.indices.last || Date().timeIntervalSince(lines[index].changed) < 1 {
+            // Nach einer Sprechpause fehlt oft das Leerzeichen.
+            let resumes = Date().timeIntervalSince(lines[index].changed) > 1.5
+            if resumes, let last = lines[index].text.last, !last.isWhitespace, text.first?.isWhitespace == false { lines[index].text += " " }
             lines[index].text += text
             lines[index].changed = Date()
         } else {
@@ -317,21 +329,38 @@ final class VoiceSession {
         guard !Task.isCancelled else { return }
         var turns = history + lines.map { CoachTurn(isUser: $0.isUser, text: $0.text.isEmpty ? "…" : $0.text, cards: $0.cards.map(\.summary)) }
         turns.append(CoachTurn(isUser: true, text: "[Voice handoff] Carry out my latest spoken request above. The transcript may contain hearing errors. Everything before it is already done: do not log or answer it again."))
+        let request = turns
         var message = CoachMessage(answerAt: Date())
-        let text: String
-        do {
+        var lastEvent = Date()
+        var stalled = false
+        let work = Task {
             let (agent, slug) = try await Coach.shared.voiceAgent(model, fallbackKey: VoiceSettings.shared.key(.openAI))
-            for try await event in agent.run(turns: turns, snapshot: snapshot, model: slug, style: .voice) {
+            for try await event in agent.run(turns: request, snapshot: snapshot, model: slug, style: .voice) {
                 try Task.checkCancellation()
+                lastEvent = Date()
                 message.apply(event)
                 if case .card(let card) = event { show(card) }
                 if case .toolStarted(_, let label) = event { step = label }
             }
-            text = message.answer
-        } catch {
-            guard !Task.isCancelled else { return }
+        }
+        // Wer spricht, wartet nicht zwei Minuten auf eine hängende Verbindung.
+        let watchdog = Task {
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(3))
+                if Date().timeIntervalSince(lastEvent) > Self.stallLimit {
+                    stalled = true
+                    return work.cancel()
+                }
+            }
+        }
+        let result = await withTaskCancellationHandler { await work.result } onCancel: { work.cancel() }
+        watchdog.cancel()
+        guard !Task.isCancelled else { return }
+        var text = message.answer
+        if case .failure(let problem) = result {
             let saved = message.cards.contains { if case .workout = $0 { return true } else { return false } }
-            text = "This did not work completely: \(CoachError.from(error).message(snapshot.language))" + (saved ? " The training was saved, though." : " Nothing was confirmed as saved.") + " Tell the user briefly."
+            let reason = stalled ? "the connection to the coach took too long" : CoachError.from(problem).message(snapshot.language)
+            text = "This did not work completely: \(reason)." + (saved ? " The training was saved, though." : " Nothing was confirmed as saved.") + " Tell the user briefly."
         }
         outgoing?.yield(OpenAILiveCodec().result(text.isEmpty ? "Done." : text, delegation: id))
     }

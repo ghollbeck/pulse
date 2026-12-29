@@ -331,9 +331,8 @@ private struct FlowCardView: View {
         .padding(.horizontal, narrow ? 8 : 14)
         .padding(.vertical, 10)
         .frame(minWidth: 64, minHeight: 44)
-        .background(Theme.card, in: shape)
+        .background(shape.fill(node.tone == .neutral ? Theme.cardElevated.opacity(0.6) : tint.opacity(0.14)))
         .background(shape.fill(Theme.card))
-        .overlay(shape.fill(node.tone == .neutral ? Theme.cardElevated.opacity(0.35) : tint.opacity(0.12)).allowsHitTesting(false))
         .overlay(shape.strokeBorder(tint, lineWidth: node.shape == .result ? 1.5 : 1))
     }
 

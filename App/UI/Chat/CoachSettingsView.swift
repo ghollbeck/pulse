@@ -29,6 +29,7 @@ struct CoachSettingsSection: View {
 struct CoachSettingsView: View {
     @Environment(AppModel.self) private var model
     @State private var showKey = false
+    @State private var addingVoiceKey: VoiceProvider?
     @State private var confirmDelete = false
     @State private var signingOut = false
     @State private var modelError: CoachError?
@@ -39,7 +40,7 @@ struct CoachSettingsView: View {
             Group {
                 planSection
                 if coach.isReady { modelSection }
-                VoiceSettingsSection()
+                VoiceSettingsSection(adding: $addingVoiceKey)
                 weatherSection
                 consentSection
                 keySection
@@ -52,6 +53,7 @@ struct CoachSettingsView: View {
         .navigationBarTitleDisplayMode(.inline)
         .task { await coach.load() }
         .sheet(isPresented: $showKey) { CoachAPIKeySheet() }
+        .sheet(item: $addingVoiceKey) { VoiceKeySheet(provider: $0) }
         .planWelcome(model)
     }
 

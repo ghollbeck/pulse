@@ -8,6 +8,14 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- **Voice mode**: talk to the coach through OpenAI GPT-Live or Google Gemini Live, with your own
+  API key (*More → Coach → Voice*). Keys stay in the iPhone's keychain. Pulse stores no audio.
+- **Rich answers**: the coach draws charts, flowcharts, scales, breakdowns, plans and weather
+  forecasts (Open-Meteo) right in the chat.
+- **Training log by prompt**: tell the coach "bench 3 x 8 at 80 kg" and it saves the session, finds
+  records and tracks goals. The *Training* card on Today opens an overview that adapts to what you do.
+- **Coach loop** modelled on the Pi agent core: parallel look-ups, writes one at a time, and new
+  messages while it is still working.
 - **Full history**: loads everything Google Health still has, in the background of the first sync,
   and keeps it. *More → History* shows how far each kind of data reaches back.
 - **Backup of everything**: routes, 5-minute stress and Body Battery, step timing, journal and

@@ -25,7 +25,15 @@ final class VoiceSettings {
             if defaults.bool(forKey: "voice.consent." + item.rawValue) { consents.insert(item) }
             voices[item] = defaults.string(forKey: "voice.voice." + item.rawValue)
         }
+        #if DEBUG
+        if Self.testServer != nil { keys = Set(VoiceProvider.allCases) }
+        #endif
     }
+
+    #if DEBUG
+    /// Nur in Testbauten: ein nachgestellter Anbieter auf dem Mac statt des echten.
+    static let testServer = ProcessInfo.processInfo.environment["PULSE_VOICE_SERVER"].flatMap(URL.init(string:))
+    #endif
 
     private static func account(_ provider: VoiceProvider) -> String { "voice-key-" + provider.rawValue }
 
@@ -39,7 +47,10 @@ final class VoiceSettings {
     }
 
     func key(_ provider: VoiceProvider) -> String? {
-        secrets.load(Self.account(provider)).map { String(decoding: $0, as: UTF8.self) }
+        #if DEBUG
+        if Self.testServer != nil { return "test" }
+        #endif
+        return secrets.load(Self.account(provider)).map { String(decoding: $0, as: UTF8.self) }
     }
 
     /// Prüft den Schlüssel beim Anbieter, bevor er im Schlüsselbund landet.
@@ -77,7 +88,8 @@ final class VoiceSettings {
 
 struct VoiceSettingsSection: View {
     @Environment(AppModel.self) private var model
-    @State private var adding: VoiceProvider?
+    /// Das Blatt hängt an der Seite: An einem Abschnitt einer Liste schließt es sie.
+    @Binding var adding: VoiceProvider?
 
     var body: some View {
         @Bindable var settings = VoiceSettings.shared
@@ -103,7 +115,6 @@ struct VoiceSettingsSection: View {
                 ? model.loc("GPT-Live hört zu und spricht über deinen OpenAI-Schlüssel, abgerechnet nach Minuten. Nachdenken, Nachschlagen und Eintragen übernimmt der Coach über deine ChatGPT-Anmeldung.", "GPT-Live listens and speaks using your OpenAI key, billed by the minute. Thinking, looking things up and logging are done by the coach through your ChatGPT sign-in.")
                 : model.loc("Gemini Live hört zu, spricht und benutzt die Werkzeuge des Coachs selbst, alles über deinen Google-Schlüssel. Deine ChatGPT-Anmeldung wird dabei nicht gebraucht.", "Gemini Live listens, speaks and uses the coach's tools itself, all on your Google key. Your ChatGPT sign-in is not used for this."))
         }
-        .sheet(item: $adding) { VoiceKeySheet(provider: $0) }
     }
 }
 
@@ -134,7 +145,7 @@ struct VoiceKeySheet: View {
                 .themedRows()
             }
             .themedList()
-            .navigationTitle(provider.name)
+            .navigationTitle(provider.company)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(model.loc("Abbrechen", "Cancel")) { dismiss() } }

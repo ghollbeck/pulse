@@ -383,7 +383,7 @@ struct TrainingView: View {
                         Image(systemName: workout.exercises.first?.muscle.symbol ?? "dumbbell").foregroundStyle(Theme.strainBlue).frame(width: 26).accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(workout.displayTitle(model.language)).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textPrimary).lineLimit(1)
-                            Text(details(workout)).font(.caption).foregroundStyle(Theme.textSecondary).lineLimit(1)
+                            Text(details(workout)).font(.caption).foregroundStyle(Theme.textSecondary).lineLimit(2)
                         }
                         Spacer()
                         Image(systemName: "chevron.right").font(.caption).foregroundStyle(Theme.textSecondary).accessibilityHidden(true)
@@ -399,7 +399,7 @@ struct TrainingView: View {
 
     /// Mit Puls und Belastung, wenn die Uhr zur selben Zeit etwas aufgezeichnet hat.
     private func details(_ workout: LoggedWorkout) -> String {
-        var parts = [Fmt.dayShort(workout.day), model.loc("\(workout.setCount) Sätze", "\(workout.setCount) sets")]
+        var parts = [Fmt.dayShort(workout.day), workout.setCount == 1 ? model.loc("1 Satz", "1 set") : model.loc("\(workout.setCount) Sätze", "\(workout.setCount) sets")]
         if workout.volume > 0 { parts.append("\(TrainingFormat.number(workout.volume, model.language, 0)) kg") }
         let recorded = model.store.days[workout.day]?.workouts ?? []
         let match = recorded.count == 1 ? recorded.first : recorded.first { item in

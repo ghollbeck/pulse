@@ -266,6 +266,7 @@ public enum VoiceKeyCheck {
             request = URLRequest(url: URL(string: "https://generativelanguage.googleapis.com/v1beta/models/\(provider.model)")!)
             request.setValue(key, forHTTPHeaderField: "x-goog-api-key")
         }
+        request.timeoutInterval = 20
         let data: Data, response: URLResponse
         do { (data, response) = try await session.data(for: request) } catch { throw VoiceError.offline }
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0

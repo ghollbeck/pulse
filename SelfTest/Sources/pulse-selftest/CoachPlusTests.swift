@@ -216,6 +216,10 @@ func voiceTests() {
     check(openAI.events(["type": "irgendwas.neues"]).isEmpty, "Unbekannte Ereignisse stören nicht")
     check(openAI.result(String(repeating: "a", count: 9000), delegation: "d1")["content"]?.stringValue?.count == 1400, "Ergebnis gekürzt")
 
+    section("Trainingstagebuch in der Sicherung")
+    check(ExportExtras.training(TrainingLogData()) == nil, "Leeres Tagebuch erzeugt keine Datei")
+    check(ExportExtras.training(DemoTraining.make(today: DayKey.today())) != nil, "Tagebuch wird gesichert")
+
     section("Stimme: Gemini Live")
     let gemini = GeminiLiveCodec()
     let setup = gemini.start(instructions: "Hi", voice: "Kore", registry: registry)["setup"]
