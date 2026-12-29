@@ -316,6 +316,10 @@ private struct ZoomPainter {
 
     private func drawBars(_ series: ZoomSeries, _ points: ArraySlice<ChartPoint>, _ alpha: Double, _ weight: Double, _ context: inout GraphicsContext) {
         let base = y(max(lower, 0))
+        // Aus der Nähe füllt ein Tag die ganze Breite: dann nur noch Hintergrund.
+        let alpha = series.lods.first?.unit == .day
+            ? alpha * (1 - 0.68 * (1 - ChartMath.smoothstep(log(window.span), log(1.1 * ChartMath.day), log(4 * ChartMath.day))))
+            : alpha
         for point in points {
             let left = x(point.x0)
             let right = x(point.x1)
@@ -455,7 +459,7 @@ private struct ZoomPainter {
         guard !events.isEmpty else { return }
         let middle = ZoomEventLayout.laneHeight / 2
         let layout = ZoomEventLayout(events: events, window: window, width: plot.width)
-        for cluster in layout.clusters {
+        for (index, cluster) in layout.clusters.enumerated() {
             guard let event = cluster.events.first else { continue }
             let width = x(event.x1) - x(event.x0)
             let pill = cluster.events.count == 1 ? eventDetail * ChartMath.smoothstep(Double(width), 8, 26) : 0
@@ -469,7 +473,19 @@ private struct ZoomPainter {
             if marksEvents, cluster.level == .high, pill < 0.5 {
                 context.stroke(Path(ellipseIn: rect.insetBy(dx: -2, dy: -2)), with: .color(color), lineWidth: 1)
             }
-            if pill > 0.3, half > 16 {
+            if eventDetail > 0.05, cluster.events.count == 1, half <= 26 {
+                // Zu schmal für den Titel in der Kapsel: daneben, bis zum nächsten Termin.
+                let next = index + 1 < layout.clusters.count ? layout.clusters[index + 1].x - dot : plot.width
+                let room = next - rect.maxX - 8
+                if room > 24 {
+                    var label = context
+                    label.clip(to: Path(CGRect(x: rect.maxX + 4, y: 0, width: room, height: ZoomEventLayout.laneHeight)))
+                    label.draw(
+                        Text(event.title).font(.system(size: 10, weight: .medium)).foregroundColor(Theme.textSecondary.opacity(eventDetail)),
+                        at: CGPoint(x: rect.maxX + 4, y: middle), anchor: .leading
+                    )
+                }
+            } else if pill > 0.3 {
                 var label = context
                 label.clip(to: Path(roundedRect: rect.insetBy(dx: 5, dy: 0), cornerRadius: 4))
                 let text = label.resolve(Text(event.title).font(.system(size: 10, weight: .semibold)).foregroundColor(color.opacity(pill)))

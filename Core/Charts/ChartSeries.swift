@@ -98,12 +98,13 @@ public enum ChartMath {
         }
     }
 
-    /// Runde Achsenschritte (1, 2, 5 × 10ⁿ) in absteigender Größe.
+    /// Runde Achsenschritte (1 und 5 × 10ⁿ) in absteigender Größe. Jeder teilt den
+    /// nächstgrößeren, damit beim Überblenden keine krummen Zwischenwerte stehen.
     public static func niceSteps(for range: Double) -> [Double] {
         guard range.isFinite, range > 0 else { return [] }
         let exponent = floor(log10(range))
         return stride(from: exponent + 1, through: exponent - 2, by: -1).flatMap { e in
-            [5.0, 2.0, 1.0].map { $0 * pow(10, e) }
+            [5.0, 1.0].map { $0 * pow(10, e) }
         }
     }
 }
