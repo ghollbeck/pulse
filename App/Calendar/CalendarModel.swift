@@ -15,6 +15,7 @@ final class CalendarModel {
         static let source = "calendar.source"
         static let visible = "calendar.showOnCharts"
         static let hidden = "calendar.hiddenIDs"
+        static let coach = "calendar.shareWithCoach"
     }
 
     private(set) var source: Source?
@@ -39,6 +40,10 @@ final class CalendarModel {
             rebuildChartEvents()
         }
     }
+    /// Ob der Coach Termine nachschlagen darf.
+    var sharesWithCoach: Bool {
+        didSet { defaults.set(sharesWithCoach, forKey: Keys.coach) }
+    }
     private(set) var hiddenCalendars: Set<String> {
         didSet { defaults.set(Array(hiddenCalendars), forKey: Keys.hidden) }
     }
@@ -59,6 +64,7 @@ final class CalendarModel {
     private init() {
         source = UserDefaults.standard.string(forKey: Keys.source).flatMap(Source.init(rawValue:))
         showsOnCharts = (UserDefaults.standard.object(forKey: Keys.visible) as? Bool) ?? true
+        sharesWithCoach = (UserDefaults.standard.object(forKey: Keys.coach) as? Bool) ?? true
         hiddenCalendars = Set(UserDefaults.standard.stringArray(forKey: Keys.hidden) ?? [])
         events = store.events
         calendars = store.calendars

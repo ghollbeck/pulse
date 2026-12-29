@@ -72,6 +72,13 @@ struct ZoomEvent: Identifiable, Equatable {
     }
 }
 
+/// Hinterlegter Zeitraum in freier Farbe, z. B. Schlaf und Aktivität.
+struct ZoomShade {
+    let x0: Double
+    let x1: Double
+    let color: Color
+}
+
 struct ZoomChartContent {
     enum Domain {
         case fixed(ClosedRange<Double>)
@@ -85,6 +92,7 @@ struct ZoomChartContent {
     /// Schlafphasen, sichtbar bis zu dieser Fensterbreite
     var spans: [ZoomSpan] = []
     var spansAsLanes = false
+    var shades: [ZoomShade] = []
     var spanLimit = 2.6 * ChartMath.day
     /// Gewohnter Bereich als ruhiges Band
     var normalRange: ClosedRange<Double>?

@@ -5,7 +5,6 @@ struct VitalDetailView: View {
     @Environment(AppModel.self) private var model
     let kind: VitalKind
 
-    static let historyDays = 28
 
     @ScaledMetric(relativeTo: .largeTitle) private var valueSize: CGFloat = 50
 
@@ -170,25 +169,19 @@ struct VitalDetailView: View {
     // MARK: Verlauf
 
     private var historyCard: some View {
-        let points = trendPoints(DayKey.keys(
-            from: DayKey.addDays(model.selectedDayKey, -(Self.historyDays - 1)), to: model.selectedDayKey
-        ).compactMap { key in
+        let points = trendPoints(model.vitals.keys.sorted().compactMap { key in
             model.vitals[key].flatMap { kind.historyValue($0, model.record(for: key)) }.map { (key, $0) }
         })
-        return SectionCard(model.loc("Letzte \(Self.historyDays) Tage", "Last \(Self.historyDays) days")) {
+        return SectionCard(model.loc("Verlauf", "History")) {
             if points.count >= 2 {
                 VStack(alignment: .leading, spacing: 10) {
-                    HStack {
-                        Text(kind.historyCaption(model.language))
-                        Spacer(minLength: 8)
-                        Text("Ø \(VitalFormat.compact((Stats.mean(points.map(\.value)) * 10).rounded() / 10))")
-                            .monospacedDigit()
-                            .fontWeight(.semibold)
-                            .foregroundStyle(Theme.textPrimary)
-                    }
-                    .font(.caption)
-                    .foregroundStyle(Theme.textSecondary)
-                    VitalsHistoryChart(points: points, color: kind.color)
+                    Text(kind.historyCaption(model.language))
+                        .font(.caption)
+                        .foregroundStyle(Theme.textSecondary)
+                    TrendZoomChart(
+                        name: kind.title(model.language), points: points, color: kind.color,
+                        minimumRange: kind.minimumChartRange, format: VitalFormat.compact
+                    )
                 }
             } else {
                 EmptyDataHint(text: model.loc("Noch zu wenige Tage für einen Verlauf.", "Not enough days for a history yet."))
@@ -230,6 +223,9 @@ struct VitalsCurve: View {
     var body: some View {
         if let window = day.dayWindow {
             VStack(alignment: .leading, spacing: 8) {
+                if interactive {
+                    VitalsZoomCurve(kind: kind, window: window)
+                } else {
                 VitalsIntradayChart(
                     points: kind == .stress ? day.stressPoints : day.batteryPoints,
                     window: window,
@@ -237,8 +233,9 @@ struct VitalsCurve: View {
                     style: kind == .stress ? .bars { StressBand($0).color } : .area,
                     spans: day.spans(.asleep, color: Theme.sleepPurple) + day.spans(.active, color: Theme.textPrimary),
                     height: height,
-                    interactive: interactive
+                    interactive: false
                 )
+                }
                 HStack(spacing: 14) {
                     legend(Theme.sleepPurple.opacity(0.35), model.loc("Schlaf", "Sleep"))
                     legend(Theme.textPrimary.opacity(0.25), model.loc("Aktivität", "Activity"))
@@ -294,6 +291,44 @@ struct StressDistribution: View {
                     .accessibilityElement(children: .combine)
                 }
             }
+        }
+    }
+}
+
+/// Tageskurve, die sich bis auf Wochen und Monate herauszoomen lässt.
+private struct VitalsZoomCurve: View {
+    @Environment(AppModel.self) private var model
+    let kind: VitalKind
+    let window: DateInterval
+    @State private var viewport: ZoomViewport?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if let viewport {
+                ZoomLevelPicker(viewport: viewport, levels: [.halfDay, .day, .week, .month])
+                MetricChart(metric: kind == .stress ? .stress : .bodyBattery, viewport: viewport)
+            }
+        }
+        .onAppear {
+            guard viewport == nil else { return }
+            viewport = ZoomViewport(
+                span: window.duration, end: window.end.timeIntervalSinceReferenceDate,
+                bounds: ZoomViewport.bounds(from: model.availableKeys.first)
+            )
+        }
+    }
+}
+
+private extension VitalKind {
+    /// Kleinste Höhe der Skala, damit winzige Schwankungen nicht dramatisch wirken.
+    var minimumChartRange: Double {
+        switch self {
+        case .trainingStatus: return 1
+        case .vo2max, .fitnessAge, .respiration, .pulseOx: return 4
+        case .restingHR: return 10
+        case .recoveryTime: return 24
+        case .acuteLoad, .intensityMinutes: return 40
+        default: return 30
         }
     }
 }

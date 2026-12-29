@@ -93,7 +93,7 @@ struct GitHubTreeEntry: Encodable {
 
 /// Folgt keiner Weiterleitung. Sonst könnte ein umbenanntes Repository Daten an
 /// ein ungeprüftes Ziel lenken oder das Token an einen fremden Host gehen.
-private final class NoRedirects: NSObject, URLSessionTaskDelegate {
+private final class GitHubNoRedirects: NSObject, URLSessionTaskDelegate {
     func urlSession(
         _ session: URLSession, task: URLSessionTask,
         willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
@@ -132,7 +132,7 @@ public final class GitHubClient: @unchecked Sendable {
         configuration.httpCookieStorage = nil
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
         configuration.timeoutIntervalForRequest = 60
-        session = URLSession(configuration: configuration, delegate: NoRedirects(), delegateQueue: nil)
+        session = URLSession(configuration: configuration, delegate: GitHubNoRedirects(), delegateQueue: nil)
     }
 
     deinit {

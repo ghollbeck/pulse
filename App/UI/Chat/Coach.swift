@@ -375,7 +375,7 @@ final class Coach {
 extension AppModel {
     /// Alles, was der Coach sehen darf. Wege gehören nicht dazu.
     var coachSnapshot: CoachSnapshot {
-        CoachSnapshot(
+        var snapshot = CoachSnapshot(
             days: store.days, recovery: recoveryResults, sleep: sleepAnalyses, strain: strainResults, ages: ageResults,
             journal: journalEntries.filter { !$0.value.factors.isEmpty }, insights: journalInsights, bedtime: bedtimeTonight,
             profile: .init(
@@ -384,5 +384,11 @@ extension AppModel {
             ),
             language: language, isDemo: demoMode, lastSync: lastSyncAt
         )
+        snapshot.vitals = vitals
+        if CalendarModel.shared.sharesWithCoach {
+            snapshot.events = CalendarModel.shared.visibleEvents
+            snapshot.eventImpacts = CalendarModel.shared.impacts
+        }
+        return snapshot
     }
 }

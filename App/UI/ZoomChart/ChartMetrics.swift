@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Kennzahlen, die als zoombares Diagramm verfügbar sind.
 enum ChartMetric: String, CaseIterable, Identifiable {
-    case heartRate, recoveryStrain, recovery, strain, sleep, hrv, restingHR, respiration, spo2, skinTemperature, steps
+    case heartRate, stress, bodyBattery, recoveryStrain, recovery, strain, sleep, hrv, restingHR, respiration, spo2, skinTemperature, steps
 
     var id: String { rawValue }
 
@@ -10,6 +10,8 @@ enum ChartMetric: String, CaseIterable, Identifiable {
         let de = lang == .de
         switch self {
         case .heartRate: return de ? "Herzfrequenz" : "Heart rate"
+        case .stress: return "Stress"
+        case .bodyBattery: return "Body Battery"
         case .recoveryStrain: return "Recovery vs. Strain"
         case .recovery: return "Recovery"
         case .strain: return "Strain"
@@ -40,14 +42,14 @@ final class ChartContentCache {
             language = model.language
         }
         if let hit = stored[metric] { return hit }
-        let built = ChartContentBuilder(model: model).content(metric)
+        let built = MetricContentBuilder(model: model).content(metric)
         stored[metric] = built
         return built
     }
 }
 
 @MainActor
-struct ChartContentBuilder {
+struct MetricContentBuilder {
     let model: AppModel
 
     private func daily(_ value: (DayRecord) -> Double?) -> [(key: String, value: Double)] {
@@ -73,6 +75,10 @@ struct ChartContentBuilder {
                 domain: .fitted(minimum: 40, floor: 0),
                 axisFormat: whole("")
             )
+        case .stress:
+            return vitalCurve(.stress)
+        case .bodyBattery:
+            return vitalCurve(.bodyBattery)
         case .recoveryStrain:
             var recovery = recoverySeries()
             recovery.opacity = 0.75
@@ -175,6 +181,34 @@ struct ChartContentBuilder {
             ownDomain: low...high, opacity: 0.75, lineWidth: 1.3,
             format: whole(" bpm"), showsInReadout: false
         )
+    }
+
+    /// Stress und Body Battery: aus der Nähe je 5 Minuten, dann je Stunde,
+    /// weiter draußen Tageswerte.
+    private func vitalCurve(_ kind: VitalKind) -> ZoomChartContent {
+        let isStress = kind == .stress
+        let days = model.vitals.keys.sorted().compactMap { model.vitals[$0] }
+        let samples = days.flatMap { isStress ? $0.stressPoints : $0.batteryPoints }
+            .map { (t: $0.t.timeIntervalSinceReferenceDate, value: $0.value) }
+            .sorted { $0.t < $1.t }
+        let hour = ChartMath.hour
+        let day = ChartMath.day
+        let pairs = daily { record in model.vitals[record.date].flatMap { kind.historyValue($0, record) } }
+        var series = ZoomSeries(
+            id: kind.rawValue, name: kind.title(model.language), color: kind.color,
+            style: isStress ? .bars : .line(area: true),
+            lods: [
+                ChartLOD(unit: .minutes, maxSpan: 1.6 * day, points: ChartBuilder.buckets(samples, size: isStress ? 900 : 300, maxGap: 900)),
+                ChartLOD(unit: .hours, maxSpan: 9 * day, points: ChartBuilder.buckets(samples, size: (isStress ? 3 : 1) * hour, maxGap: 3 * hour)),
+            ] + ChartBuilder.calendarLODs(pairs),
+            colorForValue: isStress ? { StressBand($0).color } : nil,
+            format: whole("")
+        )
+        series.lineWidth = 2.2
+        let shades = days.flatMap { day in
+            day.spans(.asleep, color: Theme.sleepPurple) + day.spans(.active, color: Theme.textPrimary)
+        }.map { ZoomShade(x0: $0.start.timeIntervalSinceReferenceDate, x1: $0.end.timeIntervalSinceReferenceDate, color: $0.color) }
+        return ZoomChartContent(series: [series], domain: .fixed(0...100), axisFormat: whole(""), shades: shades)
     }
 
     private func sleep() -> ZoomChartContent {
@@ -343,7 +377,9 @@ struct TrendZoomChart: View {
                             colorForValue: colorForValue, format: format
                         )],
                         domain: fixedDomain.map { .fixed($0) } ?? .fitted(minimum: minimumRange, floor: 0),
-                        axisFormat: { "\(Int($0.rounded()))" }
+                        axisFormat: minimumRange < 5
+                            ? { String(format: "%.1f", locale: Locale(identifier: Fmt.language.localeIdentifier), $0) }
+                            : { "\(Int($0.rounded()))" }
                     ),
                     viewport: viewport,
                     height: height,
@@ -354,51 +390,5 @@ struct TrendZoomChart: View {
         .onAppear {
             if viewport == nil { viewport = ZoomViewport(days: days, firstKey: points.first?.key) }
         }
-    }
-}
-
-/// Zoombares Diagramm für Verläufe innerhalb eines Tages, z. B. Stress.
-struct IntradayZoomChart: View {
-    let name: String
-    let samples: [(t: Date, value: Double)]
-    let color: Color
-    var domain: ClosedRange<Double> = 0...100
-    var colorForValue: ((Double) -> Color)?
-    var bars = false
-    var maxGap: TimeInterval = 45 * 60
-    var format: (Double) -> String = { "\(Int($0.rounded()))" }
-    var height: CGFloat = 180
-    @State private var viewport: ZoomViewport?
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            if let viewport {
-                ZoomChart(content: content, viewport: viewport, events: CalendarModel.shared.chartEvents, height: height, accessibilityName: name)
-            }
-        }
-        .onAppear(perform: place)
-        .onChange(of: samples.first?.t) { place() }
-    }
-
-    private func place() {
-        guard let first = samples.first?.t, let last = samples.last?.t else { return }
-        let start = first.timeIntervalSinceReferenceDate
-        let end = max(last.timeIntervalSinceReferenceDate, start + 2 * ChartMath.hour)
-        viewport = ZoomViewport(span: end - start, bounds: start...end, spans: ChartMath.hour...(end - start))
-    }
-
-    private var content: ZoomChartContent {
-        let raw = samples.map { (t: $0.t.timeIntervalSinceReferenceDate, value: $0.value) }
-        let step = raw.count > 1 ? max(60, (raw[raw.count - 1].t - raw[0].t) / Double(raw.count - 1)) : 300
-        let points = bars ? ChartBuilder.buckets(raw, size: max(step, 600), maxGap: maxGap) : ChartBuilder.raw(raw, maxGap: maxGap)
-        return ZoomChartContent(
-            series: [ZoomSeries(
-                id: name, name: name, color: color, style: bars ? .bars : .line(area: true),
-                lods: [ChartLOD(unit: .minutes, maxSpan: .infinity, points: points)],
-                colorForValue: colorForValue, format: format
-            )],
-            domain: .fixed(domain),
-            axisFormat: { "\(Int($0.rounded()))" }
-        )
     }
 }

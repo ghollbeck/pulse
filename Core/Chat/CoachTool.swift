@@ -154,7 +154,7 @@ public struct CoachToolRegistry: Sendable {
 
     public static let standard = CoachToolRegistry([
         DailySummaryTool(), SleepNightTool(), HeartRateTool(), OvernightHRVTool(), WorkoutsTool(),
-        HealthStatusTool(), JournalTool(), ProfileTool(),
+        HealthStatusTool(), JournalTool(), ProfileTool(), CalendarEventsTool(),
         TrendTool(), CompareTool(), CorrelationTool(),
     ])
 

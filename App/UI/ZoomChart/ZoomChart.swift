@@ -267,9 +267,14 @@ private struct ZoomPainter {
     }
 
     private func drawSpans(_ context: inout GraphicsContext) {
-        guard !content.spans.isEmpty else { return }
+        guard !content.spans.isEmpty || !content.shades.isEmpty else { return }
         let alpha = ChartMath.weights([content.spanLimit], span: window.span)[0]
         guard alpha > 0.02 else { return }
+        for shade in content.shades where shade.x1 >= window.start && shade.x0 <= window.end {
+            let left = x(shade.x0)
+            let rect = CGRect(x: left, y: plot.minY, width: max(x(shade.x1) - left, 1), height: plot.height)
+            context.fill(Path(rect), with: .color(shade.color.opacity(0.12 * alpha)))
+        }
         let lanes: [SleepStage] = [.awake, .rem, .light, .deep]
         let laneHeight = plot.height / CGFloat(lanes.count)
         for span in content.spans where span.x1 >= window.start && span.x0 <= window.end {

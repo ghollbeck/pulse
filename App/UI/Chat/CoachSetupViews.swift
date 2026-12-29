@@ -60,8 +60,8 @@ struct CoachConsentView: View {
                     .foregroundStyle(Theme.textSecondary)
 
                 point("arrow.up.circle", model.loc("Was gesendet wird", "What is sent"), model.loc(
-                    "Deine Nachrichten und der bisherige Chat, dazu die Ortszeit. Alter, Geschlecht, Größe, Gewicht. Recovery, Belastung, Schlaf, Puls, HRV, Atmung, SpO₂, Hauttemperatur, VO₂max, Schritte und Workouts. Journal-Einträge, auch Alkohol, Krankheit und Sex.",
-                    "Your messages and the chat so far, plus your local time. Age, sex, height, weight. Recovery, strain, sleep, heart rate, HRV, breathing, SpO₂, skin temperature, VO₂max, steps and workouts. Journal entries, including alcohol, illness and sex."))
+                    "Deine Nachrichten und der bisherige Chat, dazu die Ortszeit. Alter, Geschlecht, Größe, Gewicht. Recovery, Belastung, Schlaf, Puls, HRV, Atmung, SpO₂, Hauttemperatur, VO₂max, Schritte und Workouts. Journal-Einträge, auch Alkohol, Krankheit und Sex. Ist dein Kalender verbunden, auch Titel und Zeiten deiner Termine; das lässt sich unter „Mehr“ beim Kalender abschalten.",
+                    "Your messages and the chat so far, plus your local time. Age, sex, height, weight. Recovery, strain, sleep, heart rate, HRV, breathing, SpO₂, skin temperature, VO₂max, steps and workouts. Journal entries, including alcohol, illness and sex. If your calendar is connected, the titles and times of your events too; you can turn that off under More, Calendar."))
                 point("clock", model.loc("Wann", "When"), model.loc(
                     "Nur wenn du eine Nachricht sendest oder neu beantworten lässt. Dann gehen eine Übersicht der letzten vier Wochen mit und die Daten, die der Coach dafür nachschlägt, auch ältere. Du siehst jeden Schritt.",
                     "Only when you send a message or ask for a new answer. It includes an overview of the last four weeks and whatever the coach looks up for it, which can be older. You see every step."))

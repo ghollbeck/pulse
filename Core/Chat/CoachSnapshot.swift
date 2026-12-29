@@ -32,6 +32,10 @@ public struct CoachSnapshot: Sendable {
     public var ages: [String: AgeResult]
     public var journal: [String: JournalEntry]
     public var insights: [FactorInsight]
+    public var vitals: [String: VitalsDay] = [:]
+    /// Leer, wenn kein Kalender verbunden oder die Freigabe aus ist.
+    public var events: [CalendarEvent] = []
+    public var eventImpacts: [String: EventImpact] = [:]
     public var bedtime: BedtimeRecommendation?
     public var profile: Profile
     public var language: PulseLanguage
@@ -86,6 +90,15 @@ public struct CoachSnapshot: Sendable {
         case .vo2max: return days[key]?.vo2max
         case .steps: return days[key]?.steps.map(Double.init)
         case .pulseAge: return ages[key]?.pulseAge
+        case .stress: return vitals[key]?.stress?.average
+        case .bodyBatteryHigh: return vitals[key]?.bodyBattery.flatMap { $0.calibrating ? nil : $0.high }
+        case .bodyBatteryLow: return vitals[key]?.bodyBattery.flatMap { $0.calibrating ? nil : $0.low }
+        case .trainingReadiness: return vitals[key]?.readiness.map { Double($0.score) }
+        case .sleepScore: return vitals[key]?.sleepScore.map { Double($0.score) }
+        case .acuteLoad: return vitals[key]?.load?.acute
+        case .loadRatio: return vitals[key]?.load?.ratio
+        case .recoveryTime: return vitals[key]?.recoveryTime?.hours
+        case .intensityMinutes: return vitals[key]?.intensity?.total
         }
     }
 
@@ -129,6 +142,15 @@ public enum CoachMetric: String, CaseIterable, Sendable {
     case skinTemperature = "skin_temp"
     case vo2max, steps
     case pulseAge = "pulse_age"
+    case stress = "stress_avg"
+    case bodyBatteryHigh = "body_battery_high"
+    case bodyBatteryLow = "body_battery_low"
+    case trainingReadiness = "training_readiness"
+    case sleepScore = "sleep_score"
+    case acuteLoad = "acute_load_7d"
+    case loadRatio = "load_ratio"
+    case recoveryTime = "recovery_time_h"
+    case intensityMinutes = "intensity_minutes"
 
     public var unit: String {
         switch self {
@@ -144,12 +166,17 @@ public enum CoachMetric: String, CaseIterable, Sendable {
         case .vo2max: return "ml/kg/min"
         case .steps: return "steps"
         case .pulseAge: return "years"
+        case .stress, .bodyBatteryHigh, .bodyBatteryLow, .trainingReadiness, .sleepScore: return "0-100"
+        case .acuteLoad: return "points"
+        case .loadRatio: return "ratio"
+        case .recoveryTime: return "h"
+        case .intensityMinutes: return "min, vigorous counted twice"
         }
     }
 
     public var digits: Int {
         switch self {
-        case .skinTemperature, .sleepHours: return 2
+        case .skinTemperature, .sleepHours, .loadRatio: return 2
         case .strain, .respiratoryRate, .spo2, .vo2max, .pulseAge: return 1
         default: return 0
         }
@@ -175,6 +202,15 @@ public enum CoachMetric: String, CaseIterable, Sendable {
         case .vo2max: return "VO₂max"
         case .steps: return de ? "Schritte" : "Steps"
         case .pulseAge: return de ? "Pulse Alter" : "Pulse Age"
+        case .stress: return "Stress"
+        case .bodyBatteryHigh: return de ? "Body Battery (Höchststand)" : "Body Battery (high)"
+        case .bodyBatteryLow: return de ? "Body Battery (Tiefststand)" : "Body Battery (low)"
+        case .trainingReadiness: return de ? "Trainingsbereitschaft" : "Training Readiness"
+        case .sleepScore: return "Sleep Score"
+        case .acuteLoad: return de ? "Akute Belastung" : "Acute Load"
+        case .loadRatio: return de ? "Belastungsverhältnis" : "Load ratio"
+        case .recoveryTime: return de ? "Erholungszeit" : "Recovery Time"
+        case .intensityMinutes: return de ? "Intensitätsminuten" : "Intensity Minutes"
         }
     }
 }

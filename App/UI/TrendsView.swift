@@ -6,7 +6,7 @@ struct TrendsView: View {
     @State private var viewport: ZoomViewport?
 
     private static let metrics: [ChartMetric] = [
-        .recoveryStrain, .heartRate, .hrv, .sleep, .restingHR, .steps, .respiration, .spo2,
+        .recoveryStrain, .heartRate, .stress, .bodyBattery, .hrv, .sleep, .restingHR, .steps, .respiration, .spo2,
     ]
 
     var body: some View {

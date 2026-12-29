@@ -39,7 +39,7 @@ enum CoachFormat {
 
 struct DailySummaryTool: CoachTool {
     let name = "get_daily_summaries"
-    let description = "Daily scores and metrics for a date range: recovery, strain, sleep, HRV, resting heart rate, respiratory rate, SpO2, skin temperature, VO2max, steps, workout count. Use granularity week for ranges over 92 days. null means not measured. strain_estimated marks days whose strain was estimated from workouts and steps because heart rate samples are only kept for 28 days; do not compare those with measured days."
+    let description = "Daily scores and metrics for a date range: recovery, strain, sleep, HRV, resting heart rate, respiratory rate, SpO2, skin temperature, VO2max, steps, stress, Body Battery, Training Readiness, Sleep Score, load ratio, intensity minutes, workout count. Use granularity week for ranges over 92 days. null means not measured. strain_estimated marks days whose strain was estimated from workouts and steps because heart rate samples are only kept for 28 days; do not compare those with measured days."
     let parameters: [CoachParameter] = [
         .startDate, .endDate,
         CoachParameter("granularity", .oneOf(["day", "week"]), "day: one row per day (max 92 days). week: averages per week starting Monday (max 400 days). null = day.", optional: true),
@@ -48,6 +48,7 @@ struct DailySummaryTool: CoachTool {
     private static let metrics: [CoachMetric] = [
         .recovery, .strain, .sleepHours, .sleepPerformance, .sleepDebt, .hrv, .restingHR,
         .respiratoryRate, .spo2, .skinTemperature, .vo2max, .steps,
+        .stress, .bodyBatteryHigh, .bodyBatteryLow, .trainingReadiness, .sleepScore, .loadRatio, .intensityMinutes,
     ]
 
     func activity(_ arguments: CoachArguments, _ language: PulseLanguage) -> String {
