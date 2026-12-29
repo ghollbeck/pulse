@@ -47,7 +47,7 @@ targets:
           - UIInterfaceOrientationPortrait
         ITSAppUsesNonExemptEncryption: false
         CADisableMinimumFrameDurationOnPhone: true
-        NSCalendarsFullAccessUsageDescription: "Pulse shows your events in its charts, so you can see when your heart rate rose. They stay on this iPhone."
+        NSCalendarsFullAccessUsageDescription: "Pulse shows your events in its charts, so you can see when your heart rate rose. They stay on this iPhone unless you let the coach use them."
         NSLocationAlwaysAndWhenInUseUsageDescription: "With Always, Pulse keeps recording your route when the app is closed, so the map covers your whole day. Routes stay on this iPhone."
         NSLocationWhenInUseUsageDescription: "Pulse records your route on this iPhone to show it on the map, coloured by heart rate or pace."
         NSPhotoLibraryAddUsageDescription: Pulse saves the image you chose to share to your photo library.
