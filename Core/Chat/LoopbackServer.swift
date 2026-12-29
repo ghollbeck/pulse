@@ -57,9 +57,9 @@ public final class LoopbackServer: @unchecked Sendable {
             queue.async { [self] in
                 listener = nil
                 if case .cancelled = current.state { return continuation.resume() }
-                current.stateUpdateHandler = { [weak current] state in
+                current.stateUpdateHandler = { state in
                     guard case .cancelled = state else { return }
-                    current?.stateUpdateHandler = nil
+                    current.stateUpdateHandler = nil
                     continuation.resume()
                 }
                 current.cancel()
