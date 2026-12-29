@@ -4,14 +4,19 @@ import Security
 /// Minimaler Keychain-Wrapper für Token-Speicherung.
 public enum Keychain {
     @discardableResult
-    public static func save(_ data: Data, service: String, account: String) -> Bool {
+    public static func save(
+        _ data: Data,
+        service: String,
+        account: String,
+        accessible: CFString = kSecAttrAccessibleAfterFirstUnlock
+    ) -> Bool {
         delete(service: service, account: account)
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
             kSecAttrAccount as String: account,
             kSecValueData as String: data,
-            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlock,
+            kSecAttrAccessible as String: accessible,
         ]
         return SecItemAdd(query as CFDictionary, nil) == errSecSuccess
     }
