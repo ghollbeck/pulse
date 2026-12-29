@@ -8,6 +8,22 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- **Vitals under the names Garmin uses**: Training Readiness, Body Battery, Stress, HRV Status,
+  Sleep Score, Recovery Time, Training Status, Acute Load, Intensity Minutes, VO2 Max and
+  Fitness Age, each with ranges, history and an explanation. The values are Pulse's own
+  estimates, not Garmin's algorithms.
+- **Weekly summary** on Today: the last seven full days against the seven before.
+- **Zoomable charts everywhere**: pinch from 12 hours to a year. Detail changes on the way
+  from single readings to days, weeks and months. All charts on Trends zoom together.
+- **Smoothed overnight HRV curve** (local regression) over the 5-minute readings.
+- **Calendar events in charts**: connect Google Calendar or the iPhone's calendars, see
+  events as dots and how your heart rate compared with the hours around them.
+- **Map metrics and overviews**: speed, pace, HR zone, effort, elevation, slope, time of day
+  and more; week, month and year with every route overlaid; smooth or stepped colours.
+- **GitHub backup**: uploads your Google data to a private repository of your own. Public
+  repositories are refused.
+- **Coach**: chat about your data with your ChatGPT plan (Sign in with ChatGPT) or an API key.
+  Opt-in; nothing is sent before you agree.
 - **Map of your day**: optional all-day GPS recording, also in the background, with the
   path coloured by heart rate or pace. Routes stay on the iPhone. Switch, status and
   *Delete all routes* are under *More → Map*.
