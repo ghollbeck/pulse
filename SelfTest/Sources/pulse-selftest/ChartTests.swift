@@ -56,6 +56,9 @@ func runChartTests() {
     let year = ChartTicks.ticks(from: spring, to: spring + 365 * day, minSpacing: 20 * day, calendar: berlin)
     check(year.allSatisfy { $0.kind <= .month } && year.count == 12, "Ein Jahr zeigt nur Monate (\(year.count))")
 
+    let quarters = ChartTicks.ticks(from: spring, to: spring + 365 * day, minSpacing: 40 * day, calendar: berlin)
+    check(quarters.filter { $0.kind == .month }.count == 3 && quarters.contains { $0.kind == .year }, "Eng: Jahresanfang und Quartale (\(quarters.count))")
+
     section("HRV-Glättung")
     let night = (0..<96).map { index -> (t: Double, value: Double) in
         (t: Double(index) * 300, value: 50 + 10 * sin(Double(index) / 20) + (index % 2 == 0 ? 8 : -8))

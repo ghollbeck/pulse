@@ -61,7 +61,7 @@ struct CoachView: View {
                         .accessibilityLabel(model.loc("Schließen", "Close"))
                 }
                 if model.demoMode {
-                    ToolbarItem(placement: .topBarLeading) { PillBadge(text: "Demo", color: Theme.yellow) }
+                    ToolbarItem(placement: .topBarLeading) { PillBadge(text: "Demo", color: Theme.yellow).fixedSize() }
                 }
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     if coach.isLoaded, consented {
@@ -351,7 +351,7 @@ private struct CoachHistoryView: View {
                                 Text(Fmt.relative(conversation.updatedAt)).font(.caption).foregroundStyle(Theme.textSecondary)
                             }
                             Spacer()
-                            if conversation.isDemo { PillBadge(text: "Demo", color: Theme.yellow) }
+                            if conversation.isDemo { PillBadge(text: "Demo", color: Theme.yellow).fixedSize() }
                         }
                         .contentShape(Rectangle())
                     }

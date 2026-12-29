@@ -215,6 +215,8 @@ struct CalendarConnectButtons: View {
             }
         }
         .font(.subheadline.weight(.semibold))
+        // Zwei Tasten in einer Formularzeile: ohne eigenen Stil löst ein Tipp beide aus.
+        .buttonStyle(.borderless)
     }
 }
 
@@ -241,6 +243,7 @@ struct CalendarProblemView: View {
                 EmptyView()
             }
         }
+        .buttonStyle(.borderless)
     }
 
     private var text: String {

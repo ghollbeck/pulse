@@ -193,13 +193,15 @@ private struct WeeklyRowView: View {
                 .font(.system(.subheadline, design: .rounded).weight(.bold).monospacedDigit())
                 .foregroundStyle(Theme.textPrimary)
             HStack(spacing: 3) {
-                if let trend = row.trend {
-                    Image(systemName: trend == .up ? "arrow.up" : (trend == .down ? "arrow.down" : "equal"))
+                if let trend = row.trend, trend == .up || trend == .down {
+                    Image(systemName: trend == .up ? "arrow.up" : "arrow.down")
                         .font(.caption2.weight(.bold))
+                    Text(deltaText)
+                } else {
+                    Text(row.trend == nil ? deltaText : (Fmt.language == .de ? "ähnlich" : "similar"))
                 }
-                Text(deltaText)
-                    .font(.caption.weight(.semibold).monospacedDigit())
             }
+            .font(.caption.weight(.semibold).monospacedDigit())
             .foregroundStyle(deltaColor)
             .frame(minWidth: 62, alignment: .trailing)
         }

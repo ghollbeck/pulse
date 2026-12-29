@@ -296,6 +296,7 @@ struct MetricChart: View {
     let viewport: ZoomViewport
     var height: CGFloat = 190
     var showsEvents = true
+    var compactReadout = false
 
     private let calendar = CalendarModel.shared
     @State private var openEvent: CalendarEvent?
@@ -310,6 +311,7 @@ struct MetricChart: View {
                 viewport: viewport,
                 events: showsEvents ? calendar.chartEvents : [],
                 height: height,
+                compactReadout: compactReadout,
                 accessibilityName: metric.title(model.language),
                 onSelectEvent: { id in openEvent = calendar.event(id) }
             )

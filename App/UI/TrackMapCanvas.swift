@@ -465,8 +465,7 @@ extension TrackMapCanvas {
 
             let walked = lines.filter { $0.isColored && !$0.isTransport }
             // Zwei Lagen, damit der Schein weich ausläuft.
-            return walked.map { polyline($0, TrackStroke(width: 20, alpha: 0.09, cap: .butt)) }
-                + walked.map { polyline($0, TrackStroke(width: 11, alpha: 0.2, cap: .butt)) }
+            return walked.map { polyline($0, TrackStroke(width: 11, alpha: 0.18, cap: .butt)) }
                 + lines.filter { !$0.isColored }.map {
                     polyline($0, TrackStroke(width: 2, alpha: $0.isTransport ? 0.55 : 0.8))
                 }
@@ -508,8 +507,7 @@ extension TrackMapCanvas {
             var below: [any TrackLayerOverlay] = []
             let walked = groups.filter { isBand($0) && !$0.key.isTransport }
             if period == .day || period == .week {
-                below += walked.map { overlay($0, TrackStroke(width: width * 4, alpha: 0.09, cap: .butt)) }
-                below += walked.map { overlay($0, TrackStroke(width: width * 2.2, alpha: 0.2, cap: .butt)) }
+                below += walked.map { overlay($0, TrackStroke(width: width * 2.2, alpha: 0.18, cap: .butt)) }
             } else if !walked.isEmpty {
                 // Bei vielen Wegen verschmiert der Schein; ein Saum trennt sie von der Karte.
                 let casing = TrackMultiPolyline(walked.flatMap { lines[$0.key] ?? [] })

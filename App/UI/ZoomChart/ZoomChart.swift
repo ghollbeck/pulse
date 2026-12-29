@@ -10,6 +10,8 @@ struct ZoomChart: View {
     var events: [ZoomEvent] = []
     var height: CGFloat = 190
     var showsReadout = true
+    /// Kleinere Ablesezeile, wenn der aktuelle Wert schon groß darüber steht.
+    var compactReadout = false
     var accessibilityName: String
     var onSelectEvent: (String) -> Void = { _ in }
 
@@ -21,7 +23,7 @@ struct ZoomChart: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             if showsReadout {
-                ZoomReadout(content: content, viewport: viewport, events: events)
+                ZoomReadout(content: content, viewport: viewport, events: events, isCompact: compactReadout)
             }
             ZoomPlot(content: content, viewport: viewport, scale: scale, events: events)
                 .frame(height: height)
@@ -201,20 +203,20 @@ private struct ZoomPainter {
 
     private func drawTimeAxis(_ context: inout GraphicsContext) {
         let perPoint = window.span / Double(max(plot.width, 1))
-        let ticks = ChartTicks.ticks(from: window.start, to: window.end, minSpacing: perPoint * 30)
+        let ticks = ChartTicks.ticks(from: window.start, to: window.end, minSpacing: perPoint * 16)
         var labels: [CGFloat] = []
         for tick in ticks {
             let position = x(tick.x)
             let spacing = tick.spacing / perPoint
-            let line = ChartMath.smoothstep(spacing, 30, 56)
+            let line = ChartMath.smoothstep(spacing, 16, 40)
             var path = Path()
             path.move(to: CGPoint(x: position, y: plot.minY))
             path.addLine(to: CGPoint(x: position, y: plot.maxY))
             context.stroke(path, with: .color(Theme.stroke.opacity(line * (tick.kind == .hour ? 0.7 : 1))), lineWidth: tick.kind <= .month ? 1 : 0.6)
 
             let distance = labels.map { abs($0 - position) }.min() ?? .infinity
-            let alpha = ChartMath.smoothstep(spacing, 38, 58)
-                * ChartMath.smoothstep(Double(distance), 36, 50)
+            let alpha = ChartMath.smoothstep(spacing, tick.kind == .month ? 26 : 38, tick.kind == .month ? 36 : 58)
+                * ChartMath.smoothstep(Double(distance), tick.kind == .month ? 24 : 36, tick.kind == .month ? 32 : 50)
                 * ChartMath.smoothstep(Double(min(position, plot.width + 20 - position)), 4, 18)
             guard alpha > 0.02 else { continue }
             labels.append(position)
@@ -235,7 +237,7 @@ private struct ZoomPainter {
         let steps = ChartMath.niceSteps(for: range)
         guard let finest = steps.last else { return }
         for step in steps {
-            let alpha = ChartMath.smoothstep(step * perUnit, 26, 42)
+            let alpha = ChartMath.smoothstep(step * perUnit, 15, 24)
             guard alpha > 0.02 else { break }
             var value = (lower / step).rounded(.up) * step
             while value <= upper {
@@ -467,8 +469,10 @@ private struct ZoomPainter {
             let dot = 3 + min(CGFloat(cluster.events.count - 1), 4) * 0.55
             // Der Punkt wächst zur Kapsel, die so breit ist wie der Termin.
             let half = dot + (max(width / 2 - 1, dot) - dot) * CGFloat(pill)
+            // Am Rand ganz sichtbar statt halb abgeschnitten.
+            let center = pill > 0.05 ? cluster.x : min(max(cluster.x, dot + 1), plot.width - dot - 1)
             let thick = dot + (8 - dot) * CGFloat(pill)
-            let rect = CGRect(x: cluster.x - half, y: middle - thick, width: half * 2, height: thick * 2)
+            let rect = CGRect(x: center - half, y: middle - thick, width: half * 2, height: thick * 2)
             context.fill(Path(roundedRect: rect, cornerRadius: thick), with: .color(color.opacity(1 - 0.78 * pill)))
             if marksEvents, cluster.level == .high, pill < 0.5 {
                 context.stroke(Path(ellipseIn: rect.insetBy(dx: -2, dy: -2)), with: .color(color), lineWidth: 1)
@@ -477,13 +481,10 @@ private struct ZoomPainter {
                 // Zu schmal für den Titel in der Kapsel: daneben, bis zum nächsten Termin.
                 let next = index + 1 < layout.clusters.count ? layout.clusters[index + 1].x - dot : plot.width
                 let room = next - rect.maxX - 8
-                if room > 24 {
-                    var label = context
-                    label.clip(to: Path(CGRect(x: rect.maxX + 4, y: 0, width: room, height: ZoomEventLayout.laneHeight)))
-                    label.draw(
-                        Text(event.title).font(.system(size: 10, weight: .medium)).foregroundColor(Theme.textSecondary.opacity(eventDetail)),
-                        at: CGPoint(x: rect.maxX + 4, y: middle), anchor: .leading
-                    )
+                let font = Font.system(size: 10, weight: .medium)
+                let color = Theme.textSecondary.opacity(eventDetail)
+                if room > 24, let title = fitted(event.title, font: font, width: room, context) {
+                    context.draw(Text(title).font(font).foregroundColor(color), at: CGPoint(x: rect.maxX + 4, y: middle), anchor: .leading)
                 }
             } else if pill > 0.3 {
                 var label = context
@@ -494,6 +495,22 @@ private struct ZoomPainter {
                 label.draw(text, at: CGPoint(x: fits ? rect.midX : rect.minX + 6, y: middle), anchor: fits ? .center : .leading)
             }
         }
+    }
+
+    /// Kürzt mit Auslassungszeichen; nil, wenn kaum etwas übrig bliebe.
+    private func fitted(_ title: String, font: Font, width: CGFloat, _ context: GraphicsContext) -> String? {
+        func fits(_ text: String) -> Bool {
+            context.resolve(Text(text).font(font)).measure(in: CGSize(width: 1000, height: 30)).width <= width
+        }
+        let title = String(title.prefix(40))
+        if fits(title) { return title }
+        var low = 0
+        var high = title.count
+        while low < high {
+            let middle = (low + high + 1) / 2
+            if fits(title.prefix(middle) + "…") { low = middle } else { high = middle - 1 }
+        }
+        return low >= 3 ? title.prefix(low).trimmingCharacters(in: .whitespaces) + "…" : nil
     }
 
     // MARK: Ablesung
@@ -584,6 +601,7 @@ private struct ZoomReadout: View {
     let content: ZoomChartContent
     let viewport: ZoomViewport
     let events: [ZoomEvent]
+    var isCompact = false
 
     var body: some View {
         let window = viewport.settledWindow
@@ -596,7 +614,7 @@ private struct ZoomReadout: View {
                     let value = selection.map { series.value(at: $0, span: window.span) } ?? series.average(in: window)
                     HStack(alignment: .firstTextBaseline, spacing: 5) {
                         Text(value.map(series.format) ?? "–")
-                            .font(.system(shown.count > 1 ? .title3 : .title2, design: .rounded).weight(.bold).monospacedDigit())
+                            .font(.system(isCompact ? .subheadline : (shown.count > 1 ? .title3 : .title2), design: .rounded).weight(.bold).monospacedDigit())
                             .foregroundStyle(value.flatMap { series.colorForValue?($0) } ?? series.color)
                             .contentTransition(.numericText())
                         if shown.count > 1 {

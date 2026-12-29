@@ -111,6 +111,15 @@ public enum ChartTicks {
         }
 
         walk(.year, 1, .year, 365 * ChartMath.day)
+        // Quartalsanfänge zuerst: auf ein Jahr passen nicht alle Monatsnamen.
+        if 91 * ChartMath.day >= minSpacing,
+           var month = calendar.dateInterval(of: .month, for: Date(timeIntervalSinceReferenceDate: start))?.start {
+            while month.timeIntervalSinceReferenceDate <= end {
+                if calendar.component(.month, from: month) % 3 == 1 { add(month, .month, 91 * ChartMath.day) }
+                guard let next = calendar.date(byAdding: .month, value: 1, to: month), next > month else { break }
+                month = next
+            }
+        }
         walk(.month, 1, .month, 30 * ChartMath.day)
         walk(.weekOfYear, 1, .week, 7 * ChartMath.day)
         walk(.day, 1, .day, ChartMath.day)

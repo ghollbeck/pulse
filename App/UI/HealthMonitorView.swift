@@ -70,7 +70,7 @@ struct HealthMonitorView: View {
                 }
 
                 if let viewport {
-                    MetricChart(metric: status.kind.chartMetric, viewport: viewport, height: 130, showsEvents: false)
+                    MetricChart(metric: status.kind.chartMetric, viewport: viewport, height: 130, showsEvents: false, compactReadout: true)
                 }
             }
         }
