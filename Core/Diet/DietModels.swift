@@ -164,7 +164,8 @@ public struct DietLogData: Codable, Hashable, Sendable {
         }
         return latest.sorted {
             let a = count[$0.key] ?? 0, b = count[$1.key] ?? 0
-            return a != b ? a > b : $0.value.loggedAt > $1.value.loggedAt
+            if a != b { return a > b }
+            return ($0.value.loggedAt, $1.key) > ($1.value.loggedAt, $0.key)
         }.prefix(limit).map(\.value)
     }
 

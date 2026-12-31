@@ -357,7 +357,7 @@ struct NumberRow: View {
         }
         .onAppear { text = shown }
         .onChange(of: text) { if focused { value = parsed } }
-        .onChange(of: value) { if !focused { text = shown } }
+        .onChange(of: value) { if !focused || value != parsed { text = shown } }
     }
 
     private var parsed: Double? {

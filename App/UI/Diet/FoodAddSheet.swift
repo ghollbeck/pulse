@@ -102,6 +102,13 @@ private struct AmountView: View {
     @State private var grams: Double?
     @State private var failed = false
 
+    init(base: FoodEntry, portion: Double?, done: @escaping () -> Void) {
+        self.base = base
+        self.portion = portion
+        self.done = done
+        _grams = State(initialValue: portion)
+    }
+
     private var entry: FoodEntry {
         var copy = base
         copy.nutrients = base.nutrients * factor
@@ -116,7 +123,7 @@ private struct AmountView: View {
                 Section {
                     if let portion {
                         NumberRow(label: model.loc("Menge", "Amount"), unit: "g", value: Binding(
-                            get: { grams ?? portion },
+                            get: { grams },
                             set: { grams = $0; factor = ($0 ?? 0) / portion }
                         ))
                     }
