@@ -8,6 +8,7 @@ struct SettingsView: View {
     @State private var confirmDemoEnd = false
     @State private var confirmDeleteTracks = false
     @Environment(\.openURL) private var openURL
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         @Bindable var model = model
@@ -33,7 +34,11 @@ struct SettingsView: View {
                 .themedRows()
             }
             .themedList()
-            .navigationTitle(model.loc("Mehr", "More"))
+            .navigationTitle(model.loc("Einstellungen", "Settings"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button(model.loc("Fertig", "Done")) { dismiss() } }
+            }
             .sheet(isPresented: $showConnectSheet) {
                 ConnectSheet()
             }

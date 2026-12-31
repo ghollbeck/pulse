@@ -25,6 +25,9 @@ struct RootView: View {
     }
 }
 
+/// Höchstens fünf Tabs, sonst versteckt iOS den Rest hinter „Mehr“.
+/// Einstellungen liegen deshalb hinter dem Zahnrad auf Heute, die
+/// Gesundheitswerte im Tab Trends.
 struct MainTabs: View {
     @Environment(AppModel.self) private var model
 
@@ -34,12 +37,10 @@ struct MainTabs: View {
                 .tabItem { Label(model.loc("Heute", "Today"), systemImage: "gauge.with.needle") }
             TrackMapView()
                 .tabItem { Label(model.loc("Karte", "Map"), systemImage: "map.fill") }
-            TrendsView()
+            NavigationStack { TrainingView() }
+                .tabItem { Label("Fitness", systemImage: "dumbbell.fill") }
+            TrendsTab()
                 .tabItem { Label("Trends", systemImage: "chart.xyaxis.line") }
-            HealthMonitorView()
-                .tabItem { Label(model.loc("Gesundheit", "Health"), systemImage: "heart.text.square.fill") }
-            SettingsView()
-                .tabItem { Label(model.loc("Mehr", "More"), systemImage: "gearshape.fill") }
         }
         .toolbarBackground(Theme.bar, for: .tabBar)
         .toolbarBackground(.visible, for: .tabBar)

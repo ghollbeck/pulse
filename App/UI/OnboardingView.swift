@@ -41,7 +41,7 @@ struct OnboardingView: View {
                 .font(.system(size: 42, weight: .bold, design: .rounded))
                 .foregroundStyle(Theme.textPrimary)
 
-            // Sprachwahl direkt beim Einrichten (auch später unter Mehr änderbar).
+            // Sprachwahl direkt beim Einrichten (auch später in den Einstellungen änderbar).
             Picker("Sprache / Language", selection: Binding(
                 get: { model.language },
                 set: { model.language = $0 }
@@ -108,7 +108,7 @@ struct OnboardingView: View {
 }
 
 /// Schritt 2 des Onboardings: Profil (Alter, Geschlecht, Größe, Gewicht),
-/// danach Verbindung oder Demo. Dieselben Felder liegen auch unter „Mehr".
+/// danach Verbindung oder Demo. Dieselben Felder liegen auch in den Einstellungen.
 struct ProfileSetupView: View {
     @Environment(AppModel.self) private var model
     var onConnect: () -> Void

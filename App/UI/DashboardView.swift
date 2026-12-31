@@ -4,6 +4,7 @@ struct DashboardView: View {
     @Environment(AppModel.self) private var model
     @State private var showCustomize = false
     @State private var showShare = false
+    @State private var showSettings = false
 
     var body: some View {
         NavigationStack {
@@ -14,33 +15,32 @@ struct DashboardView: View {
                 } else {
                     EmptyDataHint(text: model.isConnected
                         ? model.loc("Noch keine Daten – starte oben rechts eine Synchronisierung.", "No data yet – tap sync in the top right corner.")
-                        : model.loc("Keine Daten vorhanden. Verbinde Google Health oder starte den Demo-Modus unter „Mehr“.", "No data. Connect Google Health or start demo mode under More."))
+                        : model.loc("Keine Daten vorhanden. Verbinde Google Health oder starte den Demo-Modus in den Einstellungen.", "No data. Connect Google Health or start demo mode in Settings."))
                 }
             }
             .navigationTitle(Fmt.dayTitle(model.selectedDayKey))
             .navigationBarTitleDisplayMode(.large)
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button { showSettings = true } label: { Image(systemName: "gearshape") }
+                        .accessibilityLabel(model.loc("Einstellungen", "Settings"))
+                }
                 if model.demoMode {
                     ToolbarItem(placement: .topBarLeading) {
                         PillBadge(text: "Demo", color: Theme.yellow).fixedSize()
                     }
                 }
+                ToolbarItem(placement: .topBarTrailing) { CalendarToggle() }
                 ToolbarItem(placement: .topBarTrailing) {
-                    if model.hasData {
-                        Button {
-                            showShare = true
-                        } label: {
-                            Image(systemName: "square.and.arrow.up")
+                    Menu {
+                        if model.hasData {
+                            Button(model.loc("Als Bild teilen", "Share as image"), systemImage: "square.and.arrow.up") { showShare = true }
                         }
-                        .accessibilityLabel(model.loc("Als Bild teilen", "Share as image"))
-                    }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        showCustomize = true
+                        Button(model.loc("Karten anpassen", "Customize cards"), systemImage: "slider.horizontal.3") { showCustomize = true }
                     } label: {
-                        Image(systemName: "slider.horizontal.3")
+                        Image(systemName: "ellipsis.circle")
                     }
+                    .accessibilityLabel(model.loc("Weitere Optionen", "More options"))
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     if model.isConnected {
@@ -61,6 +61,7 @@ struct DashboardView: View {
             .sheet(isPresented: $showCustomize) {
                 DashboardCustomizeSheet()
             }
+            .sheet(isPresented: $showSettings) { SettingsView() }
             .sheet(isPresented: $showShare) {
                 ShareCardSheet(dayKey: model.selectedDayKey)
             }

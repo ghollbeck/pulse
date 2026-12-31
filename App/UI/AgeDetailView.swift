@@ -154,7 +154,7 @@ struct AgeDetailView: View {
                 methodRow("2.", model.loc("HRV → HRV-Alter", "HRV → HRV age"), model.loc("Der nächtliche RMSSD wird gegen alterstypische Referenzwerte verglichen.", "Nightly RMSSD is compared against age-typical reference values."))
                 methodRow("3.", model.loc("Korrekturen", "Corrections"), model.loc("Ruhepuls (Mortalitäts-Gradient), Schlafperformance und Aktivität justieren das Ergebnis gedeckelt nach.", "Resting HR (mortality gradient), sleep performance and activity adjust the result within caps."))
                 Divider().background(Theme.stroke)
-                Text(model.loc("Geschlecht (\(model.sex.label(model.language))) und Alter (\(model.age)) fließen in die Normkurven ein – anpassbar im Tab Mehr.", "Sex (\(model.sex.label(model.language))) and age (\(model.age)) feed the reference curves – adjustable in the More tab."))
+                Text(model.loc("Geschlecht (\(model.sex.label(model.language))) und Alter (\(model.age)) fließen in die Normkurven ein – anpassbar in den Einstellungen.", "Sex (\(model.sex.label(model.language))) and age (\(model.age)) feed the reference curves – adjustable in Settings."))
                     .font(.caption2)
                     .foregroundStyle(Theme.textSecondary)
                 Text(model.loc("Quellen: FRIEND-Register (Kaminsky 2015) · Mandsager, JAMA Netw Open 2018 · Uth, Eur J Appl Physiol 2004 · Zhang, CMAJ 2016. Orientierung, kein medizinischer Befund.", "Sources: FRIEND registry (Kaminsky 2015) · Mandsager, JAMA Netw Open 2018 · Uth, Eur J Appl Physiol 2004 · Zhang, CMAJ 2016. Orientation, not a medical finding."))

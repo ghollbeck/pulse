@@ -25,7 +25,7 @@ against the new API. Sources:
 
 Because the API is new (v4, launched May 2026) and not every field name is finalized,
 Pulse decodes **tolerantly** (candidate keys, read-variant fallback) and logs every
-metric individually in the in-app **sync log** (under "More"). A single missing data
+metric individually in the in-app **sync log** (under "Settings"). A single missing data
 type never blocks the rest.
 
 ---
@@ -100,7 +100,7 @@ realistic sample data.
 
 ## Route recording (optional)
 
-Turn it on under *More → Map → Record routes*. iOS asks twice: first allow access *While
+Turn it on under *Settings → Map → Record routes*. iOS asks twice: first allow access *While
 Using the App*, then change it to *Always*. Keep **Precise Location** on, a rough area is
 not enough to draw a path. No Google setup is needed for the route itself; the heart-rate
 colours appear after the next sync.
@@ -217,7 +217,7 @@ above your real age. Implementation: [AgeEngine.swift](Core/Metrics/AgeEngine.sw
 Against double counting: the resting-HR correction is skipped when VO₂max was
 **estimated**, because the resting HR already sits inside that estimate. The score
 appears after roughly **30 days** of measurements (provisional from 14), before that
-it shows "calibrating". Age and sex (settings under "More") select the reference
+it shows "calibrating". Age and sex (settings under "Settings") select the reference
 curves. **Orientation, not a medical finding.**
 
 Sources: [Mandsager 2018](https://jamanetwork.com/journals/jamanetworkopen/fullarticle/2707428) ·
@@ -265,7 +265,7 @@ throttled to stay under Google's limit of 300 requests per minute per user.
 
 ## Troubleshooting
 
-- **Gaps in the recorded route**: check *More → Map* for the status, access must be
+- **Gaps in the recorded route**: check *Settings → Map* for the status, access must be
   *Always* with Precise Location on, and do not swipe the app away in the app switcher.
 - **"Sign-in expired, please reconnect"**: normal in testing mode (7 days), just
   reconnect.

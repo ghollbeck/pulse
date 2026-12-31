@@ -109,6 +109,25 @@ extension CalendarEvent {
     }
 }
 
+/// Blendet Termine in allen Diagrammen ein und aus.
+struct CalendarToggle: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let calendar = CalendarModel.shared
+        if calendar.hasEvents {
+            Button {
+                withAnimation(.snappy) { calendar.showsOnCharts.toggle() }
+            } label: {
+                Image(systemName: calendar.showsOnCharts ? "calendar.circle.fill" : "calendar.circle")
+            }
+            .accessibilityLabel(calendar.showsOnCharts
+                ? model.loc("Termine ausblenden", "Hide events")
+                : model.loc("Termine zeigen", "Show events"))
+        }
+    }
+}
+
 // MARK: - Karte „Termine und Puls"
 
 /// Termine der letzten Wochen, nach Pulsanstieg sortiert.
@@ -262,7 +281,7 @@ struct CalendarProblemView: View {
     }
 }
 
-/// Abschnitt unter „Mehr".
+/// Abschnitt in den Einstellungen.
 struct CalendarSettingsSection: View {
     @Environment(AppModel.self) private var model
 

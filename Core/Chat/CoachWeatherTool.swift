@@ -44,7 +44,7 @@ public struct WeatherTool: CoachTool {
         } else if let here = await location() {
             place = here
         } else {
-            throw CoachToolError("The current location is not available. Ask the user for a place, or tell them they can allow it under More > Coach.")
+            throw CoachToolError("The current location is not available. Ask the user for a place, or tell them they can allow it under Settings > Coach.")
         }
         func rounded(_ value: Double) -> String { String(format: "%.1f", locale: Locale(identifier: "en_US_POSIX"), value) }
         let body = try await get("https://api.open-meteo.com/v1/forecast", [

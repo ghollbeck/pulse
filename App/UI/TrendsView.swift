@@ -1,5 +1,31 @@
 import SwiftUI
 
+/// Verläufe und nächtliche Messwerte in einem Tab.
+struct TrendsTab: View {
+    @Environment(AppModel.self) private var model
+    @State private var showsHealth = false
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if showsHealth { HealthMonitorView() } else { TrendsView() }
+            }
+            .navigationTitle(showsHealth ? model.loc("Gesundheit", "Health") : "Trends")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .principal) {
+                    Picker(model.loc("Ansicht", "View"), selection: $showsHealth) {
+                        Text("Trends").tag(false)
+                        Text(model.loc("Gesundheit", "Health")).tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                    .frame(width: 210)
+                }
+            }
+        }
+    }
+}
+
 /// Alle Diagramme teilen sich ein Zeitfenster: Zoomt man eines, zoomen alle.
 struct TrendsView: View {
     @Environment(AppModel.self) private var model
@@ -10,8 +36,7 @@ struct TrendsView: View {
     ]
 
     var body: some View {
-        @Bindable var calendar = CalendarModel.shared
-        NavigationStack {
+        Group {
             ZStack {
                 Theme.bg.ignoresSafeArea()
                 if model.hasData, let viewport {
@@ -49,21 +74,8 @@ struct TrendsView: View {
                         .padding(16)
                 }
             }
-            .navigationTitle("Trends")
-            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                if calendar.hasEvents {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button {
-                            withAnimation(.snappy) { calendar.showsOnCharts.toggle() }
-                        } label: {
-                            Image(systemName: calendar.showsOnCharts ? "calendar.circle.fill" : "calendar.circle")
-                        }
-                        .accessibilityLabel(calendar.showsOnCharts
-                            ? model.loc("Termine ausblenden", "Hide events")
-                            : model.loc("Termine zeigen", "Show events"))
-                    }
-                }
+                ToolbarItem(placement: .topBarTrailing) { CalendarToggle() }
             }
             .onAppear(perform: prepare)
             .onChange(of: model.chartRevision) { prepare() }

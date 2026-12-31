@@ -53,7 +53,7 @@ against your own baseline. No server, no subscription, no tracking.
   Messages, Save Image). Nothing leaves the app until you pick a target.
 
 All data stays **local on the iPhone** (in Application Support). No account on
-any server, no analytics. There are two opt-in exceptions: the **GitHub backup** (*More →
+any server, no analytics. There are two opt-in exceptions: the **GitHub backup** (*Settings →
 GitHub backup*) uploads your data, including routes, journal and calendar events unless you switch them off, to a private repository of your own, and the **coach
 chat** sends health data to OpenAI after you agree, only when you send a message.
 Otherwise recorded routes never leave the phone, and they are excluded from its
@@ -143,7 +143,7 @@ genuinely welcome**. It's early, so you *will* find rough edges.
 
 **Found a bug or a number that looks wrong?**
 [Open an issue](../../issues/new/choose). A screenshot helps, and for sync problems the
-matching line from the in-app **sync log** (*More → Sync log*) usually pins down the fix
+matching line from the in-app **sync log** (*Settings → Sync log*) usually pins down the fix
 on its own.
 
 **Pull requests** are welcome too. Run the self-tests first
