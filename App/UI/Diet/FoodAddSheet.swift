@@ -31,7 +31,7 @@ struct FoodAddSheet: View {
                         Section(model.loc("Schon gegessen", "Eaten before")) {
                             ForEach(Array(favourites)) { entry in
                                 HStack(spacing: 12) {
-                                    NavigationLink { AmountView(base: again(entry), portion: entry.grams, done: { dismiss() }) } label: { FoodRow(entry: untimed(entry)) }
+                                    NavigationLink { AmountView(base: again(entry), portion: entry.grams, done: { dismiss() }) } label: { FoodRow(entry: untimed(entry), padding: 2) }
                                     Button { add(again(entry)) } label: { Image(systemName: "plus.circle.fill").font(.title2) }
                                         .buttonStyle(.borderless).tint(Theme.textPrimary)
                                         .accessibilityLabel(model.loc("\(entry.name) eintragen", "Add \(entry.name)"))
@@ -45,7 +45,7 @@ struct FoodAddSheet: View {
                                 NavigationLink {
                                     AmountView(base: food.entry(grams: food.portion, day: day, time: now, language: model.language), portion: food.portion, done: { dismiss() })
                                 } label: {
-                                    FoodRow(entry: food.entry(grams: food.portion, day: day, time: nil, language: model.language))
+                                    FoodRow(entry: food.entry(grams: food.portion, day: day, time: nil, language: model.language), padding: 2)
                                 }
                             }
                         } header: {
@@ -175,7 +175,7 @@ struct DietValues: View {
                     Text(TrainingFormat.number(value[nutrient], model.language, nutrient == .calories ? 0 : 1))
                         .font(.system(.title2, design: .rounded).weight(.bold)).foregroundStyle(nutrient.color)
                         .lineLimit(1).minimumScaleFactor(0.6)
-                    Text(nutrient == .calories ? "kcal" : "g " + nutrient.label(model.language)).font(.caption).foregroundStyle(Theme.textSecondary)
+                    Text(nutrient == .calories ? "kcal" : "g " + (model.language == .de ? nutrient.label(.de) : nutrient.label(.en).lowercased())).font(.caption).foregroundStyle(Theme.textSecondary)
                 }
                 .frame(maxWidth: .infinity)
                 .accessibilityElement(children: .combine)

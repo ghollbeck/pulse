@@ -189,22 +189,25 @@ struct DietSummary: View {
 struct FoodRow: View {
     @Environment(AppModel.self) private var model
     let entry: FoodEntry
+    /// Listen bringen eigenen Abstand mit.
+    var padding: CGFloat = 10
 
     var body: some View {
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
+        VStack(spacing: 2) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(entry.name).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textPrimary).lineLimit(1)
-                Text(details).font(.caption).foregroundStyle(Theme.textSecondary).lineLimit(1)
-            }
-            Spacer(minLength: 8)
-            VStack(alignment: .trailing, spacing: 2) {
+                Spacer(minLength: 0)
                 Text(Nutrient.calories.text(entry.nutrients.kcal, model.language))
-                    .font(.system(.subheadline, design: .rounded).weight(.semibold)).foregroundStyle(Theme.textPrimary)
-                Text(DietText.macros(entry.nutrients, model.language)).font(.caption).foregroundStyle(Theme.textSecondary)
+                    .font(.system(.subheadline, design: .rounded).weight(.semibold)).foregroundStyle(Theme.textPrimary).fixedSize()
             }
-            .fixedSize()
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(details).lineLimit(1)
+                Spacer(minLength: 0)
+                Text(DietText.macros(entry.nutrients, model.language)).lineLimit(1).layoutPriority(1)
+            }
+            .font(.caption).foregroundStyle(Theme.textSecondary)
         }
-        .padding(.vertical, 10)
+        .padding(.vertical, padding)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
@@ -217,7 +220,11 @@ struct FoodRow: View {
 
 enum DietText {
     static func macros(_ value: Nutrients, _ language: PulseLanguage) -> String {
-        [Nutrient.protein, .sugar].map { "\(TrainingFormat.number(value[$0], language, 0)) g \($0.label(language))" }.joined(separator: " · ")
+        // Mitten im Satz schreibt Englisch klein, Deutsch groß.
+        [Nutrient.protein, .sugar].map { nutrient in
+            let label = nutrient.label(language)
+            return "\(TrainingFormat.number(value[nutrient], language, 0)) g \(language == .de ? label : label.lowercased())"
+        }.joined(separator: " · ")
     }
 }
 
