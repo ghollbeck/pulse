@@ -390,12 +390,22 @@ struct DailyCSV {
     mutating func set(_ day: DayDocument) {
         let formatter = ISO8601DateFormatter()
         formatter.timeZone = TimeZone(identifier: day.timeZone) ?? .current
-        let main = day.sleep.first(where: \.isMainSleep) ?? day.sleep.max { $0.minutesAsleep < $1.minutesAsleep }
+        // Dieselben Regeln wie in der App: Teile der Nacht zählen zusammen.
+        var record = DayRecord(date: day.date)
+        record.sleepSessions = day.sleep.map { session in
+            SleepSession(
+                id: session.id, start: session.start, end: session.end,
+                minutesAsleep: session.minutesAsleep, minutesAwake: session.minutesAwake,
+                stages: session.stages.map { StageSpan(stage: $0.stage, start: $0.start, end: $0.end) },
+                isMainSleep: session.isMainSleep
+            )
+        }
+        let main = record.mainSleep
         func stage(_ stage: SleepStage) -> Double? {
             guard let main, !main.stages.isEmpty else { return nil }
-            return main.stages.filter { $0.stage == stage }.reduce(0) { $0 + $1.end.timeIntervalSince($1.start) / 60 }
+            return main.minutes(in: stage)
         }
-        let asleep = day.sleep.reduce(0) { $0 + $1.minutesAsleep }
+        let asleep = record.totalSleepMinutes
         let workoutMinutes = day.workouts.reduce(0) { $0 + $1.end.timeIntervalSince($1.start) / 60 }
 
         var row: [String: String] = ["date": day.date, "time_zone": day.timeZone]

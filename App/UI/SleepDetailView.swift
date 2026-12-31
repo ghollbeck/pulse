@@ -10,6 +10,7 @@ struct SleepDetailView: View {
                 VStack(spacing: 14) {
                     if let sleep = model.sleep(for: model.selectedDayKey), sleep.hasData {
                         heroCard(sleep)
+                        sessionsCard
                         statsCard(sleep)
                         if let session = model.selectedRecord?.mainSleep, !session.stages.isEmpty {
                             SectionCard(model.loc("Schlafphasen", "Sleep stages")) {
@@ -20,7 +21,6 @@ struct SleepDetailView: View {
                             }
                         }
                         OvernightHRVCard()
-                        napsCard
                         trendCard
                     } else {
                         EmptyDataHint(text: model.loc("Kein Schlaf für diesen Tag erfasst.", "No sleep recorded for this day."))
@@ -67,8 +67,14 @@ struct SleepDetailView: View {
                             .font(.caption)
                             .foregroundStyle(Theme.textSecondary)
                     }
+                    if let parts = model.selectedRecord?.nightSleep, parts.count > 1 {
+                        let awake = zip(parts, parts.dropFirst()).reduce(0) { $0 + $1.1.start.timeIntervalSince($1.0.end) / 60 }
+                        Label(model.loc("\(parts.count) Teile, \(Int(awake.rounded())) min wach dazwischen", "\(parts.count) parts, \(Int(awake.rounded())) min up in between"), systemImage: "arrow.triangle.2.circlepath")
+                            .font(.caption)
+                            .foregroundStyle(Theme.textSecondary)
+                    }
                     if sleep.napMinutes > 1 {
-                        Label(model.loc("\(Int(sleep.napMinutes.rounded())) min Nickerchen", "\(Int(sleep.napMinutes.rounded())) min nap"), systemImage: "powersleep")
+                        Label(model.loc("inkl. \(Int(sleep.napMinutes.rounded())) min Nickerchen", "incl. \(Int(sleep.napMinutes.rounded())) min nap"), systemImage: "powersleep")
                             .font(.caption)
                             .foregroundStyle(Theme.teal)
                     }
@@ -114,23 +120,36 @@ struct SleepDetailView: View {
         }
     }
 
+    /// Jeder gezählte Schlaf des Tages, sobald es mehr als einer ist.
     @ViewBuilder
-    private var napsCard: some View {
-        if let record = model.selectedRecord, !record.naps.isEmpty {
-            SectionCard(model.loc("Nickerchen", "Naps")) {
+    private var sessionsCard: some View {
+        if let record = model.selectedRecord, record.countedSleep.count > 1 {
+            let naps = Set(record.naps.map(\.id))
+            let night = record.nightSleep
+            SectionCard(model.loc("Alles, was zählt", "Everything counted")) {
                 VStack(spacing: 8) {
-                    ForEach(record.naps, id: \.id) { nap in
+                    ForEach(record.countedSleep, id: \.id) { session in
+                        let isNap = naps.contains(session.id)
                         HStack {
-                            Image(systemName: "powersleep")
-                                .foregroundStyle(Theme.teal)
-                            Text("\(Fmt.clock(nap.start)) – \(Fmt.clock(nap.end))\(model.loc(" Uhr", ""))")
-                                .font(.subheadline)
-                                .foregroundStyle(Theme.textPrimary)
+                            Image(systemName: isNap ? "powersleep" : "moon.fill")
+                                .foregroundStyle(isNap ? Theme.teal : Theme.sleepPurple)
+                                .frame(width: 24)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(isNap ? model.loc("Nickerchen", "Nap")
+                                    : session.id == night.first?.id ? model.loc("Nacht", "Night")
+                                    : model.loc("Weitergeschlafen", "Back to sleep"))
+                                    .font(.subheadline)
+                                    .foregroundStyle(Theme.textPrimary)
+                                Text("\(Fmt.clock(session.start)) – \(Fmt.clock(session.end))\(model.loc(" Uhr", ""))")
+                                    .font(.caption)
+                                    .foregroundStyle(Theme.textSecondary)
+                            }
                             Spacer()
-                            Text("\(Int(nap.minutesAsleep.rounded())) min")
+                            Text("\(Fmt.hm(session.minutesAsleep)) h")
                                 .font(.subheadline.monospacedDigit())
-                                .foregroundStyle(Theme.textSecondary)
+                                .foregroundStyle(Theme.textPrimary)
                         }
+                        .accessibilityElement(children: .combine)
                     }
                 }
             }

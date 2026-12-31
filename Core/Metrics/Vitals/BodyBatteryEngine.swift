@@ -125,6 +125,8 @@ public enum BodyBatteryEngine {
         let stages: [StageSpan]
         let day: Int
         let isMain: Bool
+        /// Endgültiges Aufwachen, auch wenn die Nacht aus zwei Teilen besteht.
+        let nightEnd: Date
         let factor: Double
     }
 
@@ -136,13 +138,15 @@ public enum BodyBatteryEngine {
         var workouts: [(start: Date, end: Date)] = []
         for (index, day) in days.enumerated() {
             guard let record = day.record else { continue }
-            let mainID = record.mainSleep?.id
+            let night = record.nightSleep
+            let nightIDs = Set(night.map(\.id))
+            let nightEnd = night.map(\.end).max()
             let factor = Stats.clamp(1 + 0.1 * (finite(day.hrvZ) ?? 0), 0.7, 1.2)
-            for session in record.sleepSessions where session.end > session.start {
+            for session in record.countedSleep where session.end > session.start {
                 sleeps.append(Sleep(
                     start: session.start, end: session.end,
                     stages: session.stages.sorted { $0.start < $1.start },
-                    day: index, isMain: session.id == mainID, factor: factor
+                    day: index, isMain: nightIDs.contains(session.id), nightEnd: nightEnd ?? session.end, factor: factor
                 ))
             }
             for workout in record.workouts where workout.end > workout.start {
@@ -213,7 +217,7 @@ public enum BodyBatteryEngine {
                 }
                 while workoutIndex < workouts.count, workouts[workoutIndex].end <= t { workoutIndex += 1 }
                 let sleep = sleepIndex < sleeps.count && sleeps[sleepIndex].start <= t ? sleeps[sleepIndex] : nil
-                if let sleep, sleep.isMain, sleep.day == index { wakeTime = sleep.end }
+                if let sleep, sleep.isMain, sleep.day == index { wakeTime = sleep.nightEnd }
 
                 let measured = counts[slot] > 0
                 if measured {

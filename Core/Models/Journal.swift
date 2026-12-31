@@ -11,8 +11,20 @@ public enum JournalFactor: String, Codable, CaseIterable, Sendable, Identifiable
     case stress
     case sick
     case screenBeforeBed
+    /// Altes Sammelfeld; neue Tage nutzen Ausdauer, Gym und Basketball.
     case exercised
     case sex
+    case cardio
+    case gym
+    case basketball
+    // Aus den Stufen abgeleitet, nie selbst abgehakt.
+    case nicotine
+    case heavyNicotine
+    case badEating
+    case goodEating
+
+    public static let habits: [JournalFactor] = [.alcohol, .lateCaffeine, .lateMeal, .stress, .sick, .screenBeforeBed, .sex]
+    public static let training: [JournalFactor] = [.cardio, .gym, .basketball]
 
     public var id: String { rawValue }
 
@@ -26,6 +38,13 @@ public enum JournalFactor: String, Codable, CaseIterable, Sendable, Identifiable
         case .screenBeforeBed: return "Bildschirm vor dem Schlaf"
         case .exercised: return "Trainiert"
         case .sex: return "Sex"
+        case .cardio: return "Ausdauer"
+        case .gym: return "Gym"
+        case .basketball: return "Basketball"
+        case .nicotine: return "Nikotin"
+        case .heavyNicotine: return "Viel Nikotin"
+        case .badEating: return "Schlecht gegessen"
+        case .goodEating: return "Gut gegessen"
         }
     }
 
@@ -39,18 +58,57 @@ public enum JournalFactor: String, Codable, CaseIterable, Sendable, Identifiable
         case .screenBeforeBed: return "iphone"
         case .exercised: return "figure.run"
         case .sex: return "heart.fill"
+        case .cardio: return "figure.run"
+        case .gym: return "dumbbell"
+        case .basketball: return "figure.basketball"
+        case .nicotine, .heavyNicotine: return "smoke"
+        case .badEating, .goodEating: return "carrot"
         }
     }
+}
+
+public enum NicotineLevel: String, Codable, CaseIterable, Sendable {
+    case few, mid, lots
+}
+
+/// Wie gut an dem Tag gegessen wurde.
+public enum EatingQuality: String, Codable, CaseIterable, Sendable {
+    case bad, mid, good
 }
 
 /// Journal-Eintrag eines Tages: welche Faktoren an diesem Tag zutrafen.
 public struct JournalEntry: Codable, Sendable {
     public var date: String // "yyyy-MM-dd"
     public var factors: Set<JournalFactor>
+    /// Optional, damit ältere journal.json-Dateien lesbar bleiben.
+    public var nicotine: NicotineLevel?
+    public var eating: EatingQuality?
 
-    public init(date: String, factors: Set<JournalFactor> = []) {
+    public init(date: String, factors: Set<JournalFactor> = [], nicotine: NicotineLevel? = nil, eating: EatingQuality? = nil) {
         self.date = date
         self.factors = factors
+        self.nicotine = nicotine
+        self.eating = eating
+    }
+
+    public var isEmpty: Bool { factors.isEmpty && nicotine == nil && eating == nil }
+
+    /// Traf der Faktor zu? nil, wenn der Tag dazu nichts aussagt.
+    public func applies(_ factor: JournalFactor) -> Bool? {
+        switch factor {
+        case .nicotine: return nicotine != nil
+        case .heavyNicotine: return nicotine == .lots
+        case .badEating: return eating.map { $0 == .bad }
+        case .goodEating: return eating.map { $0 == .good }
+        case .exercised: return factors.contains(.exercised) || !factors.isDisjoint(with: JournalFactor.training)
+        default: return factors.contains(factor)
+        }
+    }
+
+    /// Alles Eingetragene als Text, Stufen als „nicotine=lots“.
+    public var tokens: [String] {
+        (factors.map(\.rawValue)
+            + [nicotine.map { "nicotine=\($0.rawValue)" }, eating.map { "eating=\($0.rawValue)" }].compactMap { $0 }).sorted()
     }
 }
 
@@ -94,6 +152,19 @@ public final class JournalStore {
         } else {
             entry.factors.insert(factor)
         }
+        entries[key] = entry
+    }
+
+    /// Dieselbe Stufe noch einmal nimmt sie zurück.
+    public func toggle(_ level: NicotineLevel, on key: String) {
+        var entry = entry(for: key)
+        entry.nicotine = entry.nicotine == level ? nil : level
+        entries[key] = entry
+    }
+
+    public func toggle(_ quality: EatingQuality, on key: String) {
+        var entry = entry(for: key)
+        entry.eating = entry.eating == quality ? nil : quality
         entries[key] = entry
     }
 
@@ -164,8 +235,8 @@ public enum JournalEngine {
             for (dayKey, entry) in entries {
                 // Recovery des Folgetags (Wirkung zeigt sich in der Nacht danach).
                 let nextKey = DayKey.addDays(dayKey, 1)
-                guard let recovery = recoveryByDay[nextKey] else { continue }
-                if entry.factors.contains(factor) {
+                guard let recovery = recoveryByDay[nextKey], let applies = entry.applies(factor) else { continue }
+                if applies {
                     withValues.append(Double(recovery))
                 } else {
                     withoutValues.append(Double(recovery))

@@ -224,7 +224,7 @@ struct MetricContentBuilder {
         var line = ZoomSeries(id: "need", name: model.loc("Bedarf", "Need"), color: Theme.textPrimary, style: .dashed, lods: calendarLODsAboveNights(need), opacity: 0.65, format: hours)
         line.lineWidth = 1.5
         let spans = model.store.sortedKeys.flatMap { key in
-            (model.store.days[key]?.sleepSessions ?? []).flatMap(\.stages)
+            (model.store.days[key]?.countedSleep ?? []).flatMap(\.stages)
                 .filter { $0.stage != .unknown && $0.end > $0.start }
                 .map { ZoomSpan(x0: $0.start.timeIntervalSinceReferenceDate, x1: $0.end.timeIntervalSinceReferenceDate, stage: $0.stage) }
         }

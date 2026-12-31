@@ -488,7 +488,7 @@ extension AppModel {
     var coachSnapshot: CoachSnapshot {
         var snapshot = CoachSnapshot(
             days: store.days, recovery: recoveryResults, sleep: sleepAnalyses, strain: strainResults, ages: ageResults,
-            journal: journalEntries.filter { !$0.value.factors.isEmpty }, insights: journalInsights, bedtime: bedtimeTonight,
+            journal: journalEntries.filter { !$0.value.isEmpty }, insights: journalInsights, bedtime: bedtimeTonight,
             profile: .init(
                 age: age, sex: sex, heightCm: heightCm, weightKg: weightKg,
                 maxHR: strainConfig.maxHR, maxHRIsManual: maxHROverride > 0, baseSleepNeedMinutes: baseSleepNeedMinutes

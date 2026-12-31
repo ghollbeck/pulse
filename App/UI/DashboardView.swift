@@ -339,6 +339,11 @@ struct DashboardView: View {
                                     .font(.caption)
                                     .foregroundStyle(Theme.textSecondary)
                             }
+                            if sleep.napMinutes > 1 {
+                                Text(model.loc("inkl. \(Int(sleep.napMinutes.rounded())) min Nickerchen", "incl. \(Int(sleep.napMinutes.rounded())) min nap"))
+                                    .font(.caption)
+                                    .foregroundStyle(Theme.teal)
+                            }
                             if sleep.debtAfterMinutes > 5 {
                                 Text(model.loc("Schlafschuld: \(Fmt.hm(sleep.debtAfterMinutes)) h", "Sleep debt: \(Fmt.hm(sleep.debtAfterMinutes)) h"))
                                     .font(.caption)

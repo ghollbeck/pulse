@@ -286,21 +286,74 @@ public struct DayRecord: Codable, Sendable {
             || vo2max != nil || (steps ?? 0) > 0 || !sleepSessions.isEmpty || !workouts.isEmpty || !hrSamples.isEmpty
     }
 
-    /// Hauptschlaf = als solcher markierte Session, sonst die längste.
-    public var mainSleep: SleepSession? {
-        if let flagged = sleepSessions.first(where: { $0.isMainSleep }) {
-            return flagged
+    /// Wer höchstens so lange wach war, hat weitergeschlafen; danach ist es ein
+    /// Nickerchen. Unter einer Stunde trennt Fitbit gar nicht erst.
+    public static let maximumNightGap: TimeInterval = 2 * 3600
+
+    /// Sessions ohne Doppelungen (zwei Quellen für denselben Schlaf), nach Beginn.
+    public var countedSleep: [SleepSession] {
+        guard sleepSessions.count > 1 else { return sleepSessions }
+        var kept: [SleepSession] = []
+        for session in sleepSessions.sorted(by: { ($0.minutesAsleep, $1.start) > ($1.minutesAsleep, $0.start) }) {
+            let length = session.end.timeIntervalSince(session.start)
+            let covered = kept.contains { other in
+                min(session.end, other.end).timeIntervalSince(max(session.start, other.start)) > length / 2
+            }
+            if !covered { kept.append(session) }
         }
-        return sleepSessions.max(by: { $0.minutesAsleep < $1.minutesAsleep })
+        return kept.sorted { $0.start < $1.start }
+    }
+
+    /// Alle Teile der Nacht: der längste Schlaf und was mit kurzer Wachzeit
+    /// davor oder danach liegt, z. B. 1–6 und 7–10 Uhr.
+    public var nightSleep: [SleepSession] {
+        let all = countedSleep
+        guard let main = all.indices.max(by: { all[$0].minutesAsleep < all[$1].minutesAsleep }) else { return [] }
+        var first = main, last = main
+        while first > 0, all[first].start.timeIntervalSince(all[first - 1].end) <= Self.maximumNightGap { first -= 1 }
+        while last < all.count - 1, all[last + 1].start.timeIntervalSince(all[last].end) <= Self.maximumNightGap { last += 1 }
+        return Array(all[first...last])
+    }
+
+    /// Hauptschlaf, bei unterbrochener Nacht alle Teile zusammengefasst.
+    public var mainSleep: SleepSession? {
+        let parts = nightSleep
+        guard parts.count > 1, let main = parts.max(by: { $0.minutesAsleep < $1.minutesAsleep }) else { return parts.first }
+        return SleepSession(
+            id: main.id,
+            start: parts[0].start,
+            end: parts.map(\.end).max() ?? main.end,
+            minutesAsleep: parts.reduce(0) { $0 + $1.minutesAsleep },
+            minutesAwake: parts.reduce(0) { $0 + $1.minutesAwake },
+            stages: parts.flatMap(\.stages)
+        )
     }
 
     public var naps: [SleepSession] {
-        guard let main = mainSleep else { return [] }
-        return sleepSessions.filter { $0.id != main.id }
+        let night = Set(nightSleep.map(\.id))
+        return countedSleep.filter { !night.contains($0.id) }
+    }
+
+    /// Schlaf je Zeit im Bett; die Wachzeit zwischen zwei Teilen zählt nicht mit.
+    public var nightEfficiency: Double? {
+        let parts = nightSleep
+        let inBed = parts.reduce(0) { $0 + $1.minutesInBed }
+        guard inBed > 0 else { return nil }
+        return min(100, parts.reduce(0) { $0 + $1.minutesAsleep } / inBed * 100)
     }
 
     public var totalSleepMinutes: Double {
-        sleepSessions.reduce(0) { $0 + $1.minutesAsleep }
+        countedSleep.reduce(0) { $0 + $1.minutesAsleep }
+    }
+
+    /// Phasen über Nacht und Nickerchen. Schlaf ohne gemessene Phasen bleibt
+    /// außen vor, solange es gemessene gibt.
+    public var sleepStageMinutes: [SleepStage: Double] {
+        let all = countedSleep
+        let measured = all.filter { session in session.stages.contains { $0.stage == .deep || $0.stage == .rem } }
+        var result: [SleepStage: Double] = [:]
+        for span in (measured.isEmpty ? all : measured).flatMap(\.stages) { result[span.stage, default: 0] += span.minutes }
+        return result
     }
 
     /// Verwirft Messwerte, die keine sein können (0, negativ, NaN, ±∞).

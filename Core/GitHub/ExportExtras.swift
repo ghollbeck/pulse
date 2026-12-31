@@ -98,8 +98,8 @@ public enum ExportExtras {
     }
 
     public static func journal(_ entries: [String: JournalEntry]) -> ExportExtra? {
-        let rows = entries.values.filter { !$0.factors.isEmpty }.sorted { $0.date < $1.date }.map { entry in
-            "\(entry.date),\(entry.factors.map(\.rawValue).sorted().joined(separator: ";"))"
+        let rows = entries.values.filter { !$0.isEmpty }.sorted { $0.date < $1.date }.map { entry in
+            "\(entry.date),\(entry.tokens.joined(separator: ";"))"
         }
         guard !rows.isEmpty else { return nil }
         let text = (["date,factors"] + rows).joined(separator: "\n") + "\n"

@@ -276,49 +276,90 @@ func zip2<A, B>(_ a: A?, _ b: B?) -> (A, B)? {
 
 // MARK: - Journal
 
-/// Faktor-Chips für einen Tag — genutzt von der Dashboard-Karte und dem
-/// Morgen-Popup.
+/// Tages-Check-in: Chips, Training, Nikotin und Essen. Genutzt von der
+/// Dashboard-Karte und dem Morgen-Popup.
 struct JournalFactorGrid: View {
     @Environment(AppModel.self) private var model
     let dayKey: String
 
     var body: some View {
         let entry = model.journalEntry(for: dayKey)
+        // Das alte „Trainiert“ bleibt nur dort sichtbar, wo es gesetzt ist.
+        let training = JournalFactor.training + (entry.factors.contains(.exercised) ? [.exercised] : [])
+        VStack(alignment: .leading, spacing: 14) {
+            chips(JournalFactor.habits, entry)
+            row(model.loc("Training", "Training")) { chips(training, entry) }
+            row(model.loc("Nikotin", "Nicotine")) {
+                levels(NicotineLevel.allCases, selected: entry.nicotine, title: model.loc("Nikotin", "Nicotine"),
+                       label: { $0.label(model.language) }) { model.toggleJournal($0, on: dayKey) }
+            }
+            row(model.loc("Essen", "Eating")) {
+                levels(EatingQuality.allCases, selected: entry.eating, title: model.loc("Essen", "Eating"),
+                       label: { $0.label(model.language) }) { model.toggleJournal($0, on: dayKey) }
+            }
+        }
+    }
+
+    private func row(_ title: String, @ViewBuilder content: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(Theme.textPrimary)
+            content()
+        }
+    }
+
+    private func chips(_ factors: [JournalFactor], _ entry: JournalEntry) -> some View {
         LazyVGrid(
             columns: [GridItem(.adaptive(minimum: 108), spacing: 8)],
             alignment: .leading,
             spacing: 8
         ) {
-            ForEach(JournalFactor.allCases) { factor in
-                let active = entry.factors.contains(factor)
-                Button {
+            ForEach(factors) { factor in
+                chip(factor.label(model.language), symbol: factor.symbol, active: entry.factors.contains(factor)) {
                     model.toggleJournal(factor, on: dayKey)
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: factor.symbol)
-                            .font(.caption)
-                        Text(factor.label(model.language))
-                            .font(.caption)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.85)
-                        Spacer(minLength: 0)
-                    }
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 8)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .fill(active ? Theme.teal.opacity(0.20) : Theme.cardElevated)
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .stroke(active ? Theme.teal : .clear, lineWidth: 1)
-                    )
-                    .foregroundStyle(active ? Theme.teal : Theme.textSecondary)
                 }
-                .buttonStyle(.plain)
             }
         }
+    }
+
+    private func levels<Level: Hashable>(
+        _ all: [Level], selected: Level?, title: String,
+        label: @escaping (Level) -> String, toggle: @escaping (Level) -> Void
+    ) -> some View {
+        HStack(spacing: 8) {
+            ForEach(all, id: \.self) { level in
+                chip(label(level), symbol: nil, active: selected == level) { toggle(level) }
+                    .accessibilityLabel("\(title): \(label(level))")
+            }
+        }
+    }
+
+    private func chip(_ text: String, symbol: String?, active: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                if let symbol { Image(systemName: symbol).font(.caption) }
+                Text(text)
+                    .font(.caption)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+                if symbol != nil { Spacer(minLength: 0) }
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, alignment: symbol == nil ? .center : .leading)
+            .background(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(active ? Theme.teal.opacity(0.20) : Theme.cardElevated)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .stroke(active ? Theme.teal : .clear, lineWidth: 1)
+            )
+            .foregroundStyle(active ? Theme.teal : Theme.textSecondary)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(active ? .isSelected : [])
     }
 }
 
@@ -498,7 +539,8 @@ struct StagesTimelineView: View {
             for i in 0..<max(0, spans.count - 1) {
                 let from = laneIndex(spans[i].stage)
                 let to = laneIndex(spans[i + 1].stage)
-                guard from != to else { continue }
+                // Zwischen zwei Teilen der Nacht lag man nicht im Bett.
+                guard from != to, spans[i + 1].start.timeIntervalSince(spans[i].end) < 5 * 60 else { continue }
                 let x = xPos(spans[i + 1].start)
                 let top = min(laneCenter(from), laneCenter(to)) + blockHeight / 2 - 3
                 let bottom = max(laneCenter(from), laneCenter(to)) - blockHeight / 2 + 3

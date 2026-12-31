@@ -115,6 +115,10 @@ struct SleepNightTool: CoachTool {
         let timeline = main.stages.sorted { $0.start < $1.start }.filter { $0.minutes >= 3 }.prefix(120)
         return [
             "date": .string(key),
+            "total_minutes_asleep_with_naps": .rounded(analysis.sleptMinutes),
+            "night_parts": .array(record.nightSleep.map { [
+                "from": CoachFormat.local($0.start), "to": CoachFormat.local($0.end), "minutes_asleep": .rounded($0.minutesAsleep),
+            ] }),
             "asleep_from": CoachFormat.local(main.start),
             "awake_at": CoachFormat.local(main.end),
             "minutes_asleep": .rounded(main.minutesAsleep),
@@ -291,7 +295,7 @@ struct HealthStatusTool: CoachTool {
 
 struct JournalTool: CoachTool {
     let name = "get_journal"
-    let description = "Behaviours the user ticked per day (alcohol, late caffeine, late meal, stress, sick, screen before bed, exercised, sex) and how each relates to next-day recovery. Only days with an entry are listed; a missing day means nothing was logged, not that nothing happened."
+    let description = "Behaviours the user ticked per day (alcohol, late caffeine, late meal, stress, sick, screen before bed, sex, training as cardio, gym or basketball), nicotine (few, mid, lots), how well they ate (bad, mid, good), and how each relates to next-day recovery. Only days with an entry are listed; a missing day means nothing was logged, not that nothing happened."
     let parameters: [CoachParameter] = [.startDate, .endDate]
 
     func activity(_ arguments: CoachArguments, _ language: PulseLanguage) -> String {
@@ -303,7 +307,7 @@ struct JournalTool: CoachTool {
         let entries = snapshot.journal.values
             .filter { $0.date >= range.start && $0.date <= range.end }.sorted { $0.date < $1.date }
         return [
-            "days": .array(entries.map { [.string($0.date), .array($0.factors.map(\.rawValue).sorted().map(JSONValue.string))] }),
+            "days": .array(entries.map { [.string($0.date), .array($0.tokens.map(JSONValue.string))] }),
             "effect_on_next_day_recovery": Self.insights(snapshot),
             "note": "Effects use all logged days, not only this range. They are correlations, not proof.",
         ]

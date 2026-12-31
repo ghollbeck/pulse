@@ -50,6 +50,38 @@ public extension JournalFactor {
         case (.exercised, .en): return "Worked out"
         case (.sex, .de): return "Sex"
         case (.sex, .en): return "Sex"
+        case (.cardio, .de): return "Ausdauer"
+        case (.cardio, .en): return "Cardio"
+        case (.gym, _): return "Gym"
+        case (.basketball, _): return "Basketball"
+        case (.nicotine, .de): return "Nikotin"
+        case (.nicotine, .en): return "Nicotine"
+        case (.heavyNicotine, .de): return "Viel Nikotin"
+        case (.heavyNicotine, .en): return "Lots of nicotine"
+        case (.badEating, .de): return "Schlecht gegessen"
+        case (.badEating, .en): return "Bad eating"
+        case (.goodEating, .de): return "Gut gegessen"
+        case (.goodEating, .en): return "Good eating"
+        }
+    }
+}
+
+public extension NicotineLevel {
+    func label(_ lang: PulseLanguage) -> String {
+        switch self {
+        case .few: return lang == .de ? "Wenig" : "Few"
+        case .mid: return lang == .de ? "Mittel" : "Mid"
+        case .lots: return lang == .de ? "Viel" : "Lots"
+        }
+    }
+}
+
+public extension EatingQuality {
+    func label(_ lang: PulseLanguage) -> String {
+        switch self {
+        case .bad: return lang == .de ? "Schlecht" : "Bad"
+        case .mid: return lang == .de ? "Mittel" : "Mid"
+        case .good: return lang == .de ? "Gut" : "Good"
         }
     }
 }

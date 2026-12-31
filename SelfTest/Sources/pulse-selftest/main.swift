@@ -523,6 +523,48 @@ let jReload = JournalStore(directory: tmpJournal)
 check(jReload.isSet(.alcohol, on: "2026-07-18"), "Journal übersteht Roundtrip")
 try? FileManager.default.removeItem(at: tmpJournal)
 
+do {
+    let old = try? JSONDecoder().decode(JournalEntry.self, from: Data(#"{"date":"2026-01-01","factors":["exercised"]}"#.utf8))
+    check(old?.nicotine == nil && old?.applies(.exercised) == true, "Altes Journal lesbar")
+    let store = JournalStore(directory: tmpJournal)
+    store.toggle(NicotineLevel.lots, on: "2026-01-02")
+    store.toggle(EatingQuality.bad, on: "2026-01-02")
+    store.toggle(JournalFactor.basketball, on: "2026-01-02")
+    store.save()
+    let entry = JournalStore(directory: tmpJournal).entry(for: "2026-01-02")
+    check(entry.tokens == ["basketball", "eating=bad", "nicotine=lots"], "Stufen überstehen Roundtrip")
+    check(entry.applies(.heavyNicotine) == true && entry.applies(.exercised) == true && entry.applies(.goodEating) == false, "Stufen zählen als Faktoren")
+    check(JournalEntry(date: "x").applies(.badEating) == nil && JournalEntry(date: "x").isEmpty, "Essen ohne Angabe sagt nichts aus")
+    store.toggle(NicotineLevel.lots, on: "2026-01-02")
+    check(store.entry(for: "2026-01-02").nicotine == nil, "Zweites Tippen nimmt die Stufe zurück")
+    try? FileManager.default.removeItem(at: tmpJournal)
+}
+
+// MARK: Unterbrochene Nacht & Nickerchen
+
+section("Unterbrochene Nacht & Nickerchen")
+do {
+    let midnight = DayKey.date(from: "2026-03-10")!
+    func session(_ id: String, _ from: Double, _ to: Double, main: Bool = false, stage: SleepStage = .deep) -> SleepSession {
+        let start = midnight.addingTimeInterval(from * 3600), end = midnight.addingTimeInterval(to * 3600)
+        return SleepSession(id: id, start: start, end: end, minutesAsleep: (to - from) * 54, minutesAwake: (to - from) * 6,
+                            stages: [StageSpan(stage: stage, start: start, end: end)], isMainSleep: main)
+    }
+    var day = DayRecord(date: "2026-03-10")
+    day.sleepSessions = [session("a", 1, 6), session("b", 7, 10), session("c", 14, 15, stage: .light)]
+    check(day.nightSleep.map(\.id) == ["a", "b"] && day.naps.map(\.id) == ["c"], "1–6 und 7–10 Uhr sind eine Nacht, 14 Uhr ein Nickerchen")
+    let night = SleepEngine.analyze(days: [day.date: day])[day.date]!
+    check(night.sleptMinutes == 9 * 54 && night.napMinutes == 54, "Alles zählt zur Schlafdauer")
+    check(night.bedTime == midnight.addingTimeInterval(3600) && night.wakeTime == midnight.addingTimeInterval(36000), "Nacht reicht von 1 bis 10 Uhr")
+    check(abs((night.efficiency ?? 0) - 90) < 0.01, "Wachzeit zwischen den Teilen senkt die Effizienz nicht")
+    check(night.stageMinutes[.deep] == 480, "Phasen aus beiden Teilen")
+    day.sleepSessions = [session("a", 1, 4, main: false), session("b", 5.5, 10, main: true)]
+    check(day.mainSleep?.start == midnight.addingTimeInterval(3600), "Auch der kürzere erste Teil gehört zur Nacht")
+    day.sleepSessions = [session("a", 1, 9), session("copy", 1.2, 8.8), session("n", 13, 14)]
+    check(day.totalSleepMinutes == 9 * 54 && day.naps.count == 1, "Doppelte Quelle zählt einmal")
+    check(DayRecord(date: "x").mainSleep == nil && DayRecord(date: "x").naps.isEmpty, "Ohne Schlaf keine Nacht")
+}
+
 // MARK: Schlafschuld (kein Zinseszins, Kappung pro Nacht)
 
 section("Schlafschuld")

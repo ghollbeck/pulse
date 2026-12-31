@@ -123,9 +123,8 @@ public enum SleepEngine {
 
         for key in DayKey.keys(from: first, to: last) {
             let record = days[key]
-            let sessions = record?.sleepSessions ?? []
             let main = record?.mainSleep
-            let slept = sessions.reduce(0) { $0 + $1.minutesAsleep }
+            let slept = record?.totalSleepMinutes ?? 0
             let napMinutes = slept - (main?.minutesAsleep ?? 0)
             let hasData = main != nil && slept > 0
 
@@ -165,9 +164,9 @@ public enum SleepEngine {
                 }
             }
 
-            var stageMinutes = main?.stageMinutes ?? [:]
-            if stageMinutes.isEmpty, let main {
-                stageMinutes = [.light: main.minutesAsleep]
+            var stageMinutes = record?.sleepStageMinutes ?? [:]
+            if stageMinutes.isEmpty, main != nil {
+                stageMinutes = [.light: slept]
             }
 
             result[key] = SleepAnalysis(
@@ -178,7 +177,7 @@ public enum SleepEngine {
                 performance: performance,
                 debtAfterMinutes: debt,
                 consistency: consistency,
-                efficiency: main?.efficiency,
+                efficiency: record?.nightEfficiency,
                 stageMinutes: stageMinutes,
                 bedTime: main?.start,
                 wakeTime: main?.end,

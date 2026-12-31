@@ -8,6 +8,10 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- **Bigger journal**: nicotine (few, mid, lots), eating (bad, mid, good), and training as cardio, gym
+  or basketball. Ticks never add to strain or the training log.
+- **Interrupted nights**: waking at 6 and sleeping again from 7 to 10 is one night now, for sleep
+  stages, efficiency, consistency, Sleep Score and Body Battery. Naps count towards the day's sleep.
 - **Google Maps Timeline import**: *More → Map* reads the Timeline export from the iPhone and adds
   the days before Pulse started recording. Pulse's own routes stay untouched.
 - **Voice mode**: talk to the coach through OpenAI GPT-Live or Google Gemini Live, with your own

@@ -334,6 +334,18 @@ final class AppModel {
         recomputeJournalInsights()
     }
 
+    func toggleJournal(_ level: NicotineLevel, on key: String) {
+        journal.toggle(level, on: key)
+        journal.save()
+        recomputeJournalInsights()
+    }
+
+    func toggleJournal(_ quality: EatingQuality, on key: String) {
+        journal.toggle(quality, on: key)
+        journal.save()
+        recomputeJournalInsights()
+    }
+
     private func recomputeJournalInsights() {
         journalEntries = journal.entries
         let recoveryByDay = recoveryResults.mapValues { $0.score }
@@ -350,7 +362,7 @@ final class AppModel {
     func maybeShowJournalPrompt() {
         guard hasData, journalPromptDay == nil else { return }
         let yesterday = DayKey.addDays(DayKey.today(), -1)
-        guard journal.entry(for: yesterday).factors.isEmpty,
+        guard journal.entry(for: yesterday).isEmpty,
               let record = store.days[yesterday],
               record.restingHR != nil || !record.sleepSessions.isEmpty || record.steps != nil else { return }
         let promptedKey = "journal.promptedFor"
@@ -823,7 +835,7 @@ final class AppModel {
         if let rec = recovery(for: today) {
             let sleepText = sleep(for: today).flatMap { $0.hasData ? "\(Fmt.hm($0.sleptMinutes)) h" : nil }
             let yesterday = DayKey.addDays(today, -1)
-            let journalPending = journal.entry(for: yesterday).factors.isEmpty && store.days[yesterday] != nil
+            let journalPending = journal.entry(for: yesterday).isEmpty && store.days[yesterday] != nil
             let alertMessage = HealthMonitor.alert(records: store.chronological(upTo: today, count: 10), language: language)?.message
             PulseNotifications.postRecoverySummary(
                 recovery: rec.score,
