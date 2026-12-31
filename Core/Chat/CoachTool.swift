@@ -23,6 +23,10 @@ public struct CoachNamespace: Hashable, Sendable {
         name: "training_log",
         description: "The user's own training diary on this phone: log exercises with sets, reps and kg, read and analyse them, correct or delete entries, set goals."
     )
+    public static let diet = CoachNamespace(
+        name: "food_log",
+        description: "The user's own food diary on this phone: log food and drinks with calories, protein and sugar, read, correct or delete entries."
+    )
     public static let visuals = CoachNamespace(
         name: "visuals",
         description: "Show native charts, flowcharts, scales, breakdowns, stat tiles and step plans in the chat."

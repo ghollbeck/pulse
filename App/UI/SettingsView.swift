@@ -302,7 +302,7 @@ struct SettingsView: View {
                 confirmReset = true
             }
             .confirmationDialog(
-                model.loc("Alle lokalen Daten, aufgezeichneten Wege, Termine, Coach-Chats, das Trainingstagebuch und die Google-Verbindung löschen? Wegaufzeichnung und GitHub-Backup werden ausgeschaltet, der Coach abgemeldet. Daten auf GitHub bleiben dort.", "Delete all local data, recorded routes, events, coach chats, the training log and the Google connection? Route recording and the GitHub backup are turned off and the coach is signed out. Data on GitHub stays there."),
+                model.loc("Alle lokalen Daten, aufgezeichneten Wege, Termine, Coach-Chats, Trainings- und Ernährungstagebuch und die Google-Verbindung löschen? Wegaufzeichnung und GitHub-Backup werden ausgeschaltet, der Coach abgemeldet. Daten auf GitHub bleiben dort.", "Delete all local data, recorded routes, events, coach chats, the training and food logs and the Google connection? Route recording and the GitHub backup are turned off and the coach is signed out. Data on GitHub stays there."),
                 isPresented: $confirmReset,
                 titleVisibility: .visible
             ) {

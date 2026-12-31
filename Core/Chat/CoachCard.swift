@@ -17,6 +17,7 @@ public enum CoachCard: Codable, Hashable, Sendable {
     case steps(StepsCardData)
     case weather(WeatherCard)
     case workout(WorkoutCard)
+    case food(FoodCard)
 
     public var title: String {
         switch self {
@@ -28,6 +29,7 @@ public enum CoachCard: Codable, Hashable, Sendable {
         case .steps(let card): return card.title
         case .weather(let card): return card.place
         case .workout(let card): return card.workout.title ?? ""
+        case .food: return ""
         }
     }
 
@@ -43,8 +45,17 @@ public enum CoachCard: Codable, Hashable, Sendable {
         case .steps: kind = "steps"
         case .weather: kind = "weather forecast"
         case .workout(let card): kind = "logged workout \(card.workout.id.uuidString)"
+        case .food(let card): kind = "logged food " + card.entries.map { "\($0.name) \($0.id.uuidString)" }.joined(separator: ", ")
         }
         return title.isEmpty ? kind : "\(kind): \(title)"
+    }
+
+    /// Bestätigt einen Eintrag im Trainings- oder Ernährungstagebuch.
+    public var isLogEntry: Bool {
+        switch self {
+        case .workout, .food: return true
+        default: return false
+        }
     }
 }
 
@@ -340,5 +351,20 @@ public struct WorkoutCard: Codable, Hashable, Sendable {
         self.workout = workout
         self.change = change
         self.records = records
+    }
+}
+
+/// Bestätigung nach dem Eintragen von Essen, mit dem Stand des Tages.
+public struct FoodCard: Codable, Hashable, Sendable {
+    public let entries: [FoodEntry]
+    public let change: WorkoutCard.Change
+    public let dayTotal: Nutrients
+    public let goals: Nutrients
+
+    public init(entries: [FoodEntry], change: WorkoutCard.Change, dayTotal: Nutrients, goals: Nutrients) {
+        self.entries = entries
+        self.change = change
+        self.dayTotal = dayTotal
+        self.goals = goals
     }
 }

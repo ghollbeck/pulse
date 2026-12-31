@@ -8,6 +8,8 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- **Diet tab**: calories, protein and sugar per day against your goals, with history. Add food from
+  a built-in list, from what you ate before, with your own values, or by telling the coach.
 - **Bigger journal**: nicotine (few, mid, lots), eating (bad, mid, good), and training as cardio, gym
   or basketball. Ticks never add to strain or the training log.
 - **Interrupted nights**: waking at 6 and sleeping again from 7 to 10 is one night now, for sleep

@@ -1,0 +1,383 @@
+import Charts
+import SwiftUI
+
+extension Nutrient {
+    var color: Color {
+        switch self {
+        case .calories: return Theme.orange
+        case .protein: return Theme.strainBlue
+        case .sugar: return Theme.sleepPurple
+        }
+    }
+
+    /// „1.420 kcal“, „86 g“
+    func text(_ value: Double, _ language: PulseLanguage) -> String {
+        TrainingFormat.number(value, language, 0) + " " + unit
+    }
+
+    /// Was noch fehlt oder schon zu viel ist.
+    func remainder(_ value: Double, goal: Double, _ language: PulseLanguage) -> String {
+        let de = language == .de
+        let left = (goal - value).rounded()
+        if left >= 1 { return text(left, language) + (isLimit ? (de ? " frei" : " left") : (de ? " übrig" : " to go")) }
+        if left > -1 || self == .protein { return de ? "Ziel erreicht" : "Goal reached" }
+        return text(-left, language) + (de ? " drüber" : " over")
+    }
+}
+
+/// Tab „Ernährung“: Kalorien, Eiweiß und Zucker des Tages gegen die Ziele,
+/// darunter die Einträge und der Verlauf.
+struct DietView: View {
+    @Environment(AppModel.self) private var model
+    @State private var day = DayKey.today()
+    @State private var followsToday = true
+    @State private var isAdding = false
+    @State private var showGoals = false
+    @State private var editing: FoodEntry?
+    @Environment(\.scenePhase) private var scenePhase
+    private let log = DietLog.shared
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 14) {
+                    dayPicker
+                    if log.isUnreadable {
+                        SectionCard {
+                            Text(model.loc("Das Ernährungstagebuch lässt sich nicht lesen. Pulse schreibt nichts hinein, damit nichts verloren geht.", "The food log cannot be read. Pulse writes nothing to it so nothing gets lost."))
+                                .font(.footnote).foregroundStyle(Theme.textPrimary)
+                        }
+                    } else {
+                        SectionCard { DietSummary(total: log.data.total(on: day), goals: model.dietTargets) }
+                        addButton
+                        meals
+                        if !log.data.entries.isEmpty { DietHistoryCard() }
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.bottom, 24)
+            }
+            .background(Theme.bg.ignoresSafeArea())
+            .navigationTitle(model.loc("Ernährung", "Diet"))
+            .navigationBarTitleDisplayMode(.inline)
+            .coachEntry()
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { showGoals = true } label: { Image(systemName: "target") }
+                        .accessibilityLabel(model.loc("Tagesziele", "Daily goals"))
+                        .disabled(log.isUnreadable)
+                }
+            }
+            .sheet(isPresented: $isAdding) { FoodAddSheet(day: day) }
+            .sheet(isPresented: $showGoals) { DietGoalsSheet() }
+            .sheet(item: $editing) { FoodEditor(entry: $0, isNew: false) }
+            // Nach Mitternacht soll nichts auf gestern landen.
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active, followsToday { day = DayKey.today() }
+            }
+        }
+    }
+
+    private var dayPicker: some View {
+        HStack {
+            step(-1, "chevron.left", model.loc("Vorheriger Tag", "Previous day"))
+            Spacer()
+            Text(Fmt.dayTitle(day)).font(.headline).foregroundStyle(Theme.textPrimary)
+            Spacer()
+            step(1, "chevron.right", model.loc("Nächster Tag", "Next day")).disabled(day >= DayKey.today())
+        }
+    }
+
+    private func step(_ days: Int, _ symbol: String, _ label: String) -> some View {
+        Button {
+            day = DayKey.addDays(day, days)
+            followsToday = day == DayKey.today()
+        } label: {
+            Image(systemName: symbol).font(.subheadline.weight(.semibold)).frame(width: 44, height: 44).contentShape(Rectangle())
+        }
+        .tint(Theme.textPrimary)
+        .accessibilityLabel(label)
+    }
+
+    private var addButton: some View {
+        Button { isAdding = true } label: {
+            Label(model.loc("Essen hinzufügen", "Add food"), systemImage: "plus")
+                .font(.subheadline.weight(.semibold))
+                .frame(maxWidth: .infinity, minHeight: 48)
+                .foregroundStyle(Theme.bg)
+                .background(Capsule().fill(Theme.textPrimary))
+        }
+        .buttonStyle(.plain)
+    }
+
+    @ViewBuilder
+    private var meals: some View {
+        let entries = log.data.entries(on: day)
+        if entries.isEmpty {
+            Text(model.loc("Noch nichts eingetragen. Du kannst es auch dem Coach sagen: „Zwei Eier und ein Vollkornbrot“.", "Nothing logged yet. You can also tell the coach: “Two eggs and a slice of wholegrain bread”."))
+                .font(.footnote).foregroundStyle(Theme.textSecondary)
+                .multilineTextAlignment(.center).padding(.horizontal, 24).padding(.vertical, 8)
+        } else {
+            SectionCard {
+                VStack(spacing: 0) {
+                    ForEach(entries) { entry in
+                        Button { editing = entry } label: { FoodRow(entry: entry) }
+                            .buttonStyle(.plain)
+                            .contextMenu {
+                                Button(model.loc("Löschen", "Delete"), systemImage: "trash", role: .destructive) {
+                                    try? log.change { data in data.entries.removeAll { $0.id == entry.id } }
+                                }
+                            }
+                        if entry.id != entries.last?.id { Divider().overlay(Theme.stroke) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Ring für die Kalorien, Balken für Eiweiß und Zucker.
+struct DietSummary: View {
+    @Environment(AppModel.self) private var model
+    let total: Nutrients
+    let goals: Nutrients
+
+    var body: some View {
+        HStack(spacing: 20) {
+            RingGauge(progress: total.kcal / max(goals.kcal, 1), color: Nutrient.calories.color, lineWidth: 11) {
+                VStack(spacing: 1) {
+                    Text(TrainingFormat.number(total.kcal, model.language, 0))
+                        .font(.system(size: 28, weight: .bold, design: .rounded)).foregroundStyle(Theme.textPrimary)
+                        .contentTransition(.numericText())
+                    Text(model.loc("von \(goal)", "of \(goal)")).font(.caption2).foregroundStyle(Theme.textSecondary)
+                }
+                .lineLimit(1).minimumScaleFactor(0.6).padding(.horizontal, 18)
+            }
+            .frame(width: 136, height: 136)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(model.loc("Kalorien: ", "Calories: ") + "\(Nutrient.calories.text(total.kcal, model.language)), " + model.loc("Ziel ", "goal ") + goal)
+            VStack(alignment: .leading, spacing: 18) {
+                row(.protein)
+                row(.sugar)
+            }
+        }
+        .animation(.snappy, value: total)
+    }
+
+    private var goal: String { Nutrient.calories.text(goals.kcal, model.language) }
+
+    private func row(_ nutrient: Nutrient) -> some View {
+        let value = total[nutrient], goal = goals[nutrient]
+        let over = nutrient.isLimit && value > goal
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(nutrient.label(model.language)).font(.footnote).foregroundStyle(Theme.textSecondary)
+                Spacer(minLength: 4)
+                Text(nutrient.text(value, model.language)).font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(Theme.textPrimary)
+            }
+            GeometryReader { area in
+                Capsule().fill(nutrient.color.opacity(0.14))
+                Capsule().fill(over ? Theme.red : nutrient.color).frame(width: value <= 0 ? 0 : max(6, area.size.width * min(1, value / max(goal, 1))))
+            }
+            .frame(height: 6)
+            Text(nutrient.remainder(value, goal: goal, model.language)).font(.caption2).foregroundStyle(over ? Theme.red : Theme.textSecondary)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+struct FoodRow: View {
+    @Environment(AppModel.self) private var model
+    let entry: FoodEntry
+
+    var body: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(entry.name).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textPrimary).lineLimit(1)
+                Text(details).font(.caption).foregroundStyle(Theme.textSecondary).lineLimit(1)
+            }
+            Spacer(minLength: 8)
+            VStack(alignment: .trailing, spacing: 2) {
+                Text(Nutrient.calories.text(entry.nutrients.kcal, model.language))
+                    .font(.system(.subheadline, design: .rounded).weight(.semibold)).foregroundStyle(Theme.textPrimary)
+                Text(DietText.macros(entry.nutrients, model.language)).font(.caption).foregroundStyle(Theme.textSecondary)
+            }
+            .fixedSize()
+        }
+        .padding(.vertical, 10)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+
+    private var details: String {
+        [entry.time, entry.grams.map { TrainingFormat.number($0, model.language, 0) + " g" }, entry.isEstimate ? model.loc("geschätzt", "estimate") : nil]
+            .compactMap { $0 }.joined(separator: " · ")
+    }
+}
+
+enum DietText {
+    static func macros(_ value: Nutrients, _ language: PulseLanguage) -> String {
+        [Nutrient.protein, .sugar].map { "\(TrainingFormat.number(value[$0], language, 0)) g \($0.label(language))" }.joined(separator: " · ")
+    }
+}
+
+/// Balken je Tag mit Ziellinie. Tage ohne Eintrag bleiben leer.
+private struct DietHistoryCard: View {
+    @Environment(AppModel.self) private var model
+    @State private var nutrient = Nutrient.calories
+    @State private var span = 30
+
+    var body: some View {
+        let today = DayKey.today()
+        let start = DayKey.addDays(today, 1 - span)
+        let days = DietLog.shared.data.totals(from: start, to: today)
+        let goal = model.dietTargets[nutrient]
+        // Heute ist noch nicht vorbei und würde den Schnitt drücken.
+        let average = DietLog.shared.data.average(from: start, to: DayKey.addDays(today, -1))
+        SectionCard(model.loc("Verlauf", "History")) {
+            VStack(alignment: .leading, spacing: 14) {
+                Picker(model.loc("Wert", "Value"), selection: $nutrient) {
+                    ForEach(Nutrient.allCases) { Text($0.label(model.language)).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                HStack(alignment: .top) {
+                    StatCell(label: model.loc("Schnitt am Tag", "Daily average"), value: average.map { nutrient.text($0[nutrient], model.language) } ?? "–")
+                    StatCell(label: nutrient.isLimit ? model.loc("Obergrenze", "Limit") : model.loc("Ziel", "Goal"), value: nutrient.text(goal, model.language))
+                }
+                Chart {
+                    ForEach(days, id: \.day) { item in
+                        BarMark(x: .value("d", DayKey.date(from: item.day) ?? Date(), unit: .day), y: .value("v", item.total[nutrient]))
+                            .cornerRadius(2)
+                            .foregroundStyle(nutrient.isLimit && item.total[nutrient] > goal ? Theme.red : nutrient.color)
+                            .accessibilityLabel(Fmt.dayShort(item.day))
+                            .accessibilityValue(nutrient.text(item.total[nutrient], model.language))
+                    }
+                    RuleMark(y: .value("g", goal)).lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4])).foregroundStyle(Theme.textSecondary)
+                }
+                .chartXScale(domain: (DayKey.date(from: start) ?? Date())...(DayKey.date(from: DayKey.addDays(today, 1)) ?? Date()))
+                .chartXAxis {
+                    AxisMarks(values: .automatic(desiredCount: 4)) { _ in
+                        AxisValueLabel(format: .dateTime.day().month(.abbreviated).locale(Locale(identifier: model.language.localeIdentifier)))
+                    }
+                }
+                .chartYAxis {
+                    AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { value in
+                        AxisGridLine().foregroundStyle(Theme.stroke)
+                        AxisValueLabel { if let number = value.as(Double.self) { Text(TrainingFormat.number(number, model.language, 0)) } }
+                    }
+                }
+                .frame(height: 170)
+                Picker(model.loc("Zeitraum", "Range"), selection: $span) {
+                    ForEach([7, 30, 90], id: \.self) { Text(model.loc("\($0) Tage", "\($0) days")).tag($0) }
+                }
+                .pickerStyle(.segmented)
+            }
+        }
+    }
+}
+
+/// Eigene Ziele; leere Felder folgen dem Vorschlag aus dem Profil.
+private struct DietGoalsSheet: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var goals = DietLog.shared.data.goals
+    @State private var failed = false
+
+    var body: some View {
+        let suggested = model.suggestedDiet
+        NavigationStack {
+            Form {
+                Section {
+                    row(.calories, $goals.kcal, suggested)
+                    row(.protein, $goals.protein, suggested)
+                    row(.sugar, $goals.sugar, suggested)
+                } footer: {
+                    Text(model.loc(
+                        "Leere Felder nutzen den Vorschlag: Kalorien aus Alter, Größe, Gewicht und Geschlecht in deinem Profil (Mifflin-St Jeor, normal aktiver Tag), Eiweiß mit 1,6 g je kg. Zucker ist eine Obergrenze und zählt allen Zucker wie auf der Packung, auch aus Obst; 90 g ist der EU-Referenzwert. Das sind grobe Schätzungen, keine medizinische Beratung.",
+                        "Empty fields use the suggestion: calories from the age, height, weight and sex in your profile (Mifflin-St Jeor, a normally active day), protein at 1.6 g per kg. Sugar is an upper limit and counts all sugar as on a food label, including fruit; 90 g is the EU reference intake. These are rough estimates, not medical advice."
+                    ))
+                }
+                .themedRows()
+            }
+            .themedList()
+            .navigationTitle(model.loc("Tagesziele", "Daily goals"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button(model.loc("Abbrechen", "Cancel")) { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button(model.loc("Sichern", "Save"), action: save) }
+            }
+            .saveFailedAlert($failed)
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    private func row(_ nutrient: Nutrient, _ value: Binding<Double?>, _ suggested: Nutrients) -> some View {
+        NumberRow(label: nutrient.isLimit ? model.loc("Zucker, höchstens", "Sugar, at most") : nutrient.label(model.language), unit: nutrient.unit, value: value,
+                  placeholder: TrainingFormat.number(suggested[nutrient], model.language, 0))
+    }
+
+    private func save() {
+        var goals = goals
+        if (goals.kcal ?? 0) <= 0 { goals.kcal = nil }
+        if (goals.protein ?? 0) <= 0 { goals.protein = nil }
+        // 0 g Zucker ist ein mögliches Ziel.
+        do {
+            try DietLog.shared.change { $0.goals = goals }
+            dismiss()
+        } catch { failed = true }
+    }
+}
+
+/// Zeile mit Zahl. Übernimmt schon beim Tippen, Komma und Punkt gehen beide.
+struct NumberRow: View {
+    @Environment(AppModel.self) private var model
+    let label: String
+    let unit: String
+    @Binding var value: Double?
+    var placeholder = "0"
+    @State private var text = ""
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        HStack {
+            Text(label).foregroundStyle(Theme.textPrimary)
+            TextField(placeholder, text: $text)
+                .keyboardType(.decimalPad)
+                .multilineTextAlignment(.trailing)
+                .focused($focused)
+                .accessibilityLabel(label)
+            Text(unit).foregroundStyle(Theme.textSecondary).frame(minWidth: 32, alignment: .leading)
+        }
+        .onAppear { text = shown }
+        .onChange(of: text) { if focused { value = parsed } }
+        .onChange(of: value) { if !focused { text = shown } }
+    }
+
+    private var parsed: Double? {
+        guard let number = Double(text.replacingOccurrences(of: ",", with: ".")), number.isFinite, number >= 0 else { return nil }
+        return min(number, 20_000)
+    }
+
+    /// Ohne Tausenderpunkt, sonst läse `parsed` ihn als Komma.
+    private var shown: String {
+        guard let value else { return "" }
+        let rounded = (value * 10).rounded() / 10
+        let plain = rounded == rounded.rounded() ? String(Int(rounded)) : String(rounded)
+        return model.language == .de ? plain.replacingOccurrences(of: ".", with: ",") : plain
+    }
+}
+
+private struct SaveFailedAlert: ViewModifier {
+    @Environment(AppModel.self) private var model
+    @Binding var isPresented: Bool
+
+    func body(content: Content) -> some View {
+        content.alert(model.loc("Konnte nicht gesichert werden", "Could not be saved"), isPresented: $isPresented) {
+            Button("OK", role: .cancel) {}
+        }
+    }
+}
+
+extension View {
+    func saveFailedAlert(_ isPresented: Binding<Bool>) -> some View { modifier(SaveFailedAlert(isPresented: isPresented)) }
+}

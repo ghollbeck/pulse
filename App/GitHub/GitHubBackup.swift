@@ -146,6 +146,7 @@ final class GitHubBackup {
         var input = Self.snapshot(model)
         input.extras = ExportExtras.vitals(model.vitals)
         if let training = ExportExtras.training(TrainingLog.shared.data) { input.extras.append(training) }
+        if let diet = ExportExtras.diet(DietLog.shared.data) { input.extras.append(diet) }
         if includesJournal, let journal = ExportExtras.journal(model.journalEntries) { input.extras.append(journal) }
         if includesCalendar, CalendarModel.shared.isConnected,
            let events = ExportExtras.calendar(CalendarModel.shared.visibleEvents, impacts: CalendarModel.shared.impacts) {

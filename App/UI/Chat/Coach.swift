@@ -11,10 +11,10 @@ final class Coach {
     static let usageURL = URL(string: "https://chatgpt.com/settings/usage")!
 
     private enum Keys {
-        /// Mit Wetter und Trainingstagebuch geht mehr nach außen als in der
-        /// ersten Fassung, deshalb fragt Pulse unter neuem Namen noch einmal.
-        static let consent = "coach.consent.2"
-        static let demoConsent = "coach.consent.2.demo"
+        /// Mit dem Ernährungstagebuch geht mehr nach außen als in der
+        /// Fassung davor, deshalb fragt Pulse unter neuem Namen noch einmal.
+        static let consent = "coach.consent.3"
+        static let demoConsent = "coach.consent.3.demo"
         static let weather = "coach.weatherAtLocation"
         static let provider = "coach.provider"
         static let model = "coach.model."
@@ -58,12 +58,25 @@ final class Coach {
         didSet { defaults.set(usesLocationForWeather, forKey: Keys.weather) }
     }
 
-    /// Stand des Tagebuchs vor und nach einer Antwort. „Neu beantworten“ nimmt
+    /// Beide Tagebücher, in die der Coach eintragen kann.
+    private struct Logs: Equatable {
+        let training: TrainingLogData
+        let diet: DietLogData
+
+        @MainActor static var now: Logs { Logs(training: TrainingLog.shared.data, diet: DietLog.shared.data) }
+
+        @MainActor func restore() throws {
+            if TrainingLog.shared.data != training { try TrainingLog.shared.change { $0 = training } }
+            if DietLog.shared.data != diet { try DietLog.shared.change { $0 = diet } }
+        }
+    }
+
+    /// Stand der Tagebücher vor und nach einer Antwort. „Neu beantworten“ nimmt
     /// die Einträge der verworfenen Antwort zurück, statt sie zu verdoppeln.
     private struct Undo {
         let message: UUID
-        let before: TrainingLogData
-        var after: TrainingLogData
+        let before: Logs
+        var after: Logs
     }
 
     private var undo: Undo?
@@ -288,19 +301,19 @@ final class Coach {
         guard !isAnswering, hasConsent(demo: model.demoMode), canContinue(demo: model.demoMode),
               var conversation = current, canRetry else { return }
         if let undo, undo.message == conversation.messages.last?.id, undo.before != undo.after {
-            guard (try? TrainingLog.shared.change({ $0 = undo.before })) != nil else { return }
+            guard (try? undo.before.restore()) != nil else { return }
         }
         if conversation.messages.last?.isUser == false { conversation.messages.removeLast() }
         guard conversation.messages.last?.isUser == true else { return }
         answer(conversation, model: model)
     }
 
-    /// Eine Antwort, die Training eingetragen hat, lässt sich nur wiederholen,
+    /// Eine Antwort, die etwas eingetragen hat, lässt sich nur wiederholen,
     /// solange sich das zurücknehmen lässt.
     var canRetry: Bool {
         guard let last = current?.messages.last, !last.isUser else { return true }
-        if let undo, undo.message == last.id { return undo.before == undo.after || TrainingLog.shared.data == undo.after }
-        return !last.cards.contains { if case .workout = $0 { return true } else { return false } }
+        if let undo, undo.message == last.id { return undo.before == undo.after || Logs.now == undo.after }
+        return !last.cards.contains(where: \.isLogEntry)
     }
 
     func stop() {
@@ -317,10 +330,10 @@ final class Coach {
         queued = []
     }
 
-    /// Alle Werkzeuge: Gesundheitsdaten, Tagebuch, Karten und Wetter.
+    /// Alle Werkzeuge: Gesundheitsdaten, Tagebücher, Karten und Wetter.
     func registry(_ model: AppModel) -> CoachToolRegistry {
         let demo = model.demoMode
-        return .standard.adding(TrainingTools.all(TrainingLog.shared.access(demo: demo)) + [WeatherTool {
+        return .standard.adding(TrainingTools.all(TrainingLog.shared.access(demo: demo)) + DietTools.all(DietLog.shared.access(demo: demo)) + [WeatherTool {
             guard await Coach.shared.usesLocationForWeather else { return nil }
             return await CoachLocation.shared.current()
         }])
@@ -358,7 +371,7 @@ final class Coach {
         current = conversation
         persist()
         isAnswering = true
-        undo = Undo(message: message.id, before: TrainingLog.shared.data, after: TrainingLog.shared.data)
+        undo = Undo(message: message.id, before: .now, after: .now)
         let steering = CoachSteering()
         self.steering = steering
         let registry = registry(model)
@@ -438,7 +451,7 @@ final class Coach {
         conversation.append(CoachMessage(user: text))
         conversation.append(message)
         current = conversation
-        undo = Undo(message: message.id, before: TrainingLog.shared.data, after: TrainingLog.shared.data)
+        undo = Undo(message: message.id, before: .now, after: .now)
         persist()
     }
 
@@ -451,7 +464,7 @@ final class Coach {
 
     private func finish(_ state: CoachMessage.State, error: CoachError? = nil) {
         isAnswering = false
-        undo?.after = TrainingLog.shared.data
+        undo?.after = .now
         update { $0.finish(state, error: error) }
         persist()
     }

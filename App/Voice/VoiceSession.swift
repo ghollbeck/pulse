@@ -358,9 +358,9 @@ final class VoiceSession {
         guard !Task.isCancelled else { return }
         var text = message.answer
         if case .failure(let problem) = result {
-            let saved = message.cards.contains { if case .workout = $0 { return true } else { return false } }
+            let saved = message.cards.contains(where: \.isLogEntry)
             let reason = stalled ? "the connection to the coach took too long" : CoachError.from(problem).message(snapshot.language)
-            text = "This did not work completely: \(reason)." + (saved ? " The training was saved, though." : " Nothing was confirmed as saved.") + " Tell the user briefly."
+            text = "This did not work completely: \(reason)." + (saved ? " The entry was saved, though." : " Nothing was confirmed as saved.") + " Tell the user briefly."
         }
         outgoing?.yield(OpenAILiveCodec().result(text.isEmpty ? "Done." : text, delegation: id))
     }

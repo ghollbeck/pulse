@@ -23,6 +23,7 @@ enum ExportReadme {
     | `data/routes/YYYY/YYYY-MM-DD.csv` | Recorded GPS route: position, accuracy, speed (m/s), altitude (m, empty if not recorded). Points imported from Google Maps have no accuracy or speed. |
     | `data/journal.csv` | Journal factors per day, separated by `;`. Levels look like `nicotine=lots` (few, mid, lots) and `eating=bad` (bad, mid, good). |
     | `data/training_log.csv` | Training diary, one row per set: exercise, reps, weight (kg), seconds, distance (m). `exercise_key` is the same for German and English names. |
+    | `data/food_log.csv` | Food diary, one row per food: amount (g or ml), calories, protein and total sugar (g). `estimated` is true when the coach estimated the values. |
     | `data/calendar.csv` | Calendar events with heart rate during the event, 15 minutes before and the usual level around it. |
     | `data/manifest.json` | Bookkeeping: sample counts and checksums per day, and the settings used for the scores. |
 

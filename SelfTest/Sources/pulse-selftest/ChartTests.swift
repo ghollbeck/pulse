@@ -36,7 +36,10 @@ func runChartTests() {
     check(weeks.count == 7 && weeks[0].mean == 0 && weeks[1].mean == 4, "Wochen beginnen am Montag")
     check(ChartBuilder.months(pairs).count == 2, "Monatsmittel")
     check(ChartBuilder.days([("2026-01-01", 1), ("2026-01-02", .nan), ("2026-02-01", 2)]).map(\.segment) == [0, 1], "NaN fällt weg, lange Lücke trennt")
-    let minute = (0..<600).map { (t: Double($0) * 60 + (($0 >= 300) ? 7200 : 0), value: Double($0 % 7)) }
+    let minute = (0..<600).map { (index: Int) -> (t: Double, value: Double) in
+        let gap: Double = index >= 300 ? 7200 : 0
+        return (t: Double(index) * 60 + gap, value: Double(index % 7))
+    }
     let buckets = ChartBuilder.buckets(minute, size: 300, maxGap: 600)
     check(buckets.count == 120 && buckets.last?.segment == 1 && buckets[0].hi == 4, "Zeitfenster mit Min/Max und Lücke")
     let lod = ChartLOD(unit: .day, maxSpan: .infinity, points: days)

@@ -126,6 +126,19 @@ public enum ExportExtras {
         return ExportExtra(path: "data/training_log.csv", source: sha256(Data(text.utf8)), replacesFrom: first) { text }
     }
 
+    /// Ernährungstagebuch, eine Zeile je Lebensmittel.
+    public static func diet(_ log: DietLogData) -> ExportExtra? {
+        guard let first = log.entries.map(\.day).min() else { return nil }
+        let rows = log.entries.map { entry in
+            [
+                "\(entry.day)_\(entry.id.uuidString.prefix(8))", entry.day, entry.time ?? "", quoted(entry.name), number(entry.grams, 0),
+                number(entry.nutrients.kcal, 0), number(entry.nutrients.protein, 1), number(entry.nutrients.sugar, 1), entry.isEstimate ? "true" : "false",
+            ].joined(separator: ",")
+        }
+        let text = (["key,date,time,food,grams,kcal,protein_g,sugar_g,estimated"] + rows).joined(separator: "\n") + "\n"
+        return ExportExtra(path: "data/food_log.csv", source: sha256(Data(text.utf8)), replacesFrom: first) { text }
+    }
+
     public static func calendar(_ events: [CalendarEvent], impacts: [String: EventImpact]) -> ExportExtra? {
         let sorted = events.sorted { ($0.start, $0.id) < ($1.start, $1.id) }
         guard let first = sorted.first else { return nil }

@@ -40,6 +40,7 @@ struct CoachCardView: View, Equatable {
             case .steps(let card): StepsCardView(card: card)
             case .weather(let card): WeatherCardView(card: card)
             case .workout(let card): WorkoutCardView(card: card)
+            case .food(let card): FoodCardView(card: card)
             }
             if let note {
                 Text(note).font(.caption).foregroundStyle(Theme.textSecondary)
@@ -54,7 +55,7 @@ struct CoachCardView: View, Equatable {
 
     private var heading: String {
         switch card {
-        case .weather, .workout: return ""
+        case .weather, .workout, .food: return ""
         default: return card.title
         }
     }

@@ -72,6 +72,7 @@ final class AppModel {
         didSet {
             defaults.set(demoMode, forKey: Keys.demoMode)
             TrainingLog.shared.use(demo: demoMode)
+            DietLog.shared.use(demo: demoMode)
         }
     }
     var baseSleepNeedMinutes: Double {
@@ -259,6 +260,7 @@ final class AppModel {
         )
 
         TrainingLog.shared.use(demo: demoMode)
+        DietLog.shared.use(demo: demoMode)
 
         // Demo-Daten älterer Versionen enthalten noch keinen HRV-Verlauf.
         if demoMode, !store.days.values.contains(where: { $0.hrvSamples != nil }) {
@@ -772,6 +774,7 @@ final class AppModel {
         GitHubBackup.shared.disconnect()
         Coach.shared.wipe()
         TrainingLog.shared.wipe()
+        DietLog.shared.wipe()
         resetMetrics()
     }
 
