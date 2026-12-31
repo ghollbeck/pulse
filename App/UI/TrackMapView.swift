@@ -403,8 +403,8 @@ struct TrackMapView: View {
         case .stress, .bodyBattery:
             if isMissing {
                 return TrackNotice(text: model.loc(
-                    "Stress und Body Battery gibt es nur für Tage mit Minutenpuls, also die letzten Wochen.",
-                    "Stress and Body Battery need heart rate by the minute, so only recent weeks have them."
+                    "Stress und Energiereserve gibt es nur für Tage mit Minutenpuls, also die letzten Wochen.",
+                    "Stress and Energy Reserve need heart rate by the minute, so only recent weeks have them."
                 ))
             }
         case .recovery, .sleep, .readiness, .sleepScore:

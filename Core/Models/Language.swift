@@ -20,6 +20,12 @@ public enum PulseLanguage: String, Codable, CaseIterable, Sendable, Identifiable
         (Locale.preferredLanguages.first ?? "en").hasPrefix("de") ? .de : .en
     }
 
+    /// Sprache für Meldungen, die im Core entstehen (Sync-Protokoll, Fehler).
+    /// Die App setzt sie beim Start und beim Umschalten.
+    nonisolated(unsafe) public static var current: PulseLanguage = .de
+
+    static func text(_ de: String, _ en: String) -> String { current == .de ? de : en }
+
     /// Kürzel für Formatierungs-Locales.
     public var localeIdentifier: String {
         switch self {

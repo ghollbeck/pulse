@@ -218,12 +218,16 @@ struct CalendarConnectButtons: View {
     var body: some View {
         let calendar = CalendarModel.shared
         VStack(alignment: .leading, spacing: 10) {
-            Button {
-                Task { await calendar.connectGoogle(clientID: model.clientID) }
-            } label: {
-                Label(model.loc("Google Kalender verbinden", "Connect Google Calendar"), systemImage: "calendar.badge.plus")
+            // Nur mit eigenem Google-Projekt; sonst genügt der iPhone-Kalender, der
+            // dieselben Termine zeigt, ohne weitere Google-Rechte.
+            if model.usesOwnGoogleProject {
+                Button {
+                    Task { await calendar.connectGoogle(clientID: model.clientID) }
+                } label: {
+                    Label(model.loc("Google Kalender verbinden", "Connect Google Calendar"), systemImage: "calendar.badge.plus")
+                }
+                .disabled(!model.oauthConfig.isValid)
             }
-            .disabled(!model.oauthConfig.isValid)
             Button {
                 Task { await calendar.connectDevice() }
             } label: {

@@ -1,0 +1,5 @@
+"NSCalendarsFullAccessUsageDescription" = "Pulse zeigt deine Termine in den Diagrammen, damit du siehst, wann dein Puls gestiegen ist. Sie bleiben auf diesem iPhone, außer du teilst sie mit dem Coach oder deinem privaten GitHub-Backup.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "Mit „Immer“ zeichnet Pulse deinen Weg auch bei geschlossener App auf, damit die Karte den ganzen Tag zeigt. Wege bleiben auf diesem iPhone, außer du nimmst sie in dein privates GitHub-Backup auf.";
+"NSLocationWhenInUseUsageDescription" = "Pulse zeichnet deinen Weg auf diesem iPhone auf und zeigt ihn auf der Karte, gefärbt nach Puls oder Tempo. Der Coach kann deinen ungefähren Standort auch für das Wetter nutzen.";
+"NSMicrophoneUsageDescription" = "Pulse nutzt das Mikrofon, während du mit dem Coach sprichst. Deine Stimme geht an den Anbieter, den du in den Spracheinstellungen gewählt hast, OpenAI oder Google.";
+"NSPhotoLibraryAddUsageDescription" = "Pulse sichert das Bild, das du teilen möchtest, in deiner Fotomediathek.";

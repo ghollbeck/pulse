@@ -18,6 +18,11 @@
 	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>en</string>
+		<string>de</string>
+	</array>
 	<key>CFBundleName</key>
 	<string>$(PRODUCT_NAME)</string>
 	<key>CFBundlePackageType</key>
@@ -38,6 +43,8 @@
 	<string>Pulse uses the microphone while you talk to the coach. Your voice goes to the provider you chose in the voice settings, OpenAI or Google.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Pulse saves the image you chose to share to your photo library.</string>
+	<key>PulseGoogleClientID</key>
+	<string>$(PULSE_GOOGLE_CLIENT_ID)</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>fetch</string>

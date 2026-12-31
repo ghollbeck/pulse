@@ -1,0 +1,38 @@
+# Privacy policy
+Last updated: 31 December 2026
+Pulse is a free iPhone app by Gabor Hollbeck that turns your Google Health / Fitbit data into recovery, strain and sleep scores. Pulse has no server and no accounts of its own, shows no ads and contains no analytics or tracking. The developer never receives your data.
+## What Pulse processes
+- **Google Health data, read-only and only after you agree:** heart rate, resting heart rate, heart rate variability, breathing rate, oxygen saturation, skin temperature, sleep and sleep stages, steps, workouts, VO₂max, and from your profile your name, sex and birthday. Pulse uses it to calculate and show your scores, charts and trends.
+- **What you enter:** age, sex, height, weight, journal (for example alcohol, nicotine, illness, sex), training and food log, and chats with the coach.
+- **Location, only if you switch on route recording:** your route through the day, also while the app is closed, to draw the map. You can also import a Google Maps Timeline export.
+- **Calendar, only if you connect it:** titles, times and calendar names of your events, to show them in charts.
+- **Microphone, only while you talk to the coach.** Pulse does not store audio.
+## Where the data is kept
+Everything is stored on your iPhone. Sign-in tokens and API keys are in the iPhone's keychain. Recorded routes are excluded from your iPhone backup; the other app data can be part of the iPhone backup you make with Apple.
+## When data leaves your iPhone
+Only for features that you set up yourself:
+- **Google:** Pulse signs you in with Google and downloads your data from Google Health directly to your iPhone. [Google privacy policy](https://policies.google.com/privacy)
+- **Coach (OpenAI):** after you agree, your messages and the health data needed for the answer go to OpenAI through your own ChatGPT or OpenAI account. This can include scores, sleep, heart rate, workouts, training and food log, journal entries, age, sex, height and weight, and calendar events if you allow it. Recorded routes, your exact location and your Google sign-in are not sent. [OpenAI privacy policy](https://openai.com/policies/privacy-policy/)
+- **Voice (OpenAI or Google Gemini):** after you agree, your speech and the data needed for the answer go to the provider you chose, through your own API key. That provider's terms apply; with free Gemini keys, Google may use content to improve its products.
+- **GitHub backup:** if you set it up, Pulse uploads your data to a private GitHub repository of your own: health data, scores and profile values, and also routes, journal and calendar events unless you switch those off. [GitHub privacy statement](https://docs.github.com/site-policy/privacy-policies/github-privacy-statement)
+- **Weather (Open-Meteo):** if you ask the coach about the weather, your location rounded to about 10 km, or the place you name, goes to Open-Meteo. [Open-Meteo terms and privacy](https://open-meteo.com/en/terms)
+- **Maps (Apple):** map images come from Apple Maps, so Apple sees which area you view.
+- **Sharing:** images you share go to the app you choose.
+Pulse does not sell data and does not use it for advertising, credit decisions or research. Where a feature sends data to a third party, that party protects it under its own privacy policy, linked above.
+## Google user data
+Pulse's use of information received from the Google Health API adheres to the [Google Health API Developer and User Data Policy](https://developers.google.com/health/policies/health-api-developer-user-data-policy), including the Limited Use requirements, and to the [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy).
+## How long data is kept, and how to delete it
+Data stays on your iPhone until you delete it.
+- **Delete everything on the iPhone:** Settings → Delete all data, or delete the app. Sign out of the coach first if you only delete the app, because iOS can keep keychain entries.
+- **Withdraw Google access:** Settings → Disconnect, and remove Pulse in your [Google account](https://myaccount.google.com/connections).
+- **Withdraw consent for the coach:** Settings → Coach → Withdraw consent.
+- **Stop recording routes and delete them:** Settings → Map.
+- **Data at GitHub, OpenAI or Google:** delete it there, in your own account. Pulse cannot delete it for you.
+## Your rights
+You decide about every feature and can withdraw consent at any time; data is processed on the basis of your consent. Because the data is only on your iPhone and in your own accounts, you can see, export and delete it yourself. You can also complain to your data protection authority.
+## Children
+Pulse is not made for children and must not be used by anyone under 14.
+## Contact
+Gabor Hollbeck, through the [support page](https://ghollbeck.github.io/pulse/). Please do not post health data there.
+## Changes
+If this policy changes, the new version appears here and in the app with a new date.

@@ -19,7 +19,7 @@ enum ExportReadme {
     |---|---|
     | `data/daily.csv` | One row per day: daily values, sleep totals and computed scores. Start here. |
     | `data/days/YYYY/YYYY-MM-DD.json` | Everything for one day, including heart rate and HRV samples, sleep stages and workouts. |
-    | `data/vitals/YYYY/YYYY-MM-DD.csv` | Stress (0-100) and Body Battery (5-100) every 5 minutes. `state` is `asleep`, `awake` or `active`; stress is empty while active. |
+    | `data/vitals/YYYY/YYYY-MM-DD.csv` | Stress (0-100) and Energy Reserve (5-100, column `body_battery`) every 5 minutes. `state` is `asleep`, `awake` or `active`; stress is empty while active. |
     | `data/routes/YYYY/YYYY-MM-DD.csv` | Recorded GPS route: position, accuracy, speed (m/s), altitude (m, empty if not recorded). Points imported from Google Maps have no accuracy or speed. |
     | `data/journal.csv` | Journal factors per day, separated by `;`. Levels look like `nicotine=lots` (few, mid, lots) and `eating=bad` (bad, mid, good). |
     | `data/training_log.csv` | Training diary, one row per set: exercise, reps, weight (kg), seconds, distance (m). `exercise_key` is the same for German and English names. |
@@ -77,8 +77,7 @@ enum ExportReadme {
     | `recoveryTimeHours` | `recovery_time_h` | Hours left at the end of the day |
     | `intensityMinutes` | `intensity_min` | Minutes that day, vigorous counted twice |
 
-    The names Stress, Body Battery, Training Readiness and so on follow Garmin's, but the values are
-    Pulse's own estimates.
+    Stress, Energy Reserve (stored as `bodyBattery`), Training Readiness and so on are Pulse's own estimates.
 
     The settings behind the scores (age, sex, height, weight, maximum heart rate, base sleep need) are in the
     manifest. A day keeps its old scores if the app later has less heart rate for it.

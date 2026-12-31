@@ -67,7 +67,7 @@ struct GitHubBackupView: View {
     private var contentSection: some View {
         Section {
             row("checkmark", Theme.green, model.loc("Tageswerte, Schlaf mit Phasen, Workouts, Puls je Minute, HRV der Nacht und die berechneten Scores", "Daily values, sleep with stages, workouts, heart rate per minute, overnight HRV and the computed scores"))
-            row("checkmark", Theme.green, model.loc("Stress und Body Battery alle 5 Minuten, Schritte im Tagesverlauf", "Stress and Body Battery every 5 minutes, steps through the day"))
+            row("checkmark", Theme.green, model.loc("Stress und Energiereserve alle 5 Minuten, Schritte im Tagesverlauf", "Stress and Energy Reserve every 5 minutes, steps through the day"))
             row("checkmark", Theme.green, model.loc("Alter, Geschlecht, Größe, Gewicht, Maximalpuls und Schlafbedarf, weil die Scores davon abhängen", "Age, sex, height, weight, max heart rate and sleep need, because the scores depend on them"))
             Toggle(model.loc("Aufgezeichnete Wege", "Recorded routes"), isOn: $backup.includesRoutes)
             Toggle(model.loc("Journal", "Journal"), isOn: $backup.includesJournal)

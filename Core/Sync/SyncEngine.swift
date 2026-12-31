@@ -91,7 +91,7 @@ public final class SyncEngine: @unchecked Sendable {
         let todayKey = min(endKey ?? DayKey.today(), DayKey.today())
         let startKey = DayKey.addDays(todayKey, -(max(1, daysBack) - 1))
         guard let windowStart = DayKey.date(from: startKey) else {
-            return SyncOutcome(updatedDays: days, log: [SyncLogEntry(metric: "Sync", detail: "Ungültiges Zeitfenster", isError: true)], profile: nil)
+            return SyncOutcome(updatedDays: days, log: [SyncLogEntry(metric: "Sync", detail: PulseLanguage.text("Ungültiges Zeitfenster", "Invalid time range"), isError: true)], profile: nil)
         }
         let windowEnd = min(Date(), DayKey.date(from: DayKey.addDays(todayKey, 1)) ?? Date())
         let syncStamp = Date()
@@ -116,16 +116,16 @@ public final class SyncEngine: @unchecked Sendable {
         }
 
         // 1. Profil
-        report("Profil laden…")
+        report(PulseLanguage.text("Profil laden…", "Loading profile…"))
         do {
             profile = try await client.fetchProfile()
-            note("Profil", "geladen")
+            note(Self.profileName, PulseLanguage.text("geladen", "loaded"))
         } catch {
-            note("Profil", Self.describe(error), error: true)
+            note(Self.profileName, Self.describe(error), error: true)
         }
 
         // 2. Schlaf-Sessions (Zuordnung zum Aufwach-Tag)
-        report("Schlaf laden…")
+        report(PulseLanguage.text("Schlaf laden…", "Loading sleep…"))
         do {
             let sessions = try await client.fetchSleepSessions(
                 start: windowStart.addingTimeInterval(-12 * 3600),
@@ -143,14 +143,14 @@ public final class SyncEngine: @unchecked Sendable {
                 }
                 update(key) { $0.sleepSessions = sorted }
             }
-            note("Schlaf", "\(sessions.count) Sessions")
+            note(PulseLanguage.text("Schlaf", "Sleep"), "\(sessions.count) Sessions")
         } catch {
-            note("Schlaf", Self.describe(error), error: true)
+            note(PulseLanguage.text("Schlaf", "Sleep"), Self.describe(error), error: true)
         }
 
         // 3. HRV (nächtlicher RMSSD). Fitbit liefert HRV je nach Gerät als
         // Sample-Strom ODER als Tagesaggregat — erst Samples, dann Tages-Fallback.
-        report("HRV laden…")
+        report(PulseLanguage.text("HRV laden…", "Loading HRV…"))
         do {
             let result = try await client.fetchSamplesDetailed(
                 type: "heart-rate-variability",
@@ -171,7 +171,7 @@ public final class SyncEngine: @unchecked Sendable {
                 // rawCount > 0 heißt, Google liefert HRV, wir lesen nur das
                 // Wertfeld falsch aus (dann gehören die Keys oben angepasst).
                 if result.rawCount > 0 {
-                    note("HRV", "\(result.rawCount) Datenpunkte empfangen, aber kein Wert lesbar – Feldname prüfen", error: true)
+                    note("HRV", PulseLanguage.text("\(result.rawCount) Datenpunkte empfangen, aber kein Wert lesbar – Feldname prüfen", "\(result.rawCount) data points received, but none readable"), error: true)
                 }
                 do {
                     let daily = try await client.fetchDailyValues(
@@ -185,22 +185,22 @@ public final class SyncEngine: @unchecked Sendable {
                         update(key) { $0.hrvRmssd = value }
                     }
                     if daily.isEmpty {
-                        note("HRV", "keine Daten – weder Samples (\(result.rawCount) Rohpunkte) noch Tageswerte", error: result.rawCount > 0)
+                        note("HRV", PulseLanguage.text("keine Daten – weder Samples (\(result.rawCount) Rohpunkte) noch Tageswerte", "no data: neither samples (\(result.rawCount) raw points) nor daily values"), error: result.rawCount > 0)
                     } else {
-                        note("HRV", "\(daily.count) Tage (Tagesaggregat)")
+                        note("HRV", PulseLanguage.text("\(daily.count) Tage (Tagesaggregat)", "\(daily.count) days (daily values)"))
                     }
                 } catch {
-                    note("HRV", "keine Samples (\(result.rawCount) Rohpunkte); Tages-HRV: \(Self.describe(error))", error: true)
+                    note("HRV", PulseLanguage.text("keine Samples (\(result.rawCount) Rohpunkte); Tages-HRV: \(Self.describe(error))", "no samples (\(result.rawCount) raw points); daily HRV: \(Self.describe(error))"), error: true)
                 }
             } else {
-                note("HRV", "\(result.samples.count) Samples, \(grouped.count) Nächte")
+                note("HRV", PulseLanguage.text("\(result.samples.count) Samples, \(grouped.count) Nächte", "\(result.samples.count) samples, \(grouped.count) nights"))
             }
         } catch {
             note("HRV", Self.describe(error), error: true)
         }
 
         // 4. Atemfrequenz (Google-Health-Tagesaggregat aus dem Schlaf)
-        report("Atemfrequenz laden…")
+        report(PulseLanguage.text("Atemfrequenz laden…", "Loading respiration…"))
         do {
             let values = try await client.fetchDailyValues(
                 type: "daily-respiratory-rate",
@@ -212,13 +212,13 @@ public final class SyncEngine: @unchecked Sendable {
             for (key, value) in values {
                 update(key) { $0.respiratoryRate = value }
             }
-            note("Atemfrequenz", "\(values.count) Tage")
+            note(PulseLanguage.text("Atemfrequenz", "Respiration"), PulseLanguage.text("\(values.count) Tage", "\(values.count) days"))
         } catch {
-            note("Atemfrequenz", Self.describe(error), error: true)
+            note(PulseLanguage.text("Atemfrequenz", "Respiration"), Self.describe(error), error: true)
         }
 
         // 5. SpO2 (nächtlicher Durchschnitt + Minimum)
-        report("SpO₂ laden…")
+        report(PulseLanguage.text("SpO₂ laden…", "Loading SpO₂…"))
         do {
             let samples = try await client.fetchSamples(
                 type: "oxygen-saturation",
@@ -237,13 +237,13 @@ public final class SyncEngine: @unchecked Sendable {
                     $0.spo2Min = values.min()
                 }
             }
-            note("SpO₂", "\(byNight.count) Nächte")
+            note("SpO₂", PulseLanguage.text("\(byNight.count) Nächte", "\(byNight.count) nights"))
         } catch {
             note("SpO₂", Self.describe(error), error: true)
         }
 
         // 6. Temperatur (nächtliche Hauttemperatur-Ableitung, Tageswert)
-        report("Temperatur laden…")
+        report(PulseLanguage.text("Temperatur laden…", "Loading temperature…"))
         do {
             let values = try await client.fetchDailyValues(
                 type: "daily-sleep-temperature-derivations",
@@ -255,13 +255,13 @@ public final class SyncEngine: @unchecked Sendable {
             for (key, value) in values {
                 update(key) { $0.bodyTemp = value }
             }
-            note("Temperatur", "\(values.count) Tage")
+            note(PulseLanguage.text("Temperatur", "Temperature"), PulseLanguage.text("\(values.count) Tage", "\(values.count) days"))
         } catch {
-            note("Temperatur", Self.describe(error), error: true)
+            note(PulseLanguage.text("Temperatur", "Temperature"), Self.describe(error), error: true)
         }
 
         // 7. Ruhepuls (Tagesdatentyp; Fallback später aus Nacht-HR)
-        report("Ruhepuls laden…")
+        report(PulseLanguage.text("Ruhepuls laden…", "Loading resting heart rate…"))
         do {
             let values = try await client.fetchDailyValues(
                 type: "daily-resting-heart-rate",
@@ -273,13 +273,13 @@ public final class SyncEngine: @unchecked Sendable {
             for (key, value) in values {
                 update(key) { $0.restingHR = value }
             }
-            note("Ruhepuls", "\(values.count) Tage")
+            note(PulseLanguage.text("Ruhepuls", "Resting heart rate"), PulseLanguage.text("\(values.count) Tage", "\(values.count) days"))
         } catch {
-            note("Ruhepuls", "\(Self.describe(error)) – Fallback über Nacht-HF aktiv", error: true)
+            note(PulseLanguage.text("Ruhepuls", "Resting heart rate"), PulseLanguage.text("\(Self.describe(error)) – Fallback über Nacht-HF aktiv", "\(Self.describe(error)) – using overnight heart rate instead"), error: true)
         }
 
         // 7b. VO₂max / Cardio-Fitness (Tagesdatentyp, ml/kg/min)
-        report("VO₂max laden…")
+        report(PulseLanguage.text("VO₂max laden…", "Loading VO₂max…"))
         do {
             let values = try await client.fetchDailyValues(
                 type: "daily-vo2-max",
@@ -291,13 +291,13 @@ public final class SyncEngine: @unchecked Sendable {
             for (key, value) in values {
                 update(key) { $0.vo2max = value }
             }
-            note("VO₂max", "\(values.count) Tage")
+            note("VO₂max", PulseLanguage.text("\(values.count) Tage", "\(values.count) days"))
         } catch {
-            note("VO₂max", "\(Self.describe(error)) – Fallback über HF-Ratio aktiv", error: true)
+            note("VO₂max", PulseLanguage.text("\(Self.describe(error)) – Fallback über HF-Ratio aktiv", "\(Self.describe(error)) – using the heart rate ratio instead"), error: true)
         }
 
         // 8. Schritte (Intervall-Samples → Tagessumme)
-        report("Schritte laden…")
+        report(PulseLanguage.text("Schritte laden…", "Loading steps…"))
         do {
             let samples = try await client.fetchSamples(
                 type: "steps",
@@ -318,13 +318,13 @@ public final class SyncEngine: @unchecked Sendable {
                     $0.stepSamples = timed[key]
                 }
             }
-            note("Schritte", "\(byDay.count) Tage")
+            note(PulseLanguage.text("Schritte", "Steps"), PulseLanguage.text("\(byDay.count) Tage", "\(byDay.count) days"))
         } catch {
-            note("Schritte", Self.describe(error), error: true)
+            note(PulseLanguage.text("Schritte", "Steps"), Self.describe(error), error: true)
         }
 
         // 9. Workouts
-        report("Workouts laden…")
+        report(PulseLanguage.text("Workouts laden…", "Loading workouts…"))
         do {
             let workouts = try await client.fetchExerciseSessions(start: windowStart, end: windowEnd)
             var byDay: [String: [Workout]] = [:]
@@ -339,7 +339,7 @@ public final class SyncEngine: @unchecked Sendable {
             note("Workouts", Self.describe(error), error: true)
         }
 
-        progress?(SyncProgress(message: "Fertig", fraction: 1))
+        progress?(SyncProgress(message: PulseLanguage.text("Fertig", "Done"), fraction: 1))
         return SyncOutcome(updatedDays: days, log: log, profile: profile)
     }
 
@@ -378,12 +378,12 @@ public final class SyncEngine: @unchecked Sendable {
         let skipped = allKeys.count - keysToLoad.count
 
         guard !keysToLoad.isEmpty else {
-            log.append(SyncLogEntry(metric: "Herzfrequenz", detail: "\(skipped) Tage bereits vollständig"))
-            progress?(SyncProgress(message: "Fertig", fraction: 1))
+            log.append(SyncLogEntry(metric: Self.heartRateName, detail: PulseLanguage.text("\(skipped) Tage bereits vollständig", "\(skipped) days already complete")))
+            progress?(SyncProgress(message: PulseLanguage.text("Fertig", "Done"), fraction: 1))
             return SyncOutcome(updatedDays: days, log: log, profile: nil)
         }
 
-        progress?(SyncProgress(message: "Herzfrequenz laden… (0/\(keysToLoad.count) Tage)", fraction: 0))
+        progress?(SyncProgress(message: PulseLanguage.text("Herzfrequenz laden… (0/\(keysToLoad.count) Tage)", "Loading heart rate… (0/\(keysToLoad.count) days)"), fraction: 0))
 
         let client = self.client
         var loaded = 0
@@ -429,7 +429,7 @@ public final class SyncEngine: @unchecked Sendable {
                     }
                 }
                 progress?(SyncProgress(
-                    message: "Herzfrequenz laden… (\(done)/\(keysToLoad.count) Tage)",
+                    message: PulseLanguage.text("Herzfrequenz laden… (\(done)/\(keysToLoad.count) Tage)", "Loading heart rate… (\(done)/\(keysToLoad.count) days)"),
                     fraction: Double(done) / Double(keysToLoad.count)
                 ))
                 next()
@@ -437,13 +437,13 @@ public final class SyncEngine: @unchecked Sendable {
         }
 
         if loaded > 0 {
-            let skipText = skipped > 0 ? ", \(skipped) übersprungen" : ""
-            log.append(SyncLogEntry(metric: "Herzfrequenz", detail: "\(loaded) Tage Intraday\(skipText)"))
+            let skipText = skipped > 0 ? PulseLanguage.text(", \(skipped) übersprungen", ", \(skipped) skipped") : ""
+            log.append(SyncLogEntry(metric: Self.heartRateName, detail: PulseLanguage.text("\(loaded) Tage Intraday\(skipText)", "\(loaded) days by the minute\(skipText)")))
         } else if failed == 0 {
-            log.append(SyncLogEntry(metric: "Herzfrequenz", detail: skipped > 0 ? "\(skipped) Tage bereits vollständig" : "keine neuen Daten"))
+            log.append(SyncLogEntry(metric: Self.heartRateName, detail: skipped > 0 ? PulseLanguage.text("\(skipped) Tage bereits vollständig", "\(skipped) days already complete") : PulseLanguage.text("keine neuen Daten", "no new data")))
         }
         if failed > 0, let firstError {
-            log.append(SyncLogEntry(metric: "Herzfrequenz", detail: "\(failed) Tag(e) fehlgeschlagen: \(firstError)", isError: true))
+            log.append(SyncLogEntry(metric: Self.heartRateName, detail: PulseLanguage.text("\(failed) Tag(e) fehlgeschlagen: \(firstError)", "\(failed) day(s) failed: \(firstError)"), isError: true))
         }
 
         // Ruhepuls-Fallback: 5. Perzentil der nächtlichen HF (00:00–08:00)
@@ -460,7 +460,7 @@ public final class SyncEngine: @unchecked Sendable {
             }
         }
 
-        progress?(SyncProgress(message: "Fertig", fraction: 1))
+        progress?(SyncProgress(message: PulseLanguage.text("Fertig", "Done"), fraction: 1))
         return SyncOutcome(updatedDays: days, log: log, profile: nil)
     }
 
@@ -546,8 +546,8 @@ public final class SyncEngine: @unchecked Sendable {
         let startKey = DayKey.addDays(endKey, -(count - 1))
         let found = hr.updatedDays.values.filter { $0.date >= startKey && $0.date <= endKey && $0.hasMeasurements }.count
         // Profil und einzelne nicht unterstützte Typen dürfen scheitern.
-        let errors = (daily.log + hr.log).filter { $0.isError && $0.metric != "Profil" }
-        let failed = errors.count >= 6 || errors.contains { $0.metric == "Herzfrequenz" }
+        let errors = (daily.log + hr.log).filter { $0.isError && $0.metric != Self.profileName }
+        let failed = errors.count >= 6 || errors.contains { $0.metric == Self.heartRateName }
         return HistoryChunk(days: hr.updatedDays, daysWithData: found, failed: failed, log: daily.log + hr.log)
     }
 
@@ -617,6 +617,9 @@ public final class SyncEngine: @unchecked Sendable {
             .map { HRSample(t: $0.key, bpm: $0.value.sum / Double($0.value.count)) }
             .sorted { $0.t < $1.t }
     }
+
+    private static var profileName: String { PulseLanguage.text("Profil", "Profile") }
+    private static var heartRateName: String { PulseLanguage.text("Herzfrequenz", "Heart rate") }
 
     static func describe(_ error: Error) -> String {
         if let apiError = error as? APIError {

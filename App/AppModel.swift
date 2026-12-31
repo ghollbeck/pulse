@@ -46,6 +46,7 @@ final class AppModel {
         didSet {
             defaults.set(language.rawValue, forKey: Keys.language)
             Fmt.language = language
+            PulseLanguage.current = language
             recomputeAll() // AgeEngine-Komponenten tragen lokalisierte Texte
         }
     }
@@ -225,6 +226,7 @@ final class AppModel {
             ?? .systemDefault
         language = initialLanguage
         Fmt.language = initialLanguage
+        PulseLanguage.current = initialLanguage
         appearance = PulseAppearance(stored: defaults.string(forKey: Keys.appearance))
 
         clientID = defaults.string(forKey: Keys.clientID) ?? ""
@@ -277,7 +279,16 @@ final class AppModel {
     // MARK: - Abgeleitete Konfiguration
 
     var oauthConfig: GoogleOAuthConfig {
-        GoogleOAuthConfig(clientID: clientID)
+        GoogleOAuthConfig(clientID: usesOwnGoogleProject ? clientID : Self.bundledClientID)
+    }
+
+    /// Client-ID aus dem Build (Einstellung PULSE_GOOGLE_CLIENT_ID), kein Geheimnis.
+    /// Leer heißt: Jeder trägt die ID seines eigenen Google-Projekts ein.
+    static let bundledClientID = (Bundle.main.object(forInfoDictionaryKey: "PulseGoogleClientID") as? String ?? "")
+        .trimmingCharacters(in: .whitespaces)
+
+    var usesOwnGoogleProject: Bool {
+        Self.bundledClientID.isEmpty || !clientID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     var isConnected: Bool {
@@ -568,19 +579,19 @@ final class AppModel {
         let pkce = PKCE()
         let state = UUID().uuidString
         guard let url = auth.authorizationURL(config: config, pkce: pkce, state: state) else {
-            lastError = "Autorisierungs-URL konnte nicht erstellt werden."
+            lastError = loc("Die Anmeldeseite konnte nicht geöffnet werden.", "Could not open the sign-in page.")
             return
         }
         do {
             let callback = try await WebAuthenticator.shared.authenticate(url: url, callbackScheme: scheme)
             guard let code = GoogleAuth.extractCode(from: callback, expectedState: state) else {
-                lastError = "Kein gültiger Autorisierungscode erhalten."
+                lastError = loc("Google hat keine gültige Antwort geschickt. Bitte noch einmal versuchen.", "Google did not send a valid answer. Please try again.")
                 return
             }
             _ = try await auth.exchange(code: code, pkce: pkce, config: config)
             connectedAt = Date()
             if notificationsEnabled, let connectedAt {
-                PulseNotifications.scheduleTokenExpiry(connectedAt: connectedAt, language: language)
+                if usesOwnGoogleProject { PulseNotifications.scheduleTokenExpiry(connectedAt: connectedAt, language: language) }
                 scheduleBackgroundRefresh()
             }
             if demoMode {
@@ -610,7 +621,7 @@ final class AppModel {
             return
         }
         syncing = true
-        syncMessage = "Starte…"
+        syncMessage = loc("Starte…", "Starting…")
         syncFraction = 0
 
         // Sync gegen Display-Sperre absichern und beim App-Wechsel noch
@@ -673,7 +684,7 @@ final class AppModel {
         LocationTracker.shared.contentChanged()
 
         if daily.hadErrors || hr.hadErrors {
-            lastError = "Sync mit Warnungen abgeschlossen – Details im Sync-Protokoll."
+            lastError = loc("Sync mit Warnungen abgeschlossen. Details stehen im Sync-Protokoll.", "Sync finished with warnings. Details are in the sync log.")
         }
 
         if !historyComplete, daysBackOverride == nil {
@@ -821,7 +832,7 @@ final class AppModel {
             let granted = await PulseNotifications.requestAuthorization()
             notificationsEnabled = granted
             if granted {
-                if let connectedAt { PulseNotifications.scheduleTokenExpiry(connectedAt: connectedAt, language: language) }
+                if usesOwnGoogleProject, let connectedAt { PulseNotifications.scheduleTokenExpiry(connectedAt: connectedAt, language: language) }
                 scheduleBackgroundRefresh()
             }
         } else {

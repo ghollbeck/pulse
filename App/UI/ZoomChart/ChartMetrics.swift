@@ -11,7 +11,7 @@ enum ChartMetric: String, CaseIterable, Identifiable {
         switch self {
         case .heartRate: return de ? "Herzfrequenz" : "Heart rate"
         case .stress: return "Stress"
-        case .bodyBattery: return "Body Battery"
+        case .bodyBattery: return de ? "Energiereserve" : "Energy Reserve"
         case .recoveryStrain: return "Recovery vs. Strain"
         case .recovery: return "Recovery"
         case .strain: return "Strain"

@@ -23,9 +23,9 @@ public enum APIError: Error, LocalizedError, Sendable {
         case .http(let code, let body):
             return "HTTP \(code): \(body)"
         case .badResponse(let message):
-            return "Unerwartete Antwort: \(message)"
+            return PulseLanguage.text("Unerwartete Antwort: \(message)", "Unexpected answer: \(message)")
         case .allVariantsFailed(let message):
-            return "Kein Lesepfad funktionierte: \(message)"
+            return PulseLanguage.text("Google hat die Daten nicht geliefert: \(message)", "Google did not deliver the data: \(message)")
         }
     }
 }
@@ -141,7 +141,7 @@ public final class HealthAPIClient: @unchecked Sendable {
                 throw error
             }
         }
-        throw APIError.allVariantsFailed(lastError.map { "\($0.localizedDescription)" } ?? "unbekannt")
+        throw APIError.allVariantsFailed(lastError.map { "\($0.localizedDescription)" } ?? PulseLanguage.text("unbekannt", "unknown"))
     }
 
     private static let maximumPages = 60
@@ -211,7 +211,7 @@ public final class HealthAPIClient: @unchecked Sendable {
             pages += 1
         } while pageToken != nil && pages < Self.maximumPages
         // Ein abgeschnittenes Ergebnis darf nicht als vollständig durchgehen.
-        guard pageToken == nil else { throw APIError.badResponse("Mehr als \(Self.maximumPages) Seiten für \(type)") }
+        guard pageToken == nil else { throw APIError.badResponse(PulseLanguage.text("Mehr als \(Self.maximumPages) Seiten für \(type)", "More than \(Self.maximumPages) pages for \(type)")) }
 
         return results
     }
@@ -429,7 +429,7 @@ public final class HealthAPIClient: @unchecked Sendable {
 
     private func getJSON(path: String, query: [URLQueryItem], body: [String: Any]? = nil) async throws -> [String: Any] {
         guard var components = URLComponents(url: Self.baseURL.appendingPathComponent(path), resolvingAgainstBaseURL: false) else {
-            throw APIError.badResponse("Ungültiger Pfad")
+            throw APIError.badResponse(PulseLanguage.text("Ungültiger Pfad", "Invalid path"))
         }
         // ":reconcile" darf nicht als Pfadsegment encodiert werden
         components.path = components.path.replacingOccurrences(of: "%3A", with: ":")
@@ -437,7 +437,7 @@ public final class HealthAPIClient: @unchecked Sendable {
             components.queryItems = query
         }
         guard let url = components.url else {
-            throw APIError.badResponse("Ungültige URL")
+            throw APIError.badResponse(PulseLanguage.text("Ungültige URL", "Invalid URL"))
         }
 
         var attempt = 0
@@ -462,14 +462,14 @@ public final class HealthAPIClient: @unchecked Sendable {
                 throw APIError.badResponse(error.localizedDescription)
             }
             guard let http = response as? HTTPURLResponse else {
-                throw APIError.badResponse("Keine HTTP-Antwort")
+                throw APIError.badResponse(PulseLanguage.text("Keine HTTP-Antwort", "No HTTP response"))
             }
 
             switch http.statusCode {
             case 200..<300:
                 guard let object = try? JSONSerialization.jsonObject(with: data),
                       let dict = object as? [String: Any] else {
-                    throw APIError.badResponse("Kein JSON-Objekt")
+                    throw APIError.badResponse(PulseLanguage.text("Kein JSON-Objekt", "Not a JSON object"))
                 }
                 return dict
             case 401 where !didRefresh:

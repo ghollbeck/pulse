@@ -265,7 +265,7 @@ private struct WeeklyRowView: View {
     private var label: String {
         switch row.metric {
         case .sleep: return model.loc("Schlaf", "Sleep")
-        case .bodyBattery: return model.loc("Body Battery, Höchststand", "Body Battery high")
+        case .bodyBattery: return model.loc("Energiereserve, Höchststand", "Energy Reserve high")
         case .recovery: return "Recovery"
         case .stress: return "Stress"
         case .load: return model.loc("Belastung", "Load")

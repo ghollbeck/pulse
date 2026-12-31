@@ -19,8 +19,8 @@ struct VitalsDashboardView: View {
                     group("Training", [.trainingStatus, .acuteLoad, .intensityMinutes, .vo2max], reader)
                     group(model.loc("Gesundheit", "Health"), [.fitnessAge, .respiration, .pulseOx], reader)
                     Text(model.loc(
-                        "Namen und Stufen wie in Garmin Connect, die Werte sind eigene Schätzungen von Pulse aus deinen Google-Health-Daten. Kein medizinischer Rat.",
-                        "Names and levels as in Garmin Connect; the values are Pulse\u{2019}s own estimates from your Google Health data. Not medical advice."
+                        "Die Werte sind eigene Schätzungen von Pulse aus deinen Google-Health-Daten. Kein medizinischer Rat.",
+                        "The values are Pulse\u{2019}s own estimates from your Google Health data. Not medical advice."
                     ))
                     .font(.caption)
                     .foregroundStyle(Theme.textSecondary)

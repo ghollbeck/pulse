@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Changed
+
+- **Ready for the App Store, version 1.0**: privacy policy, licences, methods and sources inside the
+  app, a clear notice before the Google sign-in, German and English permission texts, and no more
+  German messages when the app runs in English.
+- **Energy Reserve** is the new name for what was called Body Battery, which is Garmin's brand name.
+  Values, history and backup files stay the same.
+- A build can include a Google client ID, so people can sign in without their own Google project.
+
 ### Added
 
 - **Fitness tab**: pick a sport or an exercise as a badge and see its progress curve (sessions, time,

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Alle Vitalwerte mit den Namen aus Garmin Connect bzw. den deutschen Handbüchern.
+/// Alle Vitalwerte mit ihren Anzeigenamen.
 enum VitalKind: String, CaseIterable, Identifiable {
     case trainingReadiness
     case bodyBattery
@@ -23,7 +23,7 @@ enum VitalKind: String, CaseIterable, Identifiable {
         let de = lang == .de
         switch self {
         case .trainingReadiness: return de ? "Trainingsbereitschaft" : "Training Readiness"
-        case .bodyBattery: return "Body Battery"
+        case .bodyBattery: return de ? "Energiereserve" : "Energy Reserve"
         case .stress: return "Stress"
         case .hrvStatus: return de ? "HFV-Status" : "HRV Status"
         case .sleepScore: return "Sleep Score"
@@ -172,9 +172,9 @@ enum VitalKind: String, CaseIterable, Identifiable {
         case .vo2max:
             return de
                 ? ("Wie viel Sauerstoff du unter Höchstlast aufnimmst: das beste einzelne Maß für Ausdauerfitness.",
-                   "Der letzte Wert von Google Health aus 30 Tagen. Fehlt er, schätzt Pulse ihn aus Maximal- und Ruhepuls und zeigt das an. Die Stufen folgen der Tabelle des Cooper Institute für dein Alter und Geschlecht, die auch Garmin abdruckt.")
+                   "Der letzte Wert von Google Health aus 30 Tagen. Fehlt er, schätzt Pulse ihn aus Maximal- und Ruhepuls und zeigt das an. Die Stufen folgen der Tabelle des Cooper Institute für dein Alter und Geschlecht.")
                 : ("How much oxygen you take up at full effort: the best single measure of endurance fitness.",
-                   "The latest Google Health value from 30 days. If there is none, Pulse estimates it from maximum and resting heart rate and says so. The ratings follow the Cooper Institute table for your age and sex, which Garmin prints too.")
+                   "The latest Google Health value from 30 days. If there is none, Pulse estimates it from maximum and resting heart rate and says so. The ratings follow the Cooper Institute table for your age and sex.")
         case .fitnessAge:
             return de
                 ? ("Das Alter, für das deine VO2max typisch wäre.",
@@ -208,12 +208,12 @@ enum VitalKind: String, CaseIterable, Identifiable {
         switch self {
         case .restingHR, .respiration, .pulseOx, .vo2max:
             return de
-                ? "Die Einordnung stammt von Pulse, nicht von Garmin. Sie kann von Garmin Connect abweichen."
-                : "The assessment is Pulse\u{2019}s own, not Garmin\u{2019}s. It can differ from Garmin Connect."
+                ? "Die Einordnung stammt von Pulse und kann von anderen Apps abweichen. Kein medizinischer Wert."
+                : "The assessment is Pulse\u{2019}s own and can differ from other apps. Not a medical reading."
         default:
             return de
-                ? "Das ist eine eigene Schätzung von Pulse, nicht Garmins Algorithmus. Die Zahlen können von Garmin Connect abweichen."
-                : "This is Pulse\u{2019}s own estimate, not Garmin\u{2019}s algorithm. The numbers can differ from Garmin Connect."
+                ? "Das ist eine eigene Schätzung von Pulse. Uhren und Apps anderer Hersteller rechnen anders. Kein medizinischer Wert."
+                : "This is Pulse\u{2019}s own estimate. Watches and apps from other makers calculate differently. Not a medical reading."
         }
     }
 }

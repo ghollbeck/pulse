@@ -105,7 +105,9 @@ struct SettingsView: View {
         } header: {
             Text("Google Health")
         } footer: {
-            Text(model.loc("Hinweis: Solange dein Google-Cloud-Projekt im Status „Testing“ ist, läuft die Anmeldung alle 7 Tage ab und muss per „Neu verbinden“ erneuert werden.", "Note: while your Google Cloud project is in Testing status, the sign-in expires every 7 days and must be renewed via Reconnect."))
+            if model.usesOwnGoogleProject {
+                Text(model.loc("Hinweis: Solange dein Google-Cloud-Projekt im Status „Testing“ ist, läuft die Anmeldung alle 7 Tage ab und muss per „Neu verbinden“ erneuert werden.", "Note: while your Google Cloud project is in Testing status, the sign-in expires every 7 days and must be renewed via Reconnect."))
+            }
         }
     }
 
@@ -157,7 +159,7 @@ struct SettingsView: View {
         } header: {
             Text(model.loc("Benachrichtigungen", "Notifications"))
         } footer: {
-            Text(model.loc("Morgens: deine Recovery nach dem Hintergrund-Sync – oder um 7:30 die Bitte, kurz zu öffnen, falls iOS den Sync noch nicht ausgeführt hat. Abends: Erinnerung ~30 min vor deiner empfohlenen Zubettgehzeit. Dazu Gesundheits-Warnungen in der Morgen-Meldung und eine Warnung, bevor die Google-Verbindung (7 Tage) abläuft. Alles rein lokal, nichts wird geraten – Zahlen kommen nur aus echten Syncs.", "Mornings: your recovery after the background sync – or a 7:30 reminder to open the app briefly if iOS has not run the sync yet. Evenings: a reminder ~30 min before your recommended bedtime. Plus health warnings in the morning message and an alert before the Google connection (7 days) expires. All local, nothing is guessed – numbers only come from real syncs."))
+            Text(model.loc("Morgens: deine Recovery nach dem Hintergrund-Sync – oder um 7:30 die Bitte, kurz zu öffnen, falls iOS den Sync noch nicht ausgeführt hat. Abends: Erinnerung ~30 min vor deiner empfohlenen Zubettgehzeit. Dazu Gesundheits-Warnungen in der Morgen-Meldung. Alles rein lokal, nichts wird geraten – Zahlen kommen nur aus echten Syncs.", "Mornings: your recovery after the background sync – or a 7:30 reminder to open the app briefly if iOS has not run the sync yet. Evenings: a reminder ~30 min before your recommended bedtime. Plus health warnings in the morning message. All local, nothing is guessed – numbers only come from real syncs."))
         }
     }
 
@@ -325,12 +327,17 @@ struct SettingsView: View {
     // MARK: - Über
 
     private var aboutSection: some View {
-        Section(model.loc("Über", "About")) {
-            LabeledContent("App", value: "Pulse 1.0")
+        Section {
+            LabeledContent("Pulse", value: PulseVersion.text)
             LabeledContent(model.loc("Datenquelle", "Data source"), value: "Google Health API (v4)")
-            Text(model.loc("Pulse liest die Daten deiner Fitbit Air über die Google Health API (Nachfolger der Fitbit Web API, die im September 2026 abgeschaltet wird) und berechnet daraus Whoop-artige Recovery-, Strain- und Schlaf-Scores – rein lokal, ohne Abo.", "Pulse reads your Fitbit Air data via the Google Health API (successor of the Fitbit Web API, shutting down September 2026) and computes Whoop-style recovery, strain and sleep scores – fully local, no subscription."))
-                .font(.footnote)
-                .foregroundStyle(Theme.textSecondary)
+            NavigationLink(model.loc("Datenschutz", "Privacy policy")) { PrivacyPolicyView() }
+            NavigationLink(model.loc("Methodik und Quellen", "Methods and sources")) { SourcesView() }
+            NavigationLink(model.loc("Lizenzen", "Licences")) { LicensesView() }
+            Link(model.loc("Hilfe und Kontakt", "Help and contact"), destination: PulseLinks.support)
+        } header: {
+            Text(model.loc("Über", "About"))
+        } footer: {
+            Text(MedicalNote.text(model.language))
         }
     }
 }
@@ -357,8 +364,8 @@ struct HistoryView: View {
                     Text(model.loc("Vorhandene Daten", "Available data"))
                 } footer: {
                     Text(model.loc(
-                        "Stress, Body Battery und Belastung brauchen Puls je Minute und einen Ruhepuls. Trainingsbereitschaft und Recovery brauchen dazu Nächte mit der Uhr. Davor lässt sich nichts nachrechnen.",
-                        "Stress, Body Battery and load need heart rate by the minute and a resting heart rate. Training Readiness and recovery also need nights with the watch. Nothing can be calculated before that."
+                        "Stress, Energiereserve und Belastung brauchen Puls je Minute und einen Ruhepuls. Trainingsbereitschaft und Recovery brauchen dazu Nächte mit der Uhr. Davor lässt sich nichts nachrechnen.",
+                        "Stress, Energy Reserve and load need heart rate by the minute and a resting heart rate. Training Readiness and recovery also need nights with the watch. Nothing can be calculated before that."
                     ))
                 }
                 Section {

@@ -34,7 +34,7 @@ enum TrackText {
         case .recovery: return loc("Erholung", "Recovery")
         case .sleep: return loc("Schlaf", "Sleep")
         case .stress: return "Stress"
-        case .bodyBattery: return "Body Battery"
+        case .bodyBattery: return loc("Energiereserve", "Energy Reserve")
         case .readiness: return loc("Trainingsbereitschaft", "Training Readiness")
         case .sleepScore: return "Sleep Score"
         }

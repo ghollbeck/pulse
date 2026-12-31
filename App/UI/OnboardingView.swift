@@ -65,7 +65,7 @@ struct OnboardingView: View {
                            text: model.loc("HRV, Ruhepuls, Schlaf und VO₂max gegen deine persönliche Baseline.", "HRV, resting HR, sleep and VO₂max against your personal baseline."))
                 featureRow(icon: "flame.fill", color: Theme.strainBlue,
                            title: model.loc("Strain 0–21", "Strain 0–21"),
-                           text: model.loc("Kardiovaskuläre Belastung aus deinen Herzfrequenz-Zonen, wie bei Whoop.", "Cardiovascular load from your heart-rate zones, Whoop-style."))
+                           text: model.loc("Kardiovaskuläre Belastung aus deinen Herzfrequenz-Zonen.", "Cardiovascular load from your heart-rate zones."))
                 featureRow(icon: "bed.double.fill", color: Theme.sleepPurple,
                            title: model.loc("Schlafbedarf & -schuld", "Sleep need & debt"),
                            text: model.loc("Wie viel Schlaf du heute wirklich brauchst – inklusive Phasen-Analyse.", "How much sleep you really need tonight – including stage analysis."))
@@ -85,7 +85,14 @@ struct OnboardingView: View {
                     .foregroundStyle(Theme.onAccent)
             }
             .padding(.horizontal, 24)
-            .padding(.bottom, 28)
+
+            Text(model.loc("Kein Medizinprodukt. Die Werte sind Schätzungen und ersetzen keinen ärztlichen Rat.", "Not a medical device. Values are estimates and do not replace medical advice."))
+                .font(.caption2)
+                .foregroundStyle(Theme.textSecondary)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 32)
+                .padding(.top, 12)
+                .padding(.bottom, 20)
         }
     }
 
@@ -216,33 +223,39 @@ struct ConnectSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var working = false
+    @State private var showsOwnProject = false
 
     var body: some View {
         @Bindable var model = model
         NavigationStack {
             Form {
                 Group {
+                    // Google verlangt diese Angaben direkt vor der Anmeldung.
                     Section {
-                        TextField(model.loc("z. B. 1234567890-abc.apps.googleusercontent.com", "e.g. 1234567890-abc.apps.googleusercontent.com"), text: $model.clientID, axis: .vertical)
-                            .font(.footnote.monospaced())
-                            .autocorrectionDisabled()
-                            .textInputAutocapitalization(.never)
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(model.loc(
+                                "Pulse liest Gesundheits- und Fitnessdaten aus Google Health, um dir Recovery, Strain, Schlaf, Vitalwerte und Trends zu zeigen.",
+                                "Pulse collects health and fitness data from Google Health to show your recovery, strain, sleep, vitals and trends."
+                            ))
+                            .font(.subheadline.weight(.medium))
+                            Text(model.loc(
+                                "**Gelesen werden:** Puls, HRV, Atmung, SpO₂, Hauttemperatur, Schlaf, Schritte, Workouts, VO₂max sowie Name, Geschlecht und Geburtstag aus deinem Profil. Pulse ändert dort nichts.",
+                                "**What is read:** heart rate, HRV, breathing, SpO₂, skin temperature, sleep, steps, workouts, VO₂max, and the name, sex and birthday in your profile. Pulse changes nothing there."
+                            ))
+                            Text(model.loc(
+                                "**Wo es bleibt:** auf diesem iPhone. An andere geht es nur, wenn du später den Coach (OpenAI oder Google) oder das Backup in dein eigenes GitHub-Konto einrichtest.",
+                                "**Where it stays:** on this iPhone. It only goes to others if you later set up the coach (OpenAI or Google) or the backup to your own GitHub account."
+                            ))
+                        }
+                        .font(.footnote)
+                        .foregroundStyle(Theme.textPrimary)
+                        NavigationLink(model.loc("Datenschutzerklärung", "Privacy policy")) { PrivacyPolicyView() }
                     } header: {
-                        Text(model.loc("iOS-Client-ID (Google Cloud)", "iOS client ID (Google Cloud)"))
-                    } footer: {
-                        Text(model.loc("Einmalig nötig: In der Google Cloud Console die **Google Health API** aktivieren, einen OAuth-Client vom Typ **iOS** anlegen und die Client-ID hier einfügen. Schritt-für-Schritt-Anleitung in der README des Projekts.", "One-time setup: enable the **Google Health API** in the Google Cloud Console, create an **iOS** OAuth client and paste the client ID here. Step-by-step guide in the project README."))
+                        Text(model.loc("Deine Daten", "Your data"))
                     }
 
-                    // Nach Sideloading weicht die Bundle-ID vom Standard ab (das Tool hängt
-                    // die Team-ID an), der iOS-Client muss aber genau diese bekommen.
-                    Section {
-                        Text(Bundle.main.bundleIdentifier ?? "–")
-                            .font(.footnote.monospaced())
-                            .textSelection(.enabled)
-                    } header: {
-                        Text(model.loc("Bundle-ID dieser App", "Bundle ID of this app"))
-                    } footer: {
-                        Text(model.loc("Genau diese Bundle-ID beim Anlegen des iOS-Clients eintragen. Lange drücken zum Kopieren.", "Enter exactly this bundle ID when creating the iOS client. Long-press to copy."))
+                    if AppModel.bundledClientID.isEmpty {
+                        ownProjectSections
                     }
 
                     Section {
@@ -260,7 +273,7 @@ struct ConnectSheet: View {
                                 if working {
                                     ProgressView().padding(.trailing, 6)
                                 }
-                                Text(working ? model.loc("Verbinde…", "Connecting…") : model.loc("Bei Google anmelden", "Sign in with Google"))
+                                Text(working ? model.loc("Verbinde…", "Connecting…") : model.loc("Zustimmen und weiter zu Google", "Agree and continue to Google"))
                             }
                         }
                         .disabled(working || !model.oauthConfig.isValid)
@@ -268,6 +281,15 @@ struct ConnectSheet: View {
                         if !model.clientID.isEmpty && !model.oauthConfig.isValid {
                             Text(model.loc("Die Client-ID muss auf .apps.googleusercontent.com enden.", "The client ID must end in .apps.googleusercontent.com."))
                                 .foregroundStyle(Theme.red)
+                        }
+                    }
+
+                    if !AppModel.bundledClientID.isEmpty {
+                        Section {
+                            Toggle(model.loc("Eigenes Google-Projekt verwenden", "Use your own Google project"), isOn: $showsOwnProject)
+                        }
+                        if showsOwnProject || !model.clientID.isEmpty {
+                            ownProjectSections
                         }
                     }
 
@@ -289,6 +311,33 @@ struct ConnectSheet: View {
                     Button(model.loc("Abbrechen", "Cancel")) { dismiss() }
                 }
             }
+        }
+    }
+
+    @ViewBuilder
+    private var ownProjectSections: some View {
+        @Bindable var model = model
+        Section {
+            TextField(model.loc("z. B. 1234567890-abc.apps.googleusercontent.com", "e.g. 1234567890-abc.apps.googleusercontent.com"), text: $model.clientID, axis: .vertical)
+                .font(.footnote.monospaced())
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
+        } header: {
+            Text(model.loc("iOS-Client-ID (Google Cloud)", "iOS client ID (Google Cloud)"))
+        } footer: {
+            Text(model.loc("Einmalig nötig: In der Google Cloud Console die **Google Health API** aktivieren, einen OAuth-Client vom Typ **iOS** anlegen und die Client-ID hier einfügen. Die [Anleitung](https://github.com/ghollbeck/pulse/blob/main/SETUP.md) geht Schritt für Schritt durch.", "One-time setup: enable the **Google Health API** in the Google Cloud Console, create an **iOS** OAuth client and paste the client ID here. The [guide](https://github.com/ghollbeck/pulse/blob/main/SETUP.md) goes through it step by step."))
+        }
+
+        // Nach Sideloading weicht die Bundle-ID vom Standard ab (das Tool hängt
+        // die Team-ID an), der iOS-Client muss aber genau diese bekommen.
+        Section {
+            Text(Bundle.main.bundleIdentifier ?? "–")
+                .font(.footnote.monospaced())
+                .textSelection(.enabled)
+        } header: {
+            Text(model.loc("Bundle-ID dieser App", "Bundle ID of this app"))
+        } footer: {
+            Text(model.loc("Genau diese Bundle-ID beim Anlegen des iOS-Clients eintragen. Lange drücken zum Kopieren.", "Enter exactly this bundle ID when creating the iOS client. Long-press to copy."))
         }
     }
 }

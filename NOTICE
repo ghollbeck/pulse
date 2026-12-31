@@ -1,6 +1,10 @@
 Pulse
 Copyright 2026 Luraxx (https://github.com/Luraxx)
 
+This is a modified version of https://github.com/Luraxx/pulse.
+Modifications Copyright 2026 Gabor Hollbeck (https://github.com/ghollbeck).
+The changes are listed in CHANGELOG.md and in the Git history.
+
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this project except in compliance with the License.
 A copy of the License is provided in the LICENSE file.

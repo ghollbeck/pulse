@@ -39,7 +39,7 @@ enum CoachFormat {
 
 struct DailySummaryTool: CoachTool {
     let name = "get_daily_summaries"
-    let description = "Daily scores and metrics for a date range: recovery, strain, sleep, HRV, resting heart rate, respiratory rate, SpO2, skin temperature, VO2max, steps, stress, Body Battery, Training Readiness, Sleep Score, load ratio, intensity minutes, workout count. Use granularity week for ranges over 92 days. null means not measured. strain_estimated marks days whose strain was estimated from workouts and steps because there is no minute heart rate for them; do not compare those with measured days."
+    let description = "Daily scores and metrics for a date range: recovery, strain, sleep, HRV, resting heart rate, respiratory rate, SpO2, skin temperature, VO2max, steps, stress, Energy Reserve, Training Readiness, Sleep Score, load ratio, intensity minutes, workout count. Use granularity week for ranges over 92 days. null means not measured. strain_estimated marks days whose strain was estimated from workouts and steps because there is no minute heart rate for them; do not compare those with measured days."
     let parameters: [CoachParameter] = [
         .startDate, .endDate,
         CoachParameter("granularity", .oneOf(["day", "week"]), "day: one row per day (max 92 days). week: averages per week starting Monday (max 400 days). null = day.", optional: true),
