@@ -50,6 +50,8 @@ func fitnessTests() {
     list = build([gym, watch("RUNNING", 19.1, 19.6)], [LoggedWorkout(day: day, time: "18:05", exercises: [bench, run])], [.gym, .cardio])
     check(list.count == 1 && list[0].sports == [.gym, .running] && list[0].end == at(19.6), "Gym und Lauf hintereinander: einmal hingegangen")
     check(list[0].meters[.running] == 5000 && abs((list[0].minutes[.running] ?? 0) - 30) < 0.01, "Strecke aus dem Eintrag, Zeit von der Uhr")
+    list = build([gym], [LoggedWorkout(day: day, exercises: [bench, run])])
+    check(list.count == 1 && list[0].totalMinutes == 60 && list[0].minutes[.running] == 25, "Lauf innerhalb der Gym-Aufzeichnung verlängert sie nicht")
     list = build([watch("RUNNING", 7, 7.5)], [LoggedWorkout(day: day, time: "18:00", exercises: [run])])
     check(list.count == 2, "Morgens und abends laufen sind zwei Einheiten")
     list = build([watch("RUNNING", 7, 7.5)], [LoggedWorkout(day: day, exercises: [bench])])

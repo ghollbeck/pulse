@@ -117,7 +117,7 @@ extension FitnessMeasure {
         switch self {
         case .sessions: return "\(Int(value))×"
         case .weeklyMinutes: return Fmt.hm(value) + " h"
-        case .duration: return value >= 90 ? Fmt.hm(value) + " h" : TrainingFormat.duration(value >= 10 ? value.rounded() * 60 : value * 60)
+        case .duration: return value >= 59.5 ? Fmt.hm(value) + " h" : TrainingFormat.duration(value >= 10 ? value.rounded() * 60 : value * 60)
         case .distance: return TrainingFormat.number(value / 1000, language, 1) + " km"
         case .pace: return Fmt.hm(value / 60) + " /km"
         case .heartRate: return "\(Int(value.rounded())) bpm"
@@ -237,8 +237,13 @@ struct FitnessCurveCard: View {
         // Eine schnellere Pace steht oben.
         let flip: (Double) -> Double = { curve.measure.lowerIsBetter ? domain.upperBound + domain.lowerBound - $0 : $0 }
         let color = Theme.strainBlue
+        // Die laufende Woche ist noch nicht fertig und steht deshalb nur als Punkt da.
+        let open = curve.measure.isWeekly ? curve.points.last : nil
         return Chart {
-            ForEach(Array(curve.points.enumerated()), id: \.offset) { _, point in
+            if let open {
+                PointMark(x: .value("d", date(open.day)), y: .value("v", open.value)).foregroundStyle(color.opacity(0.45)).symbolSize(50)
+            }
+            ForEach(Array((open == nil ? curve.points : curve.points.dropLast()).enumerated()), id: \.offset) { _, point in
                 AreaMark(x: .value("d", date(point.day)), yStart: .value("0", domain.lowerBound), yEnd: .value("v", flip(point.value)))
                     .foregroundStyle(LinearGradient(colors: [color.opacity(0.22), color.opacity(0)], startPoint: .top, endPoint: .bottom))
                     .interpolationMethod(.monotone)

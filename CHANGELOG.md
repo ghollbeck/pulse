@@ -8,6 +8,13 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- **Fitness tab**: pick a sport or an exercise as a badge and see its progress curve (sessions, time,
+  distance, pace, heart rate, strain, estimated max, weight, reps, volume), and when you trained.
+  Watch workouts, the training log and journal ticks merge into one session, so nothing counts twice.
+- **Workouts keep their sport**: Pulse reads Google's sport type, average heart rate, calories and
+  distance, and fetches them once for older workouts. Before, most showed up as "Workout".
+- **Exercise badges and start time** when you log training by hand.
+- **Calendar switch on Today**. Settings moved behind the gear on Today, Health into *Trends*.
 - **Bigger journal**: nicotine (few, mid, lots), eating (bad, mid, good), and training as cardio, gym
   or basketball. Ticks never add to strain or the training log.
 - **Interrupted nights**: waking at 6 and sleeping again from 7 to 10 is one night now, for sleep

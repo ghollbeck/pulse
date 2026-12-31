@@ -182,7 +182,11 @@ public enum FitnessSessions {
                 let sport = Sport(exercise)
                 let seconds = exercise.sets.compactMap(\.seconds).reduce(0, +), meters = exercise.sets.compactMap(\.meters).reduce(0, +)
                 // Was die Uhr gemessen hat, zählt nicht noch einmal.
-                if seconds > 0, !recorded.contains(where: { $0.0 == sport }) { session.minutes[sport, default: 0] += seconds / 60 }
+                if seconds > 0, !recorded.contains(where: { $0.0 == sport }) {
+                    session.minutes[sport, default: 0] += seconds / 60
+                    // Der Lauf nach dem Gym steckt schon in der Aufzeichnung des Gyms.
+                    if let whole = recorded.first?.0 { session.minutes[whole] = max(0, (session.minutes[whole] ?? 0) - seconds / 60) }
+                }
                 if meters > 0 { session.meters[sport] = (recorded.contains { $0.0 == sport } ? 0 : session.meters[sport] ?? 0) + meters }
             }
             if session.start == nil, let time {
