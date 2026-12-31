@@ -37,7 +37,7 @@ struct MainTabs: View {
                 .tabItem { Label(model.loc("Heute", "Today"), systemImage: "gauge.with.needle") }
             TrackMapView()
                 .tabItem { Label(model.loc("Karte", "Map"), systemImage: "map.fill") }
-            NavigationStack { TrainingView() }
+            NavigationStack { TrainingView().coachEntry() }
                 .tabItem { Label("Fitness", systemImage: "dumbbell.fill") }
             DietView()
                 .tabItem { Label(model.loc("Ernährung", "Diet"), systemImage: "fork.knife") }

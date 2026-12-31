@@ -17,6 +17,8 @@ final class AppModel {
         static let demoMode = "app.demoMode"
         static let historyCursor = "sync.historyCursor"
         static let historyDone = "sync.historyDone"
+        /// Sportart, Puls und Strecke älterer Workouts sind nachgeladen.
+        static let workoutDetails = "sync.workoutDetails.v1"
         static let sleepNeed = "calc.sleepNeedMinutes"
         static let age = "calc.age"
         static let sex = "calc.sex"
@@ -676,6 +678,17 @@ final class AppModel {
 
         if !historyComplete, daysBackOverride == nil {
             await loadHistory(engine)
+        }
+        if !defaults.bool(forKey: Keys.workoutDetails), let found = await engine.workoutDetails(for: store.days),
+           isConnected, !demoMode {
+            for (key, workouts) in found {
+                guard var record = store.days[key] else { continue }
+                record.workouts = workouts
+                store.upsert(record)
+            }
+            store.save()
+            defaults.set(true, forKey: Keys.workoutDetails)
+            recomputeAll()
         }
 
         rescheduleRoutineNotifications()

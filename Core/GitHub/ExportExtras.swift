@@ -112,7 +112,7 @@ public enum ExportExtras {
         guard let first = log.workouts.map(\.day).min() else { return nil }
         let rows = log.workouts.flatMap { workout in
             workout.exercises.enumerated().flatMap { index, exercise in
-                exercise.sets.enumerated().map { number, set in
+                (exercise.sets.isEmpty ? [TrainingSet()] : exercise.sets).enumerated().map { number, set in
                     [
                         "\(workout.day)_\(workout.id.uuidString.prefix(8))_\(String(format: "%02d_%02d", index + 1, number + 1))",
                         workout.day, workout.time ?? "", quoted(workout.title ?? ""), quoted(exercise.name), exercise.key, exercise.muscle.rawValue,

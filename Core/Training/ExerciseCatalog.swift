@@ -62,6 +62,13 @@ public enum ExerciseCatalog {
         e("swimming", "Schwimmen", "Swimming", .cardio, "swim"),
         e("walking", "Gehen", "Walking", .cardio, "walk", "spaziergang", "hiking", "wandern"),
         e("jump_rope", "Seilspringen", "Jump rope", .cardio, "skipping"),
+        e("basketball", "Basketball", "Basketball", .cardio, "hoops", "streetball"),
+        e("soccer", "Fußball", "Soccer", .cardio, "football", "fussball"),
+        e("tennis", "Tennis", "Tennis", .cardio),
+        e("climbing", "Klettern", "Climbing", .cardio, "bouldern", "bouldering"),
+        e("boxing", "Boxen", "Boxing", .cardio, "kickboxing", "kickboxen"),
+        e("hiit", "HIIT", "HIIT", .cardio, "intervalltraining", "interval training"),
+        e("elliptical", "Crosstrainer", "Elliptical", .cardio, "cross trainer"),
         e("stretching", "Dehnen", "Stretching", .mobility, "stretch"),
         e("yoga", "Yoga", "Yoga", .mobility),
     ]

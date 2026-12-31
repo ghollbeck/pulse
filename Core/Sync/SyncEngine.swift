@@ -464,6 +464,26 @@ public final class SyncEngine: @unchecked Sendable {
         return SyncOutcome(updatedDays: days, log: log, profile: nil)
     }
 
+    /// Frühere Versionen haben Sportart, Puls und Strecke nicht gelesen. Holt
+    /// sie für alle Tage nach, an denen noch etwas fehlt. `nil` bei einem Fehler,
+    /// dann versucht es der nächste Sync wieder.
+    public func workoutDetails(for days: [String: DayRecord]) async -> [String: [Workout]]? {
+        var missing = days.filter { $0.value.workouts.contains { $0.type == nil } }.keys.sorted()[...]
+        var found: [String: Workout] = [:]
+        var keys: [String] = []
+        while let first = missing.first {
+            let end = DayKey.addDays(first, 90)
+            let part = missing.prefix { $0 < end }
+            keys += part
+            missing = missing.dropFirst(part.count)
+            guard let from = DayKey.date(from: first), let to = DayKey.date(from: end),
+                  let list = try? await client.fetchExerciseSessions(start: from, end: to) else { return nil }
+            for workout in list { found[workout.id] = workout }
+        }
+        // Was Google nicht mehr kennt, bleibt, wie es ist.
+        return Dictionary(uniqueKeysWithValues: keys.map { key in (key, days[key]!.workouts.map { found[$0.id] ?? $0 }) })
+    }
+
     /// Fasst aufeinanderfolgende Tage zu Anfragen zusammen, die neuesten zuerst.
     public static func spans(_ keys: [String], length: Int = HealthAPIClient.rollupDays) -> [[String]] {
         var result: [[String]] = []

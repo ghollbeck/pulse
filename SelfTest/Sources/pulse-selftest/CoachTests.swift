@@ -120,6 +120,7 @@ func runCoachTests() {
         errorTests()
         chatTests()
         await trainingTests()
+        fitnessTests()
         await dietTests()
         await visualTests()
         await weatherTests()

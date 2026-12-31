@@ -97,15 +97,16 @@ struct TrainingHomeCard: View {
     var body: some View {
         let overview = TrainingAnalyzer.overview(log.data, today: DayKey.today(), language: model.language)
         let today = log.data.workouts.filter { $0.day == model.selectedDayKey }
+        let sessions = model.fitnessSessions(from: DayKey.addDays(TrainingAnalyzer.monday(of: DayKey.today()), -7))
         NavigationLink { TrainingView() } label: {
-            SectionCard("Training") {
-                if log.data.workouts.isEmpty {
+            SectionCard("Fitness") {
+                if log.data.workouts.isEmpty, !sessions.contains(where: \.isTraining) {
                     Text(model.loc("Sag dem Coach, was du trainiert hast, z. B. „3 × 8 Bankdrücken mit 60 kg“. Hier siehst du dann deinen Fortschritt.",
                                    "Tell the coach what you trained, e.g. “3 × 8 bench press at 60 kg”. Your progress then shows up here."))
                         .font(.footnote).foregroundStyle(Theme.textSecondary).multilineTextAlignment(.leading)
                 } else {
                     VStack(alignment: .leading, spacing: 14) {
-                        TrainingWeekRow(overview: overview)
+                        TrainingWeekRow(sessions: sessions)
                         if let workout = today.last {
                             Divider().overlay(Theme.stroke)
                             WorkoutRows(workout: workout, records: TrainingAnalyzer.records(in: workout, all: log.data.workouts))
@@ -120,34 +121,40 @@ struct TrainingHomeCard: View {
     }
 }
 
-/// Einheiten, Sätze und Gewicht (oder Strecke) dieser Woche.
+extension AppModel {
+    /// Uhr, Trainingstagebuch und Journal zusammengeführt.
+    func fitnessSessions(from: String? = nil) -> [FitnessSession] {
+        FitnessSessions.build(days: store.days, log: TrainingLog.shared.data.workouts, journal: journalEntries, from: from, today: DayKey.today())
+    }
+}
+
+/// Einheiten, Zeit, Gewicht und Strecke dieser Woche gegen die letzte.
 struct TrainingWeekRow: View {
     @Environment(AppModel.self) private var model
-    let overview: TrainingOverview
+    let sessions: [FitnessSession]
 
     var body: some View {
-        if let week = overview.weeks.last {
-            let before = overview.weeks.dropLast().last
-            HStack(alignment: .top, spacing: 12) {
-                StatCell(label: model.loc("Einheiten", "Sessions"), value: "\(week.sessions)", sub: before.map { last("\($0.sessions)") })
-                if week.sets > 0 || (before?.sets ?? 0) > 0 {
-                    StatCell(label: model.loc("Sätze", "Sets"), value: "\(week.sets)", sub: before.map { last("\($0.sets)") })
-                }
-                if week.volume > 0 || (before?.volume ?? 0) > 0 {
-                    StatCell(label: model.loc("Bewegt", "Volume"), value: tons(week.volume), sub: before.map { last(tons($0.volume)) })
-                }
-                if week.cardioMeters > 0 || (before?.cardioMeters ?? 0) > 0 {
-                    StatCell(label: model.loc("Strecke", "Distance"), value: km(week.cardioMeters), sub: before.map { last(km($0.cardioMeters)) })
-                }
+        let monday = TrainingAnalyzer.monday(of: DayKey.today())
+        let list = sessions.filter(\.isTraining)
+        let now = list.filter { $0.day >= monday }
+        let before = list.filter { $0.day < monday && $0.day >= DayKey.addDays(monday, -7) }
+        HStack(alignment: .top, spacing: 12) {
+            StatCell(label: model.loc("Einheiten", "Sessions"), value: "\(now.count)", sub: last("\(before.count)"))
+            cell(model.loc("Zeit", "Time"), now, before, { $0.totalMinutes ?? 0 }) { Fmt.hm($0) + " h" }
+            cell(model.loc("Bewegt", "Volume"), now, before, { $0.logged?.volume ?? 0 }) {
+                $0 >= 1000 ? TrainingFormat.number($0 / 1000, model.language) + " t" : "\(Int($0)) kg"
             }
+            cell(model.loc("Strecke", "Distance"), now, before, { $0.meters.values.reduce(0, +) }) { TrainingFormat.number($0 / 1000, model.language) + " km" }
         }
     }
 
-    private func last(_ value: String) -> String { model.loc("Vorw. ", "Last wk ") + value }
-    private func tons(_ kg: Double) -> String {
-        kg >= 1000 ? TrainingFormat.number(kg / 1000, model.language) + " t" : "\(Int(kg)) kg"
+    @ViewBuilder
+    private func cell(_ label: String, _ now: [FitnessSession], _ before: [FitnessSession], _ value: (FitnessSession) -> Double, _ text: (Double) -> String) -> some View {
+        let this = now.map(value).reduce(0, +), previous = before.map(value).reduce(0, +)
+        if this > 0 || previous > 0 { StatCell(label: label, value: text(this), sub: last(text(previous))) }
     }
-    private func km(_ meters: Double) -> String { TrainingFormat.number(meters / 1000, model.language) + " km" }
+
+    private func last(_ value: String) -> String { model.loc("Vorw. ", "Last wk ") + value }
 }
 
 struct TrainingHintRow: View {
@@ -192,76 +199,237 @@ struct TrainingHintRow: View {
     }
 }
 
-// MARK: - Trainingsseite
+// MARK: - Fitness
 
-/// Passt sich den Einträgen an: Welche Abschnitte erscheinen und in welcher
-/// Reihenfolge, bestimmt `TrainingAnalyzer.overview`.
+/// Was die Badges oben ausgewählt haben.
+private enum FitnessPick: Hashable {
+    case all
+    case sport(Sport)
+    case exercise(String)
+}
+
 struct TrainingView: View {
     @Environment(AppModel.self) private var model
+    @State private var pick = FitnessPick.all
+    @State private var range = FitnessRange.quarter
+    @State private var measure: FitnessMeasure?
+    @State private var sessions: [FitnessSession] = []
     @State private var editing: LoggedWorkout?
     @State private var showAll = false
     private let log = TrainingLog.shared
 
     var body: some View {
         let overview = TrainingAnalyzer.overview(log.data, today: DayKey.today(), language: model.language)
-        ScrollView {
-            VStack(spacing: 14) {
-                if log.isUnreadable {
-                    SectionCard {
-                        Text(model.loc("Das Trainingstagebuch lässt sich nicht lesen. Pulse schreibt nichts hinein, damit nichts verloren geht.", "The training log cannot be read. Pulse writes nothing to it so nothing gets lost."))
-                            .font(.footnote).foregroundStyle(Theme.textPrimary)
+        ScrollViewReader { scroll in
+            ScrollView {
+                VStack(spacing: 14) {
+                    if log.isUnreadable {
+                        SectionCard {
+                            Text(model.loc("Das Trainingstagebuch lässt sich nicht lesen. Pulse schreibt nichts hinein, damit nichts verloren geht.", "The training log cannot be read. Pulse writes nothing to it so nothing gets lost."))
+                                .font(.footnote).foregroundStyle(Theme.textPrimary)
+                        }
                     }
-                } else if log.data.workouts.isEmpty {
-                    empty
+                    badges(overview).id("top")
+                    content(overview) { key in
+                        pick = .exercise(key)
+                        withAnimation(.snappy) { scroll.scrollTo("top", anchor: .top) }
+                    }
                 }
-                ForEach(overview.sections, id: \.self) { section(for: $0, overview) }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
         }
         .background(Theme.bg.ignoresSafeArea())
-        .navigationTitle("Training")
-        .navigationBarTitleDisplayMode(.inline)
+        .navigationTitle("Fitness")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button { editing = LoggedWorkout(day: DayKey.today(), exercises: []) } label: { Image(systemName: "plus") }
+                Button { editing = new } label: { Image(systemName: "plus") }
                     .accessibilityLabel(model.loc("Training eintragen", "Log training"))
                     .disabled(log.isUnreadable)
             }
         }
         .sheet(item: $editing) { WorkoutEditor(workout: $0) }
+        .onAppear(perform: rebuild)
+        .onChange(of: model.chartRevision) { rebuild() }
+        .onChange(of: log.data) { rebuild() }
+        .onChange(of: model.journalEntries.mapValues { $0.factors.intersection(JournalFactor.training + [.exercised]) }) { rebuild() }
+        .onChange(of: pick) {
+            measure = nil
+            showAll = false
+        }
     }
 
-    private var empty: some View {
+    private func rebuild() {
+        sessions = model.fitnessSessions()
+        // Der letzte Eintrag dieser Übung wurde gelöscht.
+        if case .exercise(let key) = pick, !log.data.workouts.contains(where: { $0.exercises.contains { $0.key == key } }) { pick = .all }
+    }
+
+    /// Neuer Eintrag, passend zum gewählten Badge vorbereitet.
+    private var new: LoggedWorkout {
+        var key: String?
+        if case .exercise(let picked) = pick { key = picked }
+        if case .sport(let sport) = pick { key = ExerciseCatalog.entry(for: sport.rawValue)?.key }
+        return entry(day: DayKey.today(), key: key)
+    }
+
+    private func entry(day: String, time: String? = nil, key: String?) -> LoggedWorkout {
+        let known = key.flatMap { key in ExerciseCatalog.entries.first { $0.key == key } }
+        let exercises = known.map { [LoggedExercise(name: model.language == .de ? $0.de : $0.en, key: $0.key, muscle: $0.muscle, sets: [TrainingSet()])] } ?? []
+        return LoggedWorkout(day: day, time: time, exercises: exercises)
+    }
+
+    // MARK: Badges
+
+    private func badges(_ overview: TrainingOverview) -> some View {
+        let used = Dictionary(grouping: sessions.flatMap(\.sports), by: { $0 }).mapValues(\.count)
+        let fixed: [Sport] = [.gym, .running, .basketball]
+        // Oft Gemachtes zuerst; Gym, Laufen und Basketball stehen immer zur Wahl, Spaziergänge hinten.
+        let sports = Sport.allCases.filter { used[$0] != nil || fixed.contains($0) }.enumerated().sorted { a, b in
+            (a.element.isTraining ? 0 : 1, -(used[a.element] ?? 0), a.offset) < (b.element.isTraining ? 0 : 1, -(used[b.element] ?? 0), b.offset)
+        }.map(\.element)
+        return VStack(spacing: 8) {
+            BadgeRow {
+                FitnessBadge(text: model.loc("Alles", "All"), active: pick == .all) { pick = .all }
+                ForEach(sports) { sport in
+                    FitnessBadge(text: sport.label(model.language), symbol: sport.symbol, active: pick == .sport(sport) || (sport == .gym && isExercise)) { pick = .sport(sport) }
+                }
+            }
+            if pick == .sport(.gym) || isExercise, !overview.strength.isEmpty {
+                BadgeRow {
+                    ForEach(overview.strength) { item in
+                        FitnessBadge(text: item.name, active: pick == .exercise(item.key)) {
+                            pick = pick == .exercise(item.key) ? .sport(.gym) : .exercise(item.key)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private var isExercise: Bool {
+        if case .exercise = pick { return true }
+        return false
+    }
+
+    // MARK: Inhalt
+
+    @ViewBuilder
+    private func content(_ overview: TrainingOverview, open: @escaping (String) -> Void) -> some View {
+        let today = DayKey.today()
+        switch pick {
+        case .all:
+            let list = sessions.filter(\.isTraining)
+            if list.isEmpty {
+                empty(nil)
+            } else {
+                SectionCard(model.loc("Diese Woche", "This week")) {
+                    VStack(alignment: .leading, spacing: 14) {
+                        TrainingWeekRow(sessions: list)
+                        ForEach(overview.hints, id: \.self) { TrainingHintRow(hint: $0) }
+                    }
+                }
+                FitnessCurveCard(curves: FitnessCurves.curves(sessions, sport: nil, today: today), range: $range, measure: $measure)
+                times(list)
+                if !overview.goals.isEmpty { SectionCard(model.loc("Ziele", "Goals")) { goals(overview.goals) } }
+                if !overview.records.isEmpty { SectionCard(model.loc("Neue Bestwerte", "New records")) { records(overview.records) } }
+                SectionCard(model.loc("12 Wochen", "12 weeks")) {
+                    ActivityCalendar(activity: Dictionary(list.map { ($0.day, 1) }, uniquingKeysWith: +))
+                }
+            }
+        case .sport(let sport):
+            let list = sessions.filter { $0.sports.contains(sport) }
+            if list.isEmpty {
+                empty(sport)
+            } else {
+                FitnessCurveCard(curves: FitnessCurves.curves(sessions, sport: sport, today: today), range: $range, measure: $measure)
+                times(list)
+                if sport == .gym {
+                    if !overview.strength.isEmpty { SectionCard(model.loc("Kraft", "Strength")) { progress(overview.strength, open) } }
+                    if overview.muscles.count >= 2 { SectionCard(model.loc("Sätze je Muskelgruppe, 7 Tage", "Sets per muscle group, 7 days")) { muscles(overview.muscles) } }
+                }
+                if sport == .walking {
+                    Text(model.loc("Spaziergänge erkennt die Uhr von selbst. Sie zählen nicht als Training.", "Your watch detects walks on its own. They don't count as training."))
+                        .font(.caption).foregroundStyle(Theme.textSecondary).frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+        case .exercise(let key):
+            FitnessCurveCard(curves: FitnessCurves.curves(exercise: key, in: log.data.workouts), range: $range, measure: $measure)
+            SectionCard(model.loc("Verlauf", "History")) { history(key) }
+        }
+    }
+
+    private func empty(_ sport: Sport?) -> some View {
         SectionCard {
             VStack(alignment: .leading, spacing: 10) {
-                Image(systemName: "dumbbell").font(.title2).foregroundStyle(Theme.textSecondary).accessibilityHidden(true)
-                Text(model.loc("Noch nichts eingetragen", "Nothing logged yet")).font(.headline).foregroundStyle(Theme.textPrimary)
-                Text(model.loc("Erzähl dem Coach, was du gemacht hast, getippt oder gesprochen: „Bankdrücken 3 × 8 mit 60 kg, danach 5 km gelaufen in 27 Minuten“. Diese Seite baut sich dann aus deinen Einträgen auf.",
-                               "Tell the coach what you did, typed or spoken: “Bench press 3 × 8 at 60 kg, then ran 5 km in 27 minutes”. This page then builds itself from your entries."))
+                Image(systemName: sport?.symbol ?? "dumbbell.fill").font(.title2).foregroundStyle(Theme.textSecondary).accessibilityHidden(true)
+                Text(sport.map { model.loc("Noch kein \($0.label(.de))", "No \($0.label(.en).lowercased()) yet") } ?? model.loc("Noch nichts eingetragen", "Nothing logged yet"))
+                    .font(.headline).foregroundStyle(Theme.textPrimary)
+                Text(model.loc("Workouts deiner Uhr und Häkchen aus dem Journal erscheinen hier von selbst. Alles andere trägst du mit + ein oder erzählst es dem Coach.",
+                               "Workouts from your watch and journal ticks show up here on their own. Add anything else with +, or tell the coach."))
                     .font(.subheadline).foregroundStyle(Theme.textSecondary)
             }
         }
     }
 
-    @ViewBuilder
-    private func section(for kind: TrainingOverview.Section, _ overview: TrainingOverview) -> some View {
-        switch kind {
-        case .goals: SectionCard(model.loc("Ziele", "Goals")) { goals(overview.goals) }
-        case .records: SectionCard(model.loc("Neue Bestwerte", "New records")) { records(overview.records) }
-        case .week:
-            SectionCard(model.loc("Diese Woche", "This week")) {
-                VStack(alignment: .leading, spacing: 14) {
-                    TrainingWeekRow(overview: overview)
-                    ForEach(overview.hints, id: \.self) { TrainingHintRow(hint: $0) }
+    // MARK: Zeiten
+
+    private func times(_ list: [FitnessSession]) -> some View {
+        let shown = list.filter { $0.day >= range.start ?? "" }
+        let rows = Array(list.reversed().prefix(showAll ? 400 : 6))
+        return SectionCard(model.loc("Wann du trainiert hast", "When you trained")) {
+            VStack(alignment: .leading, spacing: 12) {
+                if let rhythm = TrainingRhythm(shown) { Text(text(rhythm)).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textPrimary) }
+                if shown.filter({ $0.start != nil }).count > 1 { TrainingTimesChart(sessions: shown) }
+                VStack(spacing: 0) {
+                    ForEach(rows) { session in
+                        Button { open(session) } label: { FitnessSessionRow(session: session) }.buttonStyle(.plain)
+                        if session.id != rows.last?.id { Divider().overlay(Theme.stroke) }
+                    }
+                }
+                if list.count > 6, !showAll {
+                    Button(model.loc("Alle \(list.count) zeigen", "Show all \(list.count)")) { showAll = true }
+                        .font(.footnote.weight(.semibold)).foregroundStyle(Theme.textPrimary).frame(maxWidth: .infinity, minHeight: 40)
                 }
             }
-        case .muscles: SectionCard(model.loc("Sätze je Muskelgruppe, 7 Tage", "Sets per muscle group, 7 days")) { muscles(overview.muscles) }
-        case .exercises: SectionCard(model.loc("Kraft", "Strength")) { progress(overview.strength) }
-        case .cardio: SectionCard(model.loc("Ausdauer & Beweglichkeit", "Cardio & mobility")) { progress(overview.cardio) }
-        case .volume: SectionCard(model.loc("Bewegtes Gewicht je Woche", "Weight moved per week")) { volume(overview.weeks) }
-        case .calendar: SectionCard(model.loc("12 Wochen", "12 weeks")) { ActivityCalendar(activity: overview.activity) }
-        case .sessions: SectionCard(model.loc("Einheiten", "Sessions")) { sessions }
+        }
+    }
+
+    private func text(_ rhythm: TrainingRhythm) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.locale = Locale(identifier: model.language.localeIdentifier)
+        let days = rhythm.weekdays.map { rhythm.weekdays.count == 1 ? calendar.weekdaySymbols[$0 - 1] : calendar.shortWeekdaySymbols[$0 - 1] }.joined(separator: ", ")
+        // Auf eine Viertelstunde; genauer wäre es ein Zufallswert.
+        let clock = rhythm.hour.map { Fmt.clockFromMinutes(($0 * 4).rounded() * 15) }
+        let time = clock.map { model.loc("gegen \($0)", "around \($0)") }
+        return model.loc("Meistens ", "Mostly ") + [days.isEmpty ? nil : days, time].compactMap { $0 }.joined(separator: ", ")
+    }
+
+    /// Eingetragenes bearbeiten; zu allem anderen lassen sich Übungen nachtragen.
+    private func open(_ session: FitnessSession) {
+        guard !log.isUnreadable else { return }
+        editing = session.logged ?? entry(day: session.day, time: session.start.map(Fmt.clock), key: session.sports.first.flatMap { ExerciseCatalog.entry(for: $0.rawValue)?.key })
+    }
+
+    private func history(_ key: String) -> some View {
+        VStack(spacing: 0) {
+            let list = Array(log.data.workouts.reversed().filter { $0.exercises.contains { $0.key == key } }.prefix(60))
+            ForEach(list) { workout in
+                Button { editing = workout } label: {
+                    HStack(alignment: .top) {
+                        Text(Fmt.dayShort(workout.day)).foregroundStyle(Theme.textSecondary).frame(width: 82, alignment: .leading)
+                        Text(workout.exercises.filter { $0.key == key }.map { $0.summary(model.language) }.joined(separator: ", "))
+                            .foregroundStyle(Theme.textPrimary).multilineTextAlignment(.leading)
+                        Spacer(minLength: 0)
+                    }
+                    .font(.footnote)
+                    .padding(.vertical, 9)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityElement(children: .combine)
+                if workout.id != list.last?.id { Divider().overlay(Theme.stroke) }
+            }
         }
     }
 
@@ -341,78 +509,13 @@ struct TrainingView: View {
         }
     }
 
-    private func progress(_ items: [ExerciseProgress]) -> some View {
+    private func progress(_ items: [ExerciseProgress], _ open: @escaping (String) -> Void) -> some View {
         VStack(spacing: 0) {
-            ForEach(items.prefix(showAll ? 60 : 5)) { item in
-                NavigationLink { ExerciseDetailView(exerciseKey: item.key) } label: { ExerciseRow(item: item) }.buttonStyle(.plain)
-                if item.id != items.prefix(showAll ? 60 : 5).last?.id { Divider().overlay(Theme.stroke) }
-            }
-            if items.count > 5, !showAll {
-                Button(model.loc("Alle \(items.count) zeigen", "Show all \(items.count)")) { showAll = true }
-                    .font(.footnote.weight(.semibold)).foregroundStyle(Theme.textPrimary).frame(minHeight: 40)
+            ForEach(items.prefix(8)) { item in
+                Button { open(item.key) } label: { ExerciseRow(item: item) }.buttonStyle(.plain)
+                if item.id != items.prefix(8).last?.id { Divider().overlay(Theme.stroke) }
             }
         }
-    }
-
-    private func volume(_ weeks: [TrainingOverview.Week]) -> some View {
-        Chart(weeks, id: \.start) { week in
-            BarMark(x: .value("w", DayKey.date(from: week.start) ?? Date(), unit: .weekOfYear), y: .value("kg", week.volume))
-                .cornerRadius(3)
-                .foregroundStyle(week.start == weeks.last?.start ? Theme.strainBlue.opacity(0.45) : Theme.strainBlue)
-        }
-        .chartXAxis {
-            AxisMarks(values: .automatic(desiredCount: 4)) { _ in
-                AxisValueLabel(format: .dateTime.day().month(.abbreviated).locale(Locale(identifier: model.language.localeIdentifier)))
-            }
-        }
-        .chartYAxis {
-            AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { value in
-                AxisGridLine().foregroundStyle(Theme.stroke)
-                AxisValueLabel { if let kg = value.as(Double.self) { Text(TrainingFormat.number(kg / 1000, model.language) + " t") } }
-            }
-        }
-        .frame(height: 150)
-    }
-
-    private var sessions: some View {
-        VStack(spacing: 0) {
-            let list = Array(log.data.workouts.reversed().prefix(showAll ? 400 : 6))
-            ForEach(list) { workout in
-                Button { editing = workout } label: {
-                    HStack(spacing: 12) {
-                        Image(systemName: workout.exercises.first?.muscle.symbol ?? "dumbbell").foregroundStyle(Theme.strainBlue).frame(width: 26).accessibilityHidden(true)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(workout.displayTitle(model.language)).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textPrimary).lineLimit(1)
-                            Text(details(workout)).font(.caption).foregroundStyle(Theme.textSecondary).lineLimit(2)
-                        }
-                        Spacer()
-                        Image(systemName: "chevron.right").font(.caption).foregroundStyle(Theme.textSecondary).accessibilityHidden(true)
-                    }
-                    .padding(.vertical, 10)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                if workout.id != list.last?.id { Divider().overlay(Theme.stroke) }
-            }
-        }
-    }
-
-    /// Mit Puls und Belastung, wenn die Uhr zur selben Zeit etwas aufgezeichnet hat.
-    private func details(_ workout: LoggedWorkout) -> String {
-        var parts = [Fmt.dayShort(workout.day), workout.setCount == 1 ? model.loc("1 Satz", "1 set") : model.loc("\(workout.setCount) Sätze", "\(workout.setCount) sets")]
-        if workout.volume > 0 { parts.append("\(TrainingFormat.number(workout.volume, model.language, 0)) kg") }
-        let recorded = model.store.days[workout.day]?.workouts ?? []
-        let match = recorded.count == 1 ? recorded.first : recorded.first { item in
-            workout.time.map { abs(minutes($0) - minutes(Fmt.clock(item.start))) <= 60 } ?? false
-        }
-        if let heart = match?.averageHR { parts.append("Ø \(Int(heart.rounded())) bpm") }
-        if let strain = match?.strain { parts.append("Strain \(TrainingFormat.number(strain, model.language))") }
-        return parts.joined(separator: " · ")
-    }
-
-    private func minutes(_ clock: String) -> Int {
-        let parts = clock.split(separator: ":").compactMap { Int($0) }
-        return parts.count == 2 ? parts[0] * 60 + parts[1] : -1000
     }
 }
 
@@ -480,76 +583,5 @@ private struct ActivityCalendar: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(model.loc("\(activity.keys.filter { $0 >= start }.count) Trainingstage in 12 Wochen", "\(activity.keys.filter { $0 >= start }.count) training days in 12 weeks"))
-    }
-}
-
-// MARK: - Eine Übung
-
-struct ExerciseDetailView: View {
-    @Environment(AppModel.self) private var model
-    let exerciseKey: String
-    private let log = TrainingLog.shared
-
-    var body: some View {
-        ScrollView {
-            if let item = TrainingAnalyzer.progress(of: exerciseKey, in: log.data.workouts, language: model.language) {
-                VStack(spacing: 14) {
-                    SectionCard(item.measure.label(model.language)) {
-                        VStack(alignment: .leading, spacing: 14) {
-                            HStack(alignment: .top) {
-                                StatCell(label: model.loc("Zuletzt", "Latest"), value: item.measure.text(item.latest, model.language))
-                                StatCell(label: model.loc("Bestwert", "Best"), value: item.measure.text(item.best, model.language))
-                                StatCell(label: model.loc("Einheiten", "Sessions"), value: "\(item.sessions)")
-                            }
-                            if item.points.count > 1 { chart(item) }
-                            if item.measure == .oneRepMax {
-                                Text(model.loc("Aus Gewicht und Wiederholungen geschätzt (Epley), bis 12 Wiederholungen.", "Estimated from weight and reps (Epley), up to 12 reps."))
-                                    .font(.caption).foregroundStyle(Theme.textSecondary)
-                            }
-                        }
-                    }
-                    SectionCard(model.loc("Verlauf", "History")) {
-                        VStack(spacing: 10) {
-                            ForEach(log.data.workouts.reversed().filter { $0.exercises.contains { $0.key == exerciseKey } }.prefix(60)) { workout in
-                                HStack(alignment: .top) {
-                                    Text(Fmt.dayShort(workout.day)).foregroundStyle(Theme.textSecondary).frame(width: 74, alignment: .leading)
-                                    Text(workout.exercises.filter { $0.key == exerciseKey }.map { $0.summary(model.language) }.joined(separator: ", ")).foregroundStyle(Theme.textPrimary)
-                                    Spacer(minLength: 0)
-                                }
-                                .font(.footnote)
-                                .accessibilityElement(children: .combine)
-                            }
-                        }
-                    }
-                }
-                .padding(16)
-                .navigationTitle(item.name)
-            }
-        }
-        .background(Theme.bg.ignoresSafeArea())
-        .navigationBarTitleDisplayMode(.inline)
-    }
-
-    private func chart(_ item: ExerciseProgress) -> some View {
-        let scale = item.measure == .distance ? 1000.0 : item.measure == .duration ? 60 : 1
-        return Chart(item.points, id: \.day) { point in
-            let date = DayKey.date(from: point.day) ?? Date()
-            LineMark(x: .value("d", date), y: .value("v", point.value / scale)).foregroundStyle(Theme.strainBlue).interpolationMethod(.monotone)
-            PointMark(x: .value("d", date), y: .value("v", point.value / scale)).foregroundStyle(Theme.strainBlue).symbolSize(24)
-        }
-        .chartYScale(domain: .automatic(includesZero: false))
-        .chartXAxis {
-            AxisMarks(values: .automatic(desiredCount: 4)) { _ in
-                AxisGridLine().foregroundStyle(Theme.stroke)
-                AxisValueLabel(format: .dateTime.day().month(.abbreviated).locale(Locale(identifier: model.language.localeIdentifier)))
-            }
-        }
-        .chartYAxis {
-            AxisMarks(position: .trailing, values: .automatic(desiredCount: 4)) { _ in
-                AxisGridLine().foregroundStyle(Theme.stroke)
-                AxisValueLabel()
-            }
-        }
-        .frame(height: 190)
     }
 }

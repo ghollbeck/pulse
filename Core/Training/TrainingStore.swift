@@ -26,7 +26,7 @@ public struct TrainingStore: Sendable {
         guard FileManager.default.fileExists(atPath: url.path) else { return nil }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .secondsSince1970
-        do { return try decoder.decode(TrainingLogData.self, from: Data(contentsOf: url)) } catch { throw TrainingLogError.unreadable }
+        do { return try decoder.decode(TrainingLogData.self, from: Data(contentsOf: url)).knownExercises() } catch { throw TrainingLogError.unreadable }
     }
 
     public func save(_ data: TrainingLogData) throws {
@@ -57,6 +57,22 @@ public struct TrainingLogAccess: Sendable {
 }
 
 public extension TrainingLogData {
+    /// Kennt der Katalog eine früher eigene Übung inzwischen, zählt sie dort mit.
+    func knownExercises() -> TrainingLogData {
+        var copy = self
+        for w in copy.workouts.indices {
+            for e in copy.workouts[w].exercises.indices where copy.workouts[w].exercises[e].key.hasPrefix("custom_") {
+                guard let entry = ExerciseCatalog.entry(for: copy.workouts[w].exercises[e].name) else { continue }
+                copy.workouts[w].exercises[e].key = entry.key
+                copy.workouts[w].exercises[e].muscle = entry.muscle
+            }
+        }
+        for g in copy.goals.indices where copy.goals[g].exerciseKey.hasPrefix("custom_") {
+            copy.goals[g].exerciseKey = ExerciseCatalog.key(for: copy.goals[g].exerciseName)
+        }
+        return copy
+    }
+
     /// Trägt ein. „Und danach noch 3 Sätze Kniebeugen“ gehört zur selben
     /// Einheit wie das, was in den letzten drei Stunden eingetragen wurde.
     @discardableResult
