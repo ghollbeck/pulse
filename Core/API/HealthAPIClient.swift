@@ -400,14 +400,19 @@ public final class HealthAPIClient: @unchecked Sendable {
               let end = JSONExtract.date(from: interval["endTime"]) ?? JSONExtract.firstDate(in: payload, keys: ["endTime"]) else {
             return nil
         }
-        let name = (payload["activityName"] as? String)
-            ?? (payload["activityType"] as? String)
-            ?? (payload["name"] as? String)
+        // `displayName` und `exerciseType` sind die dokumentierten Felder.
+        let type = payload["exerciseType"] as? String
+        let name = [payload["displayName"], payload["activityName"], payload["activityType"], payload["name"]]
+            .compactMap { ($0 as? String)?.trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty }
+            ?? type.map { $0.replacingOccurrences(of: "_", with: " ").capitalized }
             ?? "Workout"
-        let avgHR = JSONExtract.firstDouble(in: payload, keys: ["averageHeartRate", "avgHeartRate", "averageHeartRateBpm"])
-        let calories = JSONExtract.firstDouble(in: payload, keys: ["calories", "caloriesBurned", "activeCalories"])
+        let avgHR = JSONExtract.firstDouble(in: payload, keys: ["averageHeartRateBeatsPerMinute", "averageHeartRate", "avgHeartRate", "averageHeartRateBpm"])
+        let calories = JSONExtract.firstDouble(in: payload, keys: ["caloriesKcal", "calories", "caloriesBurned", "activeCalories"])
+        let summary = payload["metricsSummary"] as? [String: Any]
+        let distance = JSONExtract.double(from: summary?["distanceMillimeters"]).map { $0 / 1000 }
         let id = (point["name"] as? String) ?? "\(start.timeIntervalSince1970)-\(name)"
-        return Workout(id: id, name: name, start: start, end: end, averageHR: avgHR, calories: calories)
+        return Workout(id: id, name: name, start: start, end: end, averageHR: avgHR.flatMap { $0 > 0 ? $0 : nil }, calories: calories,
+                       type: type, distanceMeters: distance.flatMap { $0 > 0 ? $0 : nil })
     }
 
     /// Nutzerprofil (Name, Geburtstag falls freigegeben).

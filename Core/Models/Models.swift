@@ -165,6 +165,9 @@ public struct Workout: Codable, Hashable, Sendable {
     public var calories: Double?
     /// Berechneter Strain-Wert (0–21), wird von der StrainEngine gesetzt.
     public var strain: Double?
+    /// Googles Sportart, z. B. „BASKETBALL“. Fehlt bei Einträgen aus älteren Versionen.
+    public var type: String?
+    public var distanceMeters: Double?
 
     public init(
         id: String,
@@ -173,8 +176,12 @@ public struct Workout: Codable, Hashable, Sendable {
         end: Date,
         averageHR: Double? = nil,
         calories: Double? = nil,
-        strain: Double? = nil
+        strain: Double? = nil,
+        type: String? = nil,
+        distanceMeters: Double? = nil
     ) {
+        self.type = type
+        self.distanceMeters = distanceMeters
         self.id = id
         self.name = name
         self.start = start
