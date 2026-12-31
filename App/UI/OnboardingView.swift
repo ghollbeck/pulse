@@ -238,14 +238,14 @@ struct ConnectSheet: View {
                                 "Pulse collects health and fitness data from Google Health to show your recovery, strain, sleep, vitals and trends."
                             ))
                             .font(.subheadline.weight(.medium))
-                            Text(model.loc(
+                            Text(.init(model.loc(
                                 "**Gelesen werden:** Puls, HRV, Atmung, SpO₂, Hauttemperatur, Schlaf, Schritte, Workouts, VO₂max sowie Name, Geschlecht und Geburtstag aus deinem Profil. Pulse ändert dort nichts.",
                                 "**What is read:** heart rate, HRV, breathing, SpO₂, skin temperature, sleep, steps, workouts, VO₂max, and the name, sex and birthday in your profile. Pulse changes nothing there."
-                            ))
-                            Text(model.loc(
+                            )))
+                            Text(.init(model.loc(
                                 "**Wo es bleibt:** auf diesem iPhone. An andere geht es nur, wenn du später den Coach (OpenAI oder Google) oder das Backup in dein eigenes GitHub-Konto einrichtest.",
                                 "**Where it stays:** on this iPhone. It only goes to others if you later set up the coach (OpenAI or Google) or the backup to your own GitHub account."
-                            ))
+                            )))
                         }
                         .font(.footnote)
                         .foregroundStyle(Theme.textPrimary)
@@ -325,7 +325,7 @@ struct ConnectSheet: View {
         } header: {
             Text(model.loc("iOS-Client-ID (Google Cloud)", "iOS client ID (Google Cloud)"))
         } footer: {
-            Text(model.loc("Einmalig nötig: In der Google Cloud Console die **Google Health API** aktivieren, einen OAuth-Client vom Typ **iOS** anlegen und die Client-ID hier einfügen. Die [Anleitung](https://github.com/ghollbeck/pulse/blob/main/SETUP.md) geht Schritt für Schritt durch.", "One-time setup: enable the **Google Health API** in the Google Cloud Console, create an **iOS** OAuth client and paste the client ID here. The [guide](https://github.com/ghollbeck/pulse/blob/main/SETUP.md) goes through it step by step."))
+            Text(.init(model.loc("Einmalig nötig: In der Google Cloud Console die **Google Health API** aktivieren, einen OAuth-Client vom Typ **iOS** anlegen und die Client-ID hier einfügen. Die [Anleitung](https://github.com/ghollbeck/pulse/blob/main/SETUP.md) geht Schritt für Schritt durch.", "One-time setup: enable the **Google Health API** in the Google Cloud Console, create an **iOS** OAuth client and paste the client ID here. The [guide](https://github.com/ghollbeck/pulse/blob/main/SETUP.md) goes through it step by step.")))
         }
 
         // Nach Sideloading weicht die Bundle-ID vom Standard ab (das Tool hängt
