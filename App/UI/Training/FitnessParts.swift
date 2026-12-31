@@ -162,7 +162,9 @@ struct FitnessCurveCard: View {
                     } else {
                         Text(curve.points.isEmpty
                             ? model.loc("Nichts in diesem Zeitraum.", "Nothing in this period.")
-                            : model.loc("Ab dem zweiten Mal siehst du hier deine Kurve.", "Your curve starts with the second time."))
+                            : curve.measure.isWeekly
+                                ? model.loc("Deine Kurve beginnt nächste Woche.", "Your curve starts next week.")
+                                : model.loc("Ab dem zweiten Mal siehst du hier deine Kurve.", "Your curve starts with the second time."))
                             .font(.footnote).foregroundStyle(Theme.textSecondary)
                     }
                     Picker(model.loc("Zeitraum", "Period"), selection: $range) {
