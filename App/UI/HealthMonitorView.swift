@@ -5,7 +5,7 @@ struct HealthMonitorView: View {
     @State private var viewport: ZoomViewport?
 
     var body: some View {
-        NavigationStack {
+        Group {
             ZStack {
                 Theme.bg.ignoresSafeArea()
                 ScrollView {
@@ -28,7 +28,6 @@ struct HealthMonitorView: View {
                     .padding(.bottom, 24)
                 }
             }
-            .navigationTitle(model.loc("Gesundheit", "Health"))
             .onAppear {
                 if viewport == nil { viewport = ZoomViewport(days: 30, firstKey: model.availableKeys.first) }
             }

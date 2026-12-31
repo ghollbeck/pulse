@@ -16,7 +16,7 @@ struct CalendarEventsTool: CoachTool {
 
     func run(_ arguments: CoachArguments, _ snapshot: CoachSnapshot) async throws -> JSONValue {
         guard !snapshot.events.isEmpty else {
-            throw CoachToolError("No calendar is shared with the coach. The user can connect one under More > Calendar.")
+            throw CoachToolError("No calendar is shared with the coach. The user can connect one under Settings > Calendar.")
         }
         let range = try arguments.range(maxDays: 92)
         var events = snapshot.events.filter {
