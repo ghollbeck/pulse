@@ -91,9 +91,6 @@ struct SettingsView: View {
                     Text(model.isConnected ? model.loc("Verbunden", "Connected") : model.loc("Nicht verbunden", "Not connected"))
                 }
             }
-            if let name = model.profileName {
-                LabeledContent(model.loc("Konto", "Account"), value: name)
-            }
             Button(model.isConnected ? model.loc("Neu verbinden", "Reconnect") : model.loc("Mit Google Health verbinden", "Connect Google Health")) {
                 showConnectSheet = true
             }

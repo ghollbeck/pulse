@@ -23,6 +23,8 @@ final class AppModel {
         static let age = "calc.age"
         static let sex = "calc.sex"
         /// Das Geschlecht kam aus dem Google-Profil, nicht vom Nutzer.
+        static let ageFromGoogle = "calc.ageFromGoogle"
+        /// Nur noch zum Vergessen: frühere Versionen suchten auch das Geschlecht.
         static let sexFromGoogle = "calc.sexFromGoogle"
         static let heightCm = "profile.heightCm"
         static let weightKg = "profile.weightKg"
@@ -86,9 +88,11 @@ final class AppModel {
             recomputeAll()
         }
     }
+    private static let defaultAge = 30
     var age: Int {
         didSet {
             defaults.set(age, forKey: Keys.age)
+            defaults.removeObject(forKey: Keys.ageFromGoogle)
             recomputeAll()
         }
     }
@@ -102,8 +106,14 @@ final class AppModel {
 
     /// Daten aus dem Google-Profil enden mit der Verbindung; eigene Angaben bleiben.
     private func forgetGoogleProfile() {
-        profileName = nil
+        if defaults.bool(forKey: Keys.ageFromGoogle) { resetAge() }
         if defaults.bool(forKey: Keys.sexFromGoogle) { sex = .unspecified }
+    }
+
+    /// Ohne gespeicherten Wert gilt das Alter als nicht angegeben, Google darf es setzen.
+    private func resetAge() {
+        age = Self.defaultAge
+        defaults.removeObject(forKey: Keys.age)
     }
     /// Körpergröße in cm (Profil; fließt aktuell in keine Score-Berechnung ein).
     var heightCm: Double {
@@ -161,7 +171,6 @@ final class AppModel {
     var lastError: String?
     private(set) var syncLog: [SyncLogEntry] = []
     var selectedDayKey: String
-    private(set) var profileName: String?
     /// Tag, für den das Morgen-Journal-Popup gezeigt werden soll (i. d. R. gestern).
     var journalPromptDay: String?
 
@@ -244,7 +253,7 @@ final class AppModel {
         historyComplete = defaults.bool(forKey: Keys.historyDone)
         historyCursor = defaults.string(forKey: Keys.historyCursor)
         baseSleepNeedMinutes = (defaults.object(forKey: Keys.sleepNeed) as? Double) ?? 456
-        age = (defaults.object(forKey: Keys.age) as? Int) ?? 30
+        age = (defaults.object(forKey: Keys.age) as? Int) ?? Self.defaultAge
         sex = (defaults.string(forKey: Keys.sex)).flatMap(BiologicalSex.init(rawValue:)) ?? .unspecified
         heightCm = (defaults.object(forKey: Keys.heightCm) as? Double) ?? 175
         weightKg = (defaults.object(forKey: Keys.weightKg) as? Double) ?? 75
@@ -668,10 +677,10 @@ final class AppModel {
         keepPulseForTracks()
         store.save()
         syncLog = daily.log
-        profileName = daily.profile?.displayName ?? profileName
-        if sex == .unspecified, let profileSex = daily.profile?.sex, profileSex != .unspecified {
-            sex = profileSex // löst recomputeAll() aus
-            defaults.set(true, forKey: Keys.sexFromGoogle)
+        let ageIsOwn = defaults.object(forKey: Keys.age) != nil && !defaults.bool(forKey: Keys.ageFromGoogle)
+        if !ageIsOwn, let profileAge = daily.profile?.age {
+            age = profileAge // löst recomputeAll() aus
+            defaults.set(true, forKey: Keys.ageFromGoogle)
         } else {
             recomputeAll()
         }
@@ -811,7 +820,7 @@ final class AppModel {
         Coach.shared.wipe()
         TrainingLog.shared.wipe()
         DietLog.shared.wipe()
-        age = 30
+        resetAge()
         sex = .unspecified
         heightCm = 175
         weightKg = 75
@@ -835,7 +844,6 @@ final class AppModel {
         historyComplete = false
         demoMode = false
         onboarded = false
-        profileName = nil
         lastError = nil
         PulseNotifications.cancelAll()
         recomputeAll()

@@ -213,7 +213,7 @@ struct ProfileFields: View {
         } header: {
             Text(model.loc("Körperdaten", "Body data"))
         } footer: {
-            Text(model.loc("Alter und Geschlecht bestimmen die Normkurven fürs Pulse Alter und die max. Herzfrequenz. Größe und Gewicht werden fürs Profil gespeichert (VO₂max ist bereits pro kg normalisiert und ändert sich dadurch nicht).", "Age and sex determine the reference curves for Pulse Age and max heart rate. Height and weight are stored for your profile (VO₂max is already normalized per kg)."))
+            Text(model.loc("Alter und Geschlecht bestimmen die Normkurven fürs Pulse Alter und die max. Herzfrequenz. Größe und Gewicht werden fürs Profil gespeichert (VO₂max ist bereits pro kg normalisiert und ändert sich dadurch nicht). Das Alter kommt aus Google Health, bis du es hier selbst änderst.", "Age and sex determine the reference curves for Pulse Age and max heart rate. Height and weight are stored for your profile (VO₂max is already normalized per kg). Your age comes from Google Health until you change it here."))
         }
     }
 }
@@ -239,8 +239,8 @@ struct ConnectSheet: View {
                             ))
                             .font(.subheadline.weight(.medium))
                             Text(.init(model.loc(
-                                "**Gelesen werden:** Puls, HRV, Atmung, SpO₂, Hauttemperatur, Schlaf, Schritte, Workouts, VO₂max sowie Name, Geschlecht und Geburtstag aus deinem Profil. Pulse ändert dort nichts.",
-                                "**What is read:** heart rate, HRV, breathing, SpO₂, skin temperature, sleep, steps, workouts, VO₂max, and the name, sex and birthday in your profile. Pulse changes nothing there."
+                                "**Gelesen werden:** Puls, HRV, Atmung, SpO₂, Hauttemperatur, Schlaf, Schritte, Workouts, VO₂max sowie das Alter aus deinem Profil. Pulse ändert dort nichts.",
+                                "**What is read:** heart rate, HRV, breathing, SpO₂, skin temperature, sleep, steps, workouts, VO₂max, and the age in your profile. Pulse changes nothing there."
                             )))
                             Text(.init(model.loc(
                                 "**Wo es bleibt:** auf diesem iPhone. An andere geht es nur, wenn du später den Coach (OpenAI oder Google) oder das Backup in dein eigenes GitHub-Konto einrichtest.",

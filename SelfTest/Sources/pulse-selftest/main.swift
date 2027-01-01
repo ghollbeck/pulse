@@ -175,6 +175,8 @@ check(PulseAppearance.light.label(.de) == "Hell" && PulseAppearance.light.label(
 section("Sprachen (DE/EN)")
 check(JournalFactor.alcohol.label(.de) == "Alkohol" && JournalFactor.alcohol.label(.en) == "Alcohol", "JournalFactor zweisprachig")
 check(BiologicalSex.male.label(.en) == "Male", "BiologicalSex englisch")
+check(UserProfile(json: ["name": "users/1/profile", "age": 41]).age == 41, "Alter aus dem Google-Profil")
+check(UserProfile(json: ["age": 0]).age == nil && UserProfile(json: [:]).age == nil, "Fehlendes Alter bleibt leer")
 check(HealthMetricKind.restingHR.label(.en) == "Resting HR" && HealthMetricKind.restingHR.unit(.en) == "bpm", "HealthMetricKind englisch inkl. Einheit")
 check(StrainEngine.zoneLabels(.en).count == StrainEngine.zoneLabels.count, "Zonen-Labels: EN-Liste vollständig")
 // Eigene lokale Inputs — fitInputs/healthRecord sind hier noch nicht initialisiert

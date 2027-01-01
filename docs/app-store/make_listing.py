@@ -8,8 +8,8 @@ LISTING = {
     "en-US": {
         "name": "Pulse Gabor",
         "subtitle": "Recovery, strain and sleep",
-        "privacyPolicyUrl": "https://hub.gaborhollbeck.com/pulse/privacy",
-        "supportUrl": "https://hub.gaborhollbeck.com/pulse/support",
+        "privacyPolicyUrl": "https://pulse.gaborhollbeck.com/privacy",
+        "supportUrl": "https://pulse.gaborhollbeck.com/support",
         "keywords": "hrv,readiness,heart rate,stress,training,workout,tracker,vo2max,journal,map,nutrition,body,energy",
         "promotionalText": "See how recovered you are, how hard your day was and how much sleep you need. Calculated on your iPhone.",
         "description": """Pulse turns the health data from your watch into a clear picture of your day: how recovered you are, how much you put your body through, and how much sleep you need tonight.
@@ -48,8 +48,8 @@ Pulse is not a medical device. Its values are estimates and do not replace medic
     "de-DE": {
         "name": "Pulse Gabor",
         "subtitle": "Erholung, Belastung, Schlaf",
-        "privacyPolicyUrl": "https://hub.gaborhollbeck.com/pulse/datenschutz",
-        "supportUrl": "https://hub.gaborhollbeck.com/pulse/support",
+        "privacyPolicyUrl": "https://pulse.gaborhollbeck.com/datenschutz",
+        "supportUrl": "https://pulse.gaborhollbeck.com/support",
         "keywords": "hrv,puls,herzfrequenz,stress,training,recovery,vo2max,tagebuch,karte,ernährung,fitness,tracker",
         "promotionalText": "Sieh, wie erholt du bist, wie anstrengend dein Tag war und wie viel Schlaf du brauchst. Berechnet auf deinem iPhone.",
         "description": """Pulse macht aus den Gesundheitsdaten deiner Uhr ein klares Bild deines Tages: wie erholt du bist, wie sehr du deinen Körper gefordert hast und wie viel Schlaf du heute Nacht brauchst.

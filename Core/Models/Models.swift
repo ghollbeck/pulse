@@ -205,15 +205,6 @@ public enum BiologicalSex: String, Codable, CaseIterable, Sendable {
     case female
     case unspecified
 
-    /// Mappt Google-/Fitbit-Enums ("MALE"/"FEMALE", "male"…).
-    public init(apiValue: String?) {
-        switch apiValue?.uppercased() {
-        case "MALE", "M": self = .male
-        case "FEMALE", "F": self = .female
-        default: self = .unspecified
-        }
-    }
-
     public var label: String {
         switch self {
         case .male: return "Männlich"
@@ -223,22 +214,18 @@ public enum BiologicalSex: String, Codable, CaseIterable, Sendable {
     }
 }
 
+/// Aus dem Google-Profil nutzt Pulse nur das Alter.
 public struct UserProfile: Codable, Sendable {
-    public var displayName: String?
-    /// Geburtstag als "yyyy-MM-dd", falls die API ihn liefert.
-    public var birthday: String?
-    public var sex: BiologicalSex
+    public var age: Int?
 
-    public init(displayName: String? = nil, birthday: String? = nil, sex: BiologicalSex = .unspecified) {
-        self.displayName = displayName
-        self.birthday = birthday
-        self.sex = sex
+    public init(age: Int? = nil) {
+        self.age = age
     }
 
-    public var age: Int? {
-        guard let birthday, let date = DayKey.date(from: birthday) else { return nil }
-        let years = Calendar.current.dateComponents([.year], from: date, to: Date()).year
-        return years
+    /// Werte außerhalb des einstellbaren Bereichs zählen als nicht angegeben.
+    public init(json: [String: Any]) {
+        let value = JSONExtract.double(from: json["age"]).map { Int($0) }
+        self.init(age: value.flatMap { (14...90).contains($0) ? $0 : nil })
     }
 }
 

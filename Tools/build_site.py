@@ -30,8 +30,8 @@ With your permission and read-only, Pulse reads these from Google Health:
 - **Health metrics** (heart rate, heart rate variability, breathing, oxygen saturation, skin temperature): to calculate recovery, strain and stress.
 - **Sleep:** to show your sleep and calculate how much you need.
 - **Activity and fitness** (workouts, steps, VO₂max): to calculate strain and show training progress.
-- **Profile** (name, sex, birthday): to show your name in settings and choose the right reference values.
-The data goes from Google directly to your iPhone. The [privacy policy](/pulse/privacy) explains when data leaves it again, and how to delete it.
+- **Profile** (age): to choose the right reference values and estimate your maximum heart rate.
+The data goes from Google directly to your iPhone. The [privacy policy](/privacy) explains when data leaves it again, and how to delete it.
 ## Not medical advice
 Pulse is not a medical device. Its values are estimates and do not replace medical advice.
 """
@@ -44,13 +44,13 @@ SUPPORT_EN = """# Pulse support
 ## Common questions
 - **No recovery score?** Recovery needs at least five nights with the watch.
 - **Google asks me to sign in again:** open Settings (the gear on Today) and tap Reconnect.
-- **How do I delete my data?** Settings → Delete all data. The [privacy policy](/pulse/privacy) explains how to delete data at GitHub, OpenAI and Google.
+- **How do I delete my data?** Settings → Delete all data. The [privacy policy](/privacy) explains how to delete data at GitHub, OpenAI and Google.
 - **Do I need the coach?** No. It is optional and uses your own ChatGPT plan or API key.
 - **Route recording uses battery:** switch it off under Settings → Map.
 ## Not medical advice
 Pulse is not a medical device. Its values are estimates and do not replace medical advice.
 ## Contact
-Questions, problems and ideas: [hub@gaborhollbeck.com](mailto:hub@gaborhollbeck.com). Pulse is made by Gabor Hollbeck. Please do not send health data.
+Questions, problems and ideas: [pulse@gaborhollbeck.com](mailto:pulse@gaborhollbeck.com). Pulse is made by Gabor Hollbeck. Please do not send health data.
 """
 
 
@@ -90,7 +90,7 @@ def page(title: str, lang: str, text: str) -> str:
 <style>{STYLE}</style>
 </head>
 <body>
-<nav><a href="/pulse">Pulse</a> · <a href="/pulse/support">Support</a> · <a href="/pulse/privacy">Privacy policy</a> · <a href="/pulse/datenschutz">Datenschutz</a></nav>
+<nav><a href="/">Pulse</a> · <a href="/support">Support</a> · <a href="/privacy">Privacy policy</a> · <a href="/datenschutz">Datenschutz</a></nav>
 {body(text)}
 <footer>Pulse is an independent project based on <a href="https://github.com/Luraxx/pulse">Pulse by Luraxx</a> (Apache License 2.0). Not affiliated with Google, Fitbit or OpenAI.</footer>
 </body>

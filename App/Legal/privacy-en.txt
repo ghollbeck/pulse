@@ -2,7 +2,7 @@
 Last updated: 1 January 2027
 Pulse is a free iPhone app by Gabor Hollbeck that turns your Google Health / Fitbit data into recovery, strain and sleep scores. Pulse has no server and no accounts of its own, shows no ads and contains no analytics or tracking. The developer never receives your data.
 ## What Pulse processes
-- **Google Health data, read-only and only after you agree:** heart rate, resting heart rate, heart rate variability, breathing rate, oxygen saturation, skin temperature, sleep and sleep stages, steps, workouts, VO₂max, and from your profile your name, sex and birthday. Pulse uses it to calculate and show your scores, charts and trends.
+- **Google Health data, read-only and only after you agree:** heart rate, resting heart rate, heart rate variability, breathing rate, oxygen saturation, skin temperature, sleep and sleep stages, steps, workouts, VO₂max, and from your profile your age. Pulse uses it to calculate and show your scores, charts and trends.
 - **What you enter:** age, sex, height, weight, journal (for example alcohol, nicotine, illness, sex), training and food log, and chats with the coach.
 - **Location, only if you switch on route recording:** your route through the day, also while the app is closed, to draw the map. You can also import a Google Maps Timeline export.
 - **Calendar, only if you connect it:** titles, times and calendar names of your events, to show them in charts.
@@ -38,6 +38,6 @@ You decide about every feature and can withdraw consent at any time; data is pro
 ## Children
 Pulse is not made for children and must not be used by anyone under 14.
 ## Contact
-Gabor Hollbeck, [hub@gaborhollbeck.com](mailto:hub@gaborhollbeck.com) or the [support page](https://hub.gaborhollbeck.com/pulse/support). Please do not send health data.
+Gabor Hollbeck, [pulse@gaborhollbeck.com](mailto:pulse@gaborhollbeck.com) or the [support page](https://pulse.gaborhollbeck.com/support). Please do not send health data.
 ## Changes
 If this policy changes, the new version appears here and in the app with a new date.

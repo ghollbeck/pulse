@@ -415,14 +415,10 @@ public final class HealthAPIClient: @unchecked Sendable {
                        type: type, distanceMeters: distance.flatMap { $0 > 0 ? $0 : nil })
     }
 
-    /// Nutzerprofil (Name, Geburtstag falls freigegeben).
+    /// Nutzerprofil. Google liefert daraus nur das Alter.
     public func fetchProfile() async throws -> UserProfile {
         let json = try await getJSON(path: "/users/me/profile", query: [])
-        let payload = (json["profile"] as? [String: Any]) ?? json
-        let name = (payload["displayName"] as? String) ?? (payload["fullName"] as? String)
-        let birthday = JSONExtract.firstString(in: payload, keys: ["birthday", "dateOfBirth"])
-        let genderString = JSONExtract.firstString(in: payload, keys: ["gender", "sex", "biologicalSex"])
-        return UserProfile(displayName: name, birthday: birthday, sex: BiologicalSex(apiValue: genderString))
+        return UserProfile(json: json)
     }
 
     // MARK: - HTTP

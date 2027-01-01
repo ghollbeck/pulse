@@ -2,7 +2,7 @@
 Stand: 1. Januar 2027
 Pulse ist eine kostenlose iPhone-App von Gabor Hollbeck, die aus deinen Daten von Google Health und Fitbit Werte für Recovery, Strain und Schlaf berechnet. Pulse hat keinen Server und keine eigenen Konten, zeigt keine Werbung und enthält weder Analyse noch Tracking. Der Entwickler bekommt deine Daten nie.
 ## Was Pulse verarbeitet
-- **Daten aus Google Health, nur lesend und erst nach deiner Zustimmung:** Puls, Ruhepuls, Herzfrequenzvariabilität, Atemfrequenz, Sauerstoffsättigung, Hauttemperatur, Schlaf und Schlafphasen, Schritte, Workouts, VO₂max und aus deinem Profil Name, Geschlecht und Geburtstag. Pulse berechnet und zeigt damit deine Werte, Diagramme und Trends.
+- **Daten aus Google Health, nur lesend und erst nach deiner Zustimmung:** Puls, Ruhepuls, Herzfrequenzvariabilität, Atemfrequenz, Sauerstoffsättigung, Hauttemperatur, Schlaf und Schlafphasen, Schritte, Workouts, VO₂max und aus deinem Profil dein Alter. Pulse berechnet und zeigt damit deine Werte, Diagramme und Trends.
 - **Was du einträgst:** Alter, Geschlecht, Größe, Gewicht, Journal (zum Beispiel Alkohol, Nikotin, Krankheit, Sex), Trainings- und Ernährungstagebuch und Chats mit dem Coach.
 - **Standort, nur wenn du die Wegaufzeichnung einschaltest:** dein Weg durch den Tag, auch bei geschlossener App, für die Karte. Du kannst auch einen Export der Google-Maps-Zeitachse importieren.
 - **Kalender, nur wenn du ihn verbindest:** Titel, Zeiten und Kalendernamen deiner Termine, um sie in Diagrammen zu zeigen.
@@ -38,6 +38,6 @@ Du entscheidest über jede Funktion und kannst jede Zustimmung jederzeit widerru
 ## Kinder
 Pulse ist nicht für Kinder gemacht und darf nicht von Personen unter 14 Jahren genutzt werden.
 ## Kontakt
-Gabor Hollbeck, [hub@gaborhollbeck.com](mailto:hub@gaborhollbeck.com) oder die [Support-Seite](https://hub.gaborhollbeck.com/pulse/support). Bitte schick keine Gesundheitsdaten mit.
+Gabor Hollbeck, [pulse@gaborhollbeck.com](mailto:pulse@gaborhollbeck.com) oder die [Support-Seite](https://pulse.gaborhollbeck.com/support). Bitte schick keine Gesundheitsdaten mit.
 ## Änderungen
 Ändert sich diese Erklärung, steht die neue Fassung mit neuem Datum hier und in der App.

@@ -28,8 +28,8 @@ Pulse itself has no server. The answers cover what goes to services the user con
 The four Google Health permissions are restricted. Until Google has verified the app, a project is
 limited to 100 users and shows a warning; in Testing mode only listed test users can sign in at all.
 
-1. In Google Cloud, set the home page to https://hub.gaborhollbeck.com/pulse, the privacy
-   policy to https://hub.gaborhollbeck.com/pulse/privacy, and verify the domain in Search Console.
+1. In Google Cloud, set the home page to https://pulse.gaborhollbeck.com, the privacy
+   policy to https://pulse.gaborhollbeck.com/privacy, and verify the domain in Search Console.
 2. Request verification. A demo video of the sign-in and a reason for each permission are required.
 3. Google decides whether a paid security assessment (CASA) is needed. Its policy ties it to products
    that move data off the user's device; the coach and the GitHub backup do that.
@@ -41,4 +41,4 @@ Reasons for each permission:
   skin temperature are the inputs for recovery, strain, stress and the health monitor.
 - `sleep.readonly`: sleep times and stages for sleep need, debt, performance and the hypnogram.
 - `activity_and_fitness.readonly`: workouts, steps and VO₂max for strain, training progress and Pulse Age.
-- `profile.readonly`: name shown in settings, and sex for the reference curves.
+- `profile.readonly`: age, for the reference curves and the estimated maximum heart rate. The API offers no name, sex or birthday.

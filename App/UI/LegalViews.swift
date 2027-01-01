@@ -2,11 +2,11 @@ import SwiftUI
 
 /// Adressen der öffentlichen Seiten. Vor der Einreichung müssen sie erreichbar sein.
 enum PulseLinks {
-    static let support = URL(string: "https://hub.gaborhollbeck.com/pulse/support")!
+    static let support = URL(string: "https://pulse.gaborhollbeck.com/support")!
     static let original = URL(string: "https://github.com/Luraxx/pulse")!
 
     static func privacy(_ language: PulseLanguage) -> URL {
-        URL(string: language == .de ? "https://hub.gaborhollbeck.com/pulse/datenschutz" : "https://hub.gaborhollbeck.com/pulse/privacy")!
+        URL(string: language == .de ? "https://pulse.gaborhollbeck.com/datenschutz" : "https://pulse.gaborhollbeck.com/privacy")!
     }
 }
 
