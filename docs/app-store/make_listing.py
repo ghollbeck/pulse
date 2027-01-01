@@ -8,13 +8,13 @@ LISTING = {
     "en-US": {
         "name": "Pulse Gabor",
         "subtitle": "Recovery, strain and sleep",
-        "privacyPolicyUrl": "https://ghollbeck.github.io/pulse/privacy.html",
-        "supportUrl": "https://ghollbeck.github.io/pulse/",
+        "privacyPolicyUrl": "https://hub.gaborhollbeck.com/pulse/privacy",
+        "supportUrl": "https://hub.gaborhollbeck.com/pulse/support",
         "keywords": "hrv,readiness,heart rate,stress,training,workout,tracker,vo2max,journal,map,nutrition,body,energy",
         "promotionalText": "See how recovered you are, how hard your day was and how much sleep you need. Calculated on your iPhone.",
         "description": """Pulse turns the health data from your watch into a clear picture of your day: how recovered you are, how much you put your body through, and how much sleep you need tonight.
 
-It reads your data from Google Health (Fitbit), with your permission and read-only, and calculates everything on your iPhone. No ads, no tracking, no subscription. Pulse is free and open source.
+It reads your data from Google Health (Fitbit), with your permission and read-only, and calculates everything on your iPhone. No ads, no tracking, no subscription. Pulse is free.
 
 TODAY
 • Recovery from heart rate variability, resting heart rate, sleep and breathing, compared with your own baseline
@@ -48,13 +48,13 @@ Pulse is not a medical device. Its values are estimates and do not replace medic
     "de-DE": {
         "name": "Pulse Gabor",
         "subtitle": "Erholung, Belastung, Schlaf",
-        "privacyPolicyUrl": "https://ghollbeck.github.io/pulse/datenschutz.html",
-        "supportUrl": "https://ghollbeck.github.io/pulse/",
+        "privacyPolicyUrl": "https://hub.gaborhollbeck.com/pulse/datenschutz",
+        "supportUrl": "https://hub.gaborhollbeck.com/pulse/support",
         "keywords": "hrv,puls,herzfrequenz,stress,training,recovery,vo2max,tagebuch,karte,ernährung,fitness,tracker",
         "promotionalText": "Sieh, wie erholt du bist, wie anstrengend dein Tag war und wie viel Schlaf du brauchst. Berechnet auf deinem iPhone.",
         "description": """Pulse macht aus den Gesundheitsdaten deiner Uhr ein klares Bild deines Tages: wie erholt du bist, wie sehr du deinen Körper gefordert hast und wie viel Schlaf du heute Nacht brauchst.
 
-Pulse liest deine Daten mit deiner Zustimmung aus Google Health (Fitbit), nur lesend, und berechnet alles auf deinem iPhone. Keine Werbung, kein Tracking, kein Abo. Pulse ist kostenlos und quelloffen.
+Pulse liest deine Daten mit deiner Zustimmung aus Google Health (Fitbit), nur lesend, und berechnet alles auf deinem iPhone. Keine Werbung, kein Tracking, kein Abo. Pulse ist kostenlos.
 
 HEUTE
 • Recovery aus Herzfrequenzvariabilität, Ruhepuls, Schlaf und Atmung, verglichen mit deinem eigenen Normalbereich

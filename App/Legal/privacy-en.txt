@@ -1,5 +1,5 @@
 # Privacy policy
-Last updated: 31 December 2026
+Last updated: 1 January 2027
 Pulse is a free iPhone app by Gabor Hollbeck that turns your Google Health / Fitbit data into recovery, strain and sleep scores. Pulse has no server and no accounts of its own, shows no ads and contains no analytics or tracking. The developer never receives your data.
 ## What Pulse processes
 - **Google Health data, read-only and only after you agree:** heart rate, resting heart rate, heart rate variability, breathing rate, oxygen saturation, skin temperature, sleep and sleep stages, steps, workouts, VO₂max, and from your profile your name, sex and birthday. Pulse uses it to calculate and show your scores, charts and trends.
@@ -11,7 +11,7 @@ Pulse is a free iPhone app by Gabor Hollbeck that turns your Google Health / Fit
 Everything is stored on your iPhone. Sign-in tokens and API keys are in the iPhone's keychain. Recorded routes are excluded from your iPhone backup; the other app data can be part of the iPhone backup you make with Apple.
 ## When data leaves your iPhone
 Only for features that you set up yourself:
-- **Google:** Pulse signs you in with Google and downloads your data from Google Health directly to your iPhone. [Google privacy policy](https://policies.google.com/privacy)
+- **Google:** Pulse signs you in with Google and downloads your data from Google Health directly to your iPhone, and your calendar events if you connect Google Calendar. [Google privacy policy](https://policies.google.com/privacy)
 - **Coach (OpenAI):** after you agree, your messages and the health data needed for the answer go to OpenAI through your own ChatGPT or OpenAI account. This can include scores, sleep, heart rate, workouts, training and food log, journal entries, age, sex, height and weight, and calendar events if you allow it. Recorded routes, your exact location and your Google sign-in are not sent. [OpenAI privacy policy](https://openai.com/policies/privacy-policy/)
 - **Voice (OpenAI or Google Gemini):** after you agree, your speech and the data needed for the answer go to the provider you chose, through your own API key. That provider's terms apply; with free Gemini keys, Google may use content to improve its products.
 - **GitHub backup:** if you set it up, Pulse uploads your data to a private GitHub repository of your own: health data, scores and profile values, and also routes, journal and calendar events unless you switch those off. [GitHub privacy statement](https://docs.github.com/site-policy/privacy-policies/github-privacy-statement)
@@ -20,7 +20,11 @@ Only for features that you set up yourself:
 - **Sharing:** images you share go to the app you choose.
 Pulse does not sell data and does not use it for advertising, credit decisions or research. Where a feature sends data to a third party, that party protects it under its own privacy policy, linked above.
 ## Google user data
-Pulse's use of information received from the Google Health API adheres to the [Google Health API Developer and User Data Policy](https://developers.google.com/health/policies/health-api-developer-user-data-policy), including the Limited Use requirements, and to the [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy).
+Pulse's use and transfer to any other app of information received from Google APIs will adhere to the [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy), including the Limited Use requirements. For Google Health data, Pulse also follows the [Google Health API Developer and User Data Policy](https://developers.google.com/health/policies/health-api-developer-user-data-policy).
+- **Access:** Pulse reads your Google Health data, and your Google Calendar if you connect it, only after you sign in with Google and agree. It cannot change anything there.
+- **Use:** only to calculate and show what you see in the app, and to answer your questions to the coach. Not for advertising, and Pulse does not train AI models with it.
+- **Storage:** on your iPhone. The developer has no copy.
+- **Sharing:** only with the coach's AI provider and with your own GitHub backup, as described above, and only if you set them up.
 ## How long data is kept, and how to delete it
 Data stays on your iPhone until you delete it.
 - **Delete everything on the iPhone:** Settings → Delete all data, or delete the app. Sign out of the coach first if you only delete the app, because iOS can keep keychain entries.
@@ -33,6 +37,6 @@ You decide about every feature and can withdraw consent at any time; data is pro
 ## Children
 Pulse is not made for children and must not be used by anyone under 14.
 ## Contact
-Gabor Hollbeck, through the [support page](https://ghollbeck.github.io/pulse/). Please do not post health data there.
+Gabor Hollbeck, [hub@gaborhollbeck.com](mailto:hub@gaborhollbeck.com) or the [support page](https://hub.gaborhollbeck.com/pulse/support). Please do not send health data.
 ## Changes
 If this policy changes, the new version appears here and in the app with a new date.

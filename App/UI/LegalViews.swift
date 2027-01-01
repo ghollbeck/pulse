@@ -2,10 +2,12 @@ import SwiftUI
 
 /// Adressen der öffentlichen Seiten. Vor der Einreichung müssen sie erreichbar sein.
 enum PulseLinks {
-    static let privacy = URL(string: "https://ghollbeck.github.io/pulse/privacy.html")!
-    static let support = URL(string: "https://ghollbeck.github.io/pulse/")!
-    static let source = URL(string: "https://github.com/ghollbeck/pulse")!
+    static let support = URL(string: "https://hub.gaborhollbeck.com/pulse/support")!
     static let original = URL(string: "https://github.com/Luraxx/pulse")!
+
+    static func privacy(_ language: PulseLanguage) -> URL {
+        URL(string: language == .de ? "https://hub.gaborhollbeck.com/pulse/datenschutz" : "https://hub.gaborhollbeck.com/pulse/privacy")!
+    }
 }
 
 /// Version aus dem Bundle, z. B. „1.0 (14)“.
@@ -32,7 +34,7 @@ struct PrivacyPolicyView: View {
         )
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Link(destination: PulseLinks.privacy) { Image(systemName: "safari") }
+                Link(destination: PulseLinks.privacy(model.language)) { Image(systemName: "safari") }
                     .accessibilityLabel(model.loc("Im Browser öffnen", "Open in browser"))
             }
         }
@@ -54,7 +56,6 @@ struct LicensesView: View {
                     ))
                     .font(.footnote)
                     Link(model.loc("Ursprüngliches Projekt", "Original project"), destination: PulseLinks.original)
-                    Link(model.loc("Quelltext dieser Fassung", "Source of this version"), destination: PulseLinks.source)
                     NavigationLink("NOTICE") { LegalTextView(title: "NOTICE", text: LegalText.load("NOTICE"), monospaced: true) }
                     NavigationLink("Apache License 2.0") { LegalTextView(title: "Apache License 2.0", text: LegalText.load("LICENSE"), monospaced: true) }
                 }

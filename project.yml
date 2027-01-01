@@ -12,10 +12,10 @@ settings:
     SWIFT_VERSION: "5.0"
     CODE_SIGN_STYLE: Automatic
     DEVELOPMENT_TEAM: 8G43MM2B7H
-    CURRENT_PROJECT_VERSION: 14
+    CURRENT_PROJECT_VERSION: 15
     MARKETING_VERSION: "1.0"
     # iOS-Client-ID des Google-Projekts für alle Nutzer. Leer = jeder nutzt sein eigenes.
-    PULSE_GOOGLE_CLIENT_ID: ""
+    PULSE_GOOGLE_CLIENT_ID: "882027583254-qampl9688ce9udo8b66gfrqccibsi94u.apps.googleusercontent.com"
     ENABLE_USER_SCRIPT_SANDBOXING: YES
 
 targets:
