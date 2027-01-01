@@ -157,6 +157,6 @@ struct SleepDetailView: View {
     }
 
     private var trendCard: some View {
-        MetricChartCard(title: model.loc("Schlaf-Verlauf", "Sleep over time"), metric: .sleep, days: 14, endingAt: model.selectedDayKey, note: model.loc("Zoome auf eine Nacht, um die Schlafphasen zu sehen.", "Zoom in on a night to see its sleep stages."))
+        MetricChartCard(title: model.loc("Schlaf-Verlauf", "Sleep over time"), metric: .sleep, endingAt: model.selectedDayKey, note: model.loc("12 h zeigt die Schlafphasen der Nacht.", "12 h shows the sleep stages of the night."))
     }
 }

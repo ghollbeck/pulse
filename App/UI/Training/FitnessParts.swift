@@ -73,26 +73,6 @@ struct BadgeFlow: Layout {
     }
 }
 
-// MARK: - Zeitraum
-
-enum FitnessRange: Int, CaseIterable, Identifiable {
-    case month = 30, quarter = 91, year = 365, all = 0
-    var id: Int { rawValue }
-
-    /// `nil` heißt alles.
-    var start: String? { self == .all ? nil : DayKey.addDays(DayKey.today(), -rawValue) }
-
-    func label(_ language: PulseLanguage) -> String {
-        let de = language == .de
-        switch self {
-        case .month: return de ? "1 M" : "1M"
-        case .quarter: return de ? "3 M" : "3M"
-        case .year: return de ? "1 J" : "1Y"
-        case .all: return de ? "Alles" : "All"
-        }
-    }
-}
-
 // MARK: - Kurve
 
 extension FitnessMeasure {
@@ -115,7 +95,7 @@ extension FitnessMeasure {
 
     func text(_ value: Double, _ language: PulseLanguage) -> String {
         switch self {
-        case .sessions: return "\(Int(value))×"
+        case .sessions: return TrainingFormat.number(value, language) + "×"
         case .weeklyMinutes: return Fmt.hm(value) + " h"
         case .duration: return value >= 59.5 ? Fmt.hm(value) + " h" : TrainingFormat.duration(value >= 10 ? value.rounded() * 60 : value * 60)
         case .distance: return TrainingFormat.number(value / 1000, language, 1) + " km"
@@ -142,35 +122,27 @@ extension FitnessMeasure {
     }
 }
 
-/// Fortschritt als Kurve. Halten und Ziehen liest einzelne Werte ab.
+/// Fortschritt als Kurve, offen auf der Woche und mit zwei Fingern bis auf Jahre.
+/// Wochensummen zeigen in der Nähe die einzelnen Tage.
 struct FitnessCurveCard: View {
     @Environment(AppModel.self) private var model
     let curves: [FitnessCurve]
-    @Binding var range: FitnessRange
+    let viewport: ZoomViewport
     @Binding var measure: FitnessMeasure?
-    @State private var selected: Date?
 
     var body: some View {
-        if let full = curves.first(where: { $0.measure == measure }) ?? curves.first {
-            let curve = range.start.map(full.since) ?? full
+        if let curve = curves.first(where: { $0.measure == measure }) ?? curves.first {
             SectionCard(model.loc("Fortschritt", "Progress")) {
-                VStack(alignment: .leading, spacing: 16) {
-                    if curves.count > 1 { measures(full.measure) }
-                    header(curve)
-                    if curve.points.count > 1 {
-                        chart(curve)
-                    } else {
-                        Text(curve.points.isEmpty
-                            ? model.loc("Nichts in diesem Zeitraum.", "Nothing in this period.")
-                            : curve.measure.isWeekly
-                                ? model.loc("Deine Kurve beginnt nächste Woche.", "Your curve starts next week.")
-                                : model.loc("Ab dem zweiten Mal siehst du hier deine Kurve.", "Your curve starts with the second time."))
-                            .font(.footnote).foregroundStyle(Theme.textSecondary)
-                    }
-                    Picker(model.loc("Zeitraum", "Period"), selection: $range) {
-                        ForEach(FitnessRange.allCases) { Text($0.label(model.language)).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
+                VStack(alignment: .leading, spacing: 12) {
+                    if curves.count > 1 { measures(curve.measure) }
+                    DailyRangeBar(viewport: viewport)
+                    ZoomChart(
+                        content: content(curve), viewport: viewport, height: 180,
+                        accessibilityName: curve.measure.label(model.language)
+                    )
+                    .overlay { FitnessEmptyWindow(curve: curve, viewport: viewport) }
+                    .id(curve.measure)
+                    FitnessChange(curve: curve, viewport: viewport)
                 }
             }
         }
@@ -179,7 +151,7 @@ struct FitnessCurveCard: View {
     private func measures(_ active: FitnessMeasure) -> some View {
         BadgeRow {
             ForEach(curves) { curve in
-                Button { measure = curve.measure; selected = nil } label: {
+                Button { measure = curve.measure } label: {
                     Text(curve.measure.label(model.language))
                         .font(.footnote.weight(.medium))
                         .foregroundStyle(curve.measure == active ? Theme.textPrimary : Theme.textSecondary)
@@ -193,86 +165,84 @@ struct FitnessCurveCard: View {
         }
     }
 
-    private func header(_ curve: FitnessCurve) -> some View {
-        let point = nearest(curve) ?? curve.points.last
-        return HStack(alignment: .firstTextBaseline) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(point.map { curve.measure.text($0.value, model.language) } ?? "–")
-                    .font(.system(size: 32, weight: .bold, design: .rounded)).foregroundStyle(Theme.textPrimary)
-                    .contentTransition(.numericText())
-                Text(point.map { caption($0, curve) } ?? " ").font(.caption).foregroundStyle(Theme.textSecondary)
-            }
-            Spacer()
-            if let change = curve.change, abs(change) >= 1 {
-                let better = (change > 0) != curve.measure.lowerIsBetter
-                // Puls und Belastung sind weder gut noch schlecht.
-                let neutral = curve.measure == .heartRate || curve.measure == .strain
-                Label("\(Int(abs(change).rounded())) %", systemImage: change > 0 ? "arrow.up.right" : "arrow.down.right")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(neutral ? Theme.textSecondary : better ? Theme.green : Theme.orange)
-                    .accessibilityLabel(model.loc("\(Int(change.rounded())) Prozent im Zeitraum", "\(Int(change.rounded())) percent over the period"))
-            }
+    private func content(_ curve: FitnessCurve) -> ZoomChartContent {
+        let measure = curve.measure
+        let language = model.language
+        // Eine schnellere Pace steht oben: negativ gezeichnet, positiv beschriftet.
+        let sign: Double = measure.lowerIsBetter ? -1 : 1
+        let pairs = curve.points.map { (key: $0.day, value: $0.value * sign) }
+        var series = ZoomSeries(
+            id: measure.rawValue, name: measure.label(language), color: Theme.strainBlue,
+            style: measure.isWeekly ? .bars : .line(area: true),
+            lods: measure.isWeekly
+                ? [
+                    ChartLOD(unit: .day, maxSpan: 24 * ChartMath.day, points: ChartBuilder.days(curve.daily.map { (key: $0.day, value: $0.value) })),
+                    ChartLOD(unit: .week, maxSpan: .infinity, points: ChartBuilder.weeks(pairs)),
+                ]
+                // Wer einmal die Woche trainiert, soll trotzdem eine Linie sehen.
+                : [
+                    ChartLOD(unit: .day, maxSpan: 200 * ChartMath.day, points: ChartBuilder.days(pairs, maxGapDays: 60)),
+                    ChartLOD(unit: .week, maxSpan: .infinity, points: ChartBuilder.weeks(pairs)),
+                ],
+            format: { measure.text($0 * sign, language) }
+        )
+        if measure.isWeekly {
+            series.summed = [.day]
+            series.openFrom = DayKey.date(from: TrainingAnalyzer.monday(of: DayKey.today()))?.timeIntervalSinceReferenceDate
         }
-        .accessibilityElement(children: .combine)
+        let typical = abs(Stats.mean(pairs.map(\.value)))
+        let minimum = measure == .sessions ? 2 : max(typical * 0.1, 1)
+        return ZoomChartContent(
+            series: [series],
+            domain: .fitted(minimum: minimum, floor: measure.lowerIsBetter ? nil : 0),
+            axisFormat: { measure.axis($0 * sign, language) }
+        )
     }
+}
 
-    private func caption(_ point: FitnessCurve.Point, _ curve: FitnessCurve) -> String {
-        guard curve.measure.isWeekly else { return Fmt.dayShort(point.day) }
-        if point.day == TrainingAnalyzer.monday(of: DayKey.today()) { return model.loc("Diese Woche", "This week") }
-        return model.loc("Woche ab ", "Week of ") + Fmt.dayShort(point.day)
-    }
+/// Hinweis, wenn im sichtbaren Fenster nichts liegt.
+private struct FitnessEmptyWindow: View {
+    @Environment(AppModel.self) private var model
+    let curve: FitnessCurve
+    let viewport: ZoomViewport
 
-    private func nearest(_ curve: FitnessCurve) -> FitnessCurve.Point? {
-        guard let selected else { return nil }
-        return curve.points.min { distance($0, selected) < distance($1, selected) }
-    }
-
-    private func distance(_ point: FitnessCurve.Point, _ date: Date) -> Double { abs(self.date(point.day).timeIntervalSince(date)) }
-    private func date(_ day: String) -> Date { DayKey.date(from: day) ?? Date() }
-
-    private func chart(_ curve: FitnessCurve) -> some View {
-        let values = curve.points.map(\.value)
-        let low = values.min() ?? 0, high = values.max() ?? 1
-        // Wochensummen beginnen bei null, alles andere zeigt den Unterschied.
-        let pad = max((high - low) * 0.15, high * 0.02, 0.5)
-        let domain = curve.measure.isWeekly ? 0...max(high * 1.1, 1) : max(0, low - pad)...(high + pad)
-        // Eine schnellere Pace steht oben.
-        let flip: (Double) -> Double = { curve.measure.lowerIsBetter ? domain.upperBound + domain.lowerBound - $0 : $0 }
-        let color = Theme.strainBlue
-        // Die laufende Woche ist noch nicht fertig und steht deshalb nur als Punkt da.
-        let open = curve.measure.isWeekly ? curve.points.last : nil
-        return Chart {
-            if let open {
-                PointMark(x: .value("d", date(open.day)), y: .value("v", open.value)).foregroundStyle(color.opacity(0.45)).symbolSize(50)
-            }
-            ForEach(Array((open == nil ? curve.points : curve.points.dropLast()).enumerated()), id: \.offset) { _, point in
-                AreaMark(x: .value("d", date(point.day)), yStart: .value("0", domain.lowerBound), yEnd: .value("v", flip(point.value)))
-                    .foregroundStyle(LinearGradient(colors: [color.opacity(0.22), color.opacity(0)], startPoint: .top, endPoint: .bottom))
-                    .interpolationMethod(.monotone)
-                LineMark(x: .value("d", date(point.day)), y: .value("v", flip(point.value)))
-                    .foregroundStyle(color).lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
-                    .interpolationMethod(.monotone)
-                if curve.points.count <= 24 {
-                    PointMark(x: .value("d", date(point.day)), y: .value("v", flip(point.value))).foregroundStyle(color).symbolSize(22)
-                }
-            }
-            if let point = nearest(curve) {
-                RuleMark(x: .value("d", date(point.day))).foregroundStyle(Theme.textSecondary.opacity(0.5)).lineStyle(StrokeStyle(lineWidth: 1))
-                PointMark(x: .value("d", date(point.day)), y: .value("v", flip(point.value))).foregroundStyle(Theme.textPrimary).symbolSize(60)
-            }
+    var body: some View {
+        let window = viewport.settledWindow
+        let isEmpty = !(curve.measure.isWeekly ? curve.daily : curve.points).contains { point in
+            guard let day = DayKey.date(from: point.day)?.timeIntervalSinceReferenceDate else { return false }
+            return day + ChartMath.day > window.start && day < window.end
         }
-        .chartXSelection(value: $selected)
-        .chartYScale(domain: domain)
-        .chartXAxis { FitnessAxis.dates(model.language) }
-        .chartYAxis {
-            AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { value in
-                AxisGridLine().foregroundStyle(Theme.stroke)
-                AxisValueLabel { if let number = value.as(Double.self) { Text(curve.measure.axis(flip(number), model.language)) } }
-            }
+        if isEmpty {
+            Text(model.loc("Nichts in diesem Zeitraum.", "Nothing in this period."))
+                .font(.footnote).foregroundStyle(Theme.textSecondary)
+                .padding(.horizontal, 10).padding(.vertical, 6)
+                .background(Capsule().fill(Theme.card))
+                .allowsHitTesting(false)
         }
-        .frame(height: 180)
-        .sensoryFeedback(.selection, trigger: nearest(curve))
-        .accessibilityLabel(curve.measure.label(model.language))
+    }
+}
+
+/// Veränderung im sichtbaren Zeitraum, sobald genug Werte darin liegen.
+private struct FitnessChange: View {
+    @Environment(AppModel.self) private var model
+    let curve: FitnessCurve
+    let viewport: ZoomViewport
+
+    var body: some View {
+        let start = DayKey.string(from: Date(timeIntervalSinceReferenceDate: viewport.settledWindow.start))
+        if let change = curve.since(start).change, abs(change) >= 1 {
+            let better = (change > 0) != curve.measure.lowerIsBetter
+            // Puls und Belastung sind weder gut noch schlecht.
+            let neutral = curve.measure == .heartRate || curve.measure == .strain
+            let day = Fmt.dayShort(start)
+            Label(
+                model.loc("\(Int(abs(change).rounded())) % seit \(day)", "\(Int(abs(change).rounded())) % since \(day)"),
+                systemImage: change > 0 ? "arrow.up.right" : "arrow.down.right"
+            )
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(neutral ? Theme.textSecondary : better ? Theme.green : Theme.orange)
+            .accessibilityLabel(model.loc("\(Int(change.rounded())) Prozent seit \(day)", "\(Int(change.rounded())) percent since \(day)"))
+        }
     }
 }
 
@@ -291,19 +261,33 @@ enum FitnessAxis {
 struct TrainingTimesChart: View {
     @Environment(AppModel.self) private var model
     let sessions: [FitnessSession]
+    let viewport: ZoomViewport
 
     var body: some View {
-        let timed = sessions.filter { $0.start != nil }
+        let window = viewport.settledWindow
+        let range = Date(timeIntervalSinceReferenceDate: window.start)...Date(timeIntervalSinceReferenceDate: window.end)
+        let timed = sessions.filter { $0.start.map(range.contains) ?? false }
+        if timed.isEmpty {
+            Text(model.loc("Keine Uhrzeiten in diesem Zeitraum.", "No times in this period."))
+                .font(.footnote).foregroundStyle(Theme.textSecondary)
+        } else {
+            chart(timed, range)
+        }
+    }
+
+    private func chart(_ timed: [FitnessSession], _ range: ClosedRange<Date>) -> some View {
         let hours = timed.flatMap { session -> [Double] in let from = session.startHour ?? 0; return [from, end(session, from)] }
         let top = max(0, floor((hours.min() ?? 6) / 3) * 3), bottom = min(24, ceil((hours.max() ?? 21) / 3) * 3)
-        Chart(timed) { session in
+        return Chart(timed) { session in
             let from = session.startHour ?? 0
-            let day = DayKey.date(from: session.day) ?? Date()
+            // In der Mitte des Tages, damit der erste nicht am Rand klebt.
+            let day = (DayKey.date(from: session.day) ?? Date()).addingTimeInterval(12 * 3600)
             // Nach oben gezählt, damit der Morgen oben steht.
             RuleMark(x: .value("d", day), yStart: .value("a", -from), yEnd: .value("b", -end(session, from)))
                 .lineStyle(StrokeStyle(lineWidth: 6, lineCap: .round))
                 .foregroundStyle(Theme.strainBlue)
         }
+        .chartXScale(domain: range)
         .chartYScale(domain: -bottom - 0.5 ... -top + 0.5)
         .chartXAxis { FitnessAxis.dates(model.language) }
         .chartYAxis {

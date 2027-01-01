@@ -23,6 +23,12 @@ struct ZoomSeries: Identifiable {
     var showsRange = false
     var format: (Double) -> String
     var showsInReadout = true
+    /// Stufen, deren Werte sich im Fenster zusammenzählen statt mitteln, z. B. Mahlzeiten.
+    var summed: Set<ChartLOD.Unit> = []
+    /// Ab hier ist der Zeitraum noch nicht vorbei und drückt keinen Schnitt.
+    var openFrom: Double?
+
+    func isSum(for span: Double) -> Bool { dominant(for: span).map { summed.contains($0.unit) } ?? false }
 
     /// Stufe mit der größten Deckkraft; nil, wenn die Reihe hier unsichtbar ist.
     func dominant(for span: Double) -> ChartLOD? {
@@ -33,10 +39,12 @@ struct ZoomSeries: Identifiable {
 
     func average(in window: ChartWindow) -> Double? {
         guard let lod = dominant(for: window.span) else { return nil }
-        let values = lod.points[lod.visible(from: window.start, to: window.end)]
+        let points = lod.points[lod.visible(from: window.start, to: window.end)]
             .filter { $0.x >= window.start && $0.x <= window.end }
-            .map(\.mean)
-        return values.isEmpty ? nil : Stats.mean(values)
+        guard !points.isEmpty else { return nil }
+        if summed.contains(lod.unit) { return points.reduce(0) { $0 + $1.mean } }
+        let closed = openFrom.map { limit in points.filter { $0.x < limit } } ?? points
+        return Stats.mean((closed.isEmpty ? points : closed).map(\.mean))
     }
 
     func value(at time: Double, span: Double) -> Double? {
@@ -56,11 +64,22 @@ struct ZoomSpan {
 struct ZoomEvent: Identifiable, Equatable {
     let id: String
     let title: String
+    /// Kurzer Name über dem Diagramm, z. B. „Interview"
+    let label: String
+    let labelWidth: CGFloat
+    let importance: Int
     let x0: Double
     let x1: Double
     let level: EventImpact.Level?
 
     var x: Double { (x0 + x1) / 2 }
+
+    static let labelFont = UIFont.systemFont(ofSize: 11, weight: .semibold)
+
+    /// Breite einmal vorab messen; beim Zoomen wird bis zu 120-mal pro Sekunde gezeichnet.
+    static func width(_ label: String) -> CGFloat {
+        (label as NSString).size(withAttributes: [.font: labelFont]).width.rounded(.up) + 14
+    }
 
     var color: Color {
         switch level {

@@ -103,8 +103,10 @@
 		9D550F049288F327E3901C4D /* FoodAddSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 990E17E55468B710E3300EE0 /* FoodAddSheet.swift */; };
 		9EA399B0F608E55A55631DEB /* privacy-de.txt in Resources */ = {isa = PBXBuildFile; fileRef = 2EE5E97B1565F0B423C7CDF7 /* privacy-de.txt */; };
 		9EDA5B496FEFF3174E7F8F75 /* TrackMapCanvas.swift in Sources */ = {isa = PBXBuildFile; fileRef = 249658AB7D1A880BE63E42AE /* TrackMapCanvas.swift */; };
+		9F0A7D07281BE85798FF54F3 /* EventLabel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 15995E44717C5B6DCE460855 /* EventLabel.swift */; };
 		A0DAFB8D2008A6B4FF9BC688 /* VitalsCharts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 066956E08DF9D73C1AAC1DCD /* VitalsCharts.swift */; };
 		A2185166764E5F7EB68F1669 /* ChartWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 226F27168CC14CB7DAA23F59 /* ChartWindow.swift */; };
+		A568EF2B1CFC0E2F83A781CC /* ChartRhythm.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F2090FA3135E9F5BCC492E5 /* ChartRhythm.swift */; };
 		A5F265F5AD0CB10E3E131441 /* CoachAgent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65A5C08DD2639BD8020545F2 /* CoachAgent.swift */; };
 		A805AFFFF893FC635BD3160A /* CalendarModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 63306380F4D387ECEB67319C /* CalendarModels.swift */; };
 		A9E9F3CD504CC3B2B3F3D0D0 /* CoachTool.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17A2A6DA789B0C6067EC316A /* CoachTool.swift */; };
@@ -205,6 +207,7 @@
 		12EC21C4370190403CD0569B /* GitHubUploader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitHubUploader.swift; sourceTree = "<group>"; };
 		13FEF2D2118D74C3572DF349 /* Pulse.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Pulse.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		1431C21E25B042BAB2944675 /* VitalDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VitalDetailView.swift; sourceTree = "<group>"; };
+		15995E44717C5B6DCE460855 /* EventLabel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventLabel.swift; sourceTree = "<group>"; };
 		15E2A72321C98A50E4CC814C /* CalendarModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarModel.swift; sourceTree = "<group>"; };
 		17A2A6DA789B0C6067EC316A /* CoachTool.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachTool.swift; sourceTree = "<group>"; };
 		183A64583C93327AD8D17477 /* TrainingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrainingView.swift; sourceTree = "<group>"; };
@@ -235,6 +238,7 @@
 		3C20B25A44E86013B1B6A23B /* WorkoutEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutEditor.swift; sourceTree = "<group>"; };
 		3DA57AA4C7C8C2A1127BAEC0 /* Language.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Language.swift; sourceTree = "<group>"; };
 		3DBEE7BC2A0AEB824E5D6901 /* VitalKind.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VitalKind.swift; sourceTree = "<group>"; };
+		3F2090FA3135E9F5BCC492E5 /* ChartRhythm.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChartRhythm.swift; sourceTree = "<group>"; };
 		407C89CB4320E3BFC7CE8C1E /* CoachView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachView.swift; sourceTree = "<group>"; };
 		41B40A9B62F6F4D3DDC8C4D5 /* ChatMarkdown.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatMarkdown.swift; sourceTree = "<group>"; };
 		4234FAF66C9AB4440BB94043 /* LICENSE */ = {isa = PBXFileReference; path = LICENSE; sourceTree = "<group>"; };
@@ -432,6 +436,7 @@
 			isa = PBXGroup;
 			children = (
 				63306380F4D387ECEB67319C /* CalendarModels.swift */,
+				15995E44717C5B6DCE460855 /* EventLabel.swift */,
 				B010076FE593BC4D04959F3D /* GoogleCalendarClient.swift */,
 			);
 			path = Calendar;
@@ -564,6 +569,7 @@
 		B3EB07057884CAC57860A383 /* Charts */ = {
 			isa = PBXGroup;
 			children = (
+				3F2090FA3135E9F5BCC492E5 /* ChartRhythm.swift */,
 				E5AF890CC9A98AA8775590C5 /* ChartSeries.swift */,
 				226F27168CC14CB7DAA23F59 /* ChartWindow.swift */,
 			);
@@ -910,6 +916,7 @@
 				A805AFFFF893FC635BD3160A /* CalendarModels.swift in Sources */,
 				434B5FEBB7EB488928ACA955 /* CalendarViews.swift in Sources */,
 				67155B44880D5BBCE99931FE /* ChartMetrics.swift in Sources */,
+				A568EF2B1CFC0E2F83A781CC /* ChartRhythm.swift in Sources */,
 				DD756058BC51CB3789E67094 /* ChartSeries.swift in Sources */,
 				FFC3BBD90F8DFF835349A4DA /* ChartViews.swift in Sources */,
 				A2185166764E5F7EB68F1669 /* ChartWindow.swift in Sources */,
@@ -946,6 +953,7 @@
 				AE60382A17D9D5498991A33D /* DietModels.swift in Sources */,
 				EAC93D35C7DB82B175E420B4 /* DietTools.swift in Sources */,
 				C96A545FE7F3C251E3FB415C /* DietView.swift in Sources */,
+				9F0A7D07281BE85798FF54F3 /* EventLabel.swift in Sources */,
 				0D3A48922D633886413778F5 /* ExerciseCatalog.swift in Sources */,
 				905F4914A8D8B72024E11C67 /* ExportExtras.swift in Sources */,
 				846EE563C7A14F9E34AD1741 /* ExportReadme.swift in Sources */,

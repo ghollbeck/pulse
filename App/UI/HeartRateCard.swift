@@ -1,15 +1,15 @@
 import SwiftUI
 
-/// Herzfrequenz des gewählten Tages: 12 oder 24 Stunden, von dort frei zoombar.
+/// Herzfrequenz des gewählten Tages: 12 Stunden oder die Woche, von dort frei zoombar.
 struct HeartRateCard: View {
     @Environment(AppModel.self) private var model
-    @AppStorage("heartRate.windowHours") private var windowHours = 24
+    @AppStorage("heartRate.windowHours") private var windowHours = 12
     @State private var viewport: ZoomViewport?
 
     var body: some View {
         SectionCard(model.loc("Herzfrequenz", "Heart rate")) {
             if let viewport {
-                ZoomLevelPicker(viewport: viewport, levels: [.halfDay, .day, .week, .month])
+                ZoomLevelPicker(viewport: viewport)
                 MetricChart(metric: .heartRate, viewport: viewport, height: 200)
             }
         }
@@ -18,14 +18,18 @@ struct HeartRateCard: View {
         .onChange(of: model.chartRevision) { place() }
         .onChange(of: viewport?.level) { _, level in
             if level == .halfDay { windowHours = 12 }
-            if level == .day { windowHours = 24 }
+            if level == .week { windowHours = 168 }
         }
     }
 
     private func place() {
-        let hours = windowHours == 12 ? 12 : 24
-        guard let day = IntradaySeries.window(dayKey: model.selectedDayKey, hours: hours) else { return }
-        let next = ChartWindow(start: day.start.timeIntervalSinceReferenceDate, span: day.duration)
+        // Frühere Versionen merkten sich hier 24 Stunden.
+        let isWeek = windowHours == 168
+        guard let day = IntradaySeries.window(dayKey: model.selectedDayKey, hours: 12),
+              let midnight = DayKey.date(from: DayKey.addDays(model.selectedDayKey, 1)) else { return }
+        let end = (isWeek ? midnight : day.end).timeIntervalSinceReferenceDate
+        let span = isWeek ? ChartLevel.week.span : day.duration
+        let next = ChartWindow(start: end - span, span: span)
         let bounds = ZoomViewport.bounds(from: model.availableKeys.first)
         if let viewport {
             viewport.setBounds(bounds)

@@ -64,63 +64,38 @@ struct ZoomChart: View {
         return key
     }
 
-    /// Tipp auf einen Termin öffnet ihn, auf einen Stapel zoomt hinein.
+    /// Tipp auf den Namen eines Termins öffnet ihn.
     private func tap(at point: CGPoint, size: CGSize) {
-        let window = viewport.window
-        let layout = ZoomEventLayout(events: events, window: window, width: size.width)
-        guard let hit = layout.hit(point) else {
-            viewport.selection = nil
-            return
-        }
-        if hit.events.count == 1, let event = hit.events.first {
-            onSelectEvent(event.id)
-        } else if let first = hit.events.map(\.x0).min(), let last = hit.events.map(\.x1).max() {
-            let span = max((last - first) * 1.6, ChartMath.day)
-            viewport.move(to: ChartWindow(start: (first + last) / 2 - span / 2, span: span))
-        }
+        let layout = ZoomEventLayout(events: events, window: viewport.window, width: size.width)
+        if let event = layout.hit(point) { onSelectEvent(event.id) } else { viewport.selection = nil }
     }
 }
 
 // MARK: - Termine anordnen
 
-/// Fasst dichte Termine zu einem Punkt zusammen, damit auch ein Jahr lesbar bleibt.
+/// Höchstens drei Termine mit Namen, der Rest bleibt weg.
 struct ZoomEventLayout {
-    struct Cluster {
-        var events: [ZoomEvent]
-        var x: CGFloat
-        var level: EventImpact.Level?
+    struct Label {
+        let event: ZoomEvent
+        let x: CGFloat
+        let rect: CGRect
     }
 
-    static let laneHeight: CGFloat = 18
-    let clusters: [Cluster]
+    static let laneHeight: CGFloat = 22
+    let labels: [Label]
 
+    /// `events` nach Gewicht absteigend sortiert.
     init(events: [ZoomEvent], window: ChartWindow, width: CGFloat) {
-        var result: [Cluster] = []
-        // Festes Raster in Diagrammzeit: beim Schieben springt nichts um.
-        let grid = max(window.span * Double(11 / max(width, 1)), 1)
-        let snapped = pow(2, (log2(grid)).rounded(.up))
-        var lastCell: Double?
-        for event in events where event.x >= window.start && event.x <= window.end {
-            let cell = floor(event.x / snapped)
-            let x = CGFloat((event.x - window.start) / window.span) * width
-            if cell == lastCell, let index = result.indices.last {
-                let count = CGFloat(result[index].events.count)
-                result[index].x = (result[index].x * count + x) / (count + 1)
-                result[index].events.append(event)
-                result[index].level = [result[index].level, event.level].compactMap { $0 }.max()
-            } else {
-                result.append(Cluster(events: [event], x: x, level: event.level))
-            }
-            lastCell = cell
+        let items = events.indices.map {
+            EventLabelLayout.Item(id: $0, x: events[$0].x, width: Double(events[$0].labelWidth), importance: events[$0].importance)
         }
-        clusters = result
+        labels = EventLabelLayout(items, window: window, width: Double(width)).placed.map {
+            Label(event: events[$0.id], x: $0.anchor, rect: CGRect(x: $0.left, y: 1, width: $0.width, height: Self.laneHeight - 4))
+        }
     }
 
-    func hit(_ point: CGPoint) -> Cluster? {
-        guard point.y < Self.laneHeight + 26,
-              let best = clusters.min(by: { abs($0.x - point.x) < abs($1.x - point.x) }),
-              abs(best.x - point.x) < 24 else { return nil }
-        return best
+    func hit(_ point: CGPoint) -> ZoomEvent? {
+        labels.first { $0.rect.insetBy(dx: -4, dy: -14).contains(point) }?.event
     }
 }
 
@@ -186,7 +161,8 @@ private struct ZoomPainter {
         clipped.clip(to: Path(CGRect(x: 0, y: 0, width: plot.width, height: plot.maxY + 0.5)))
         drawNormalRange(&clipped)
         drawSpans(&clipped)
-        drawEventBands(&clipped)
+        let labels = events.isEmpty ? [] : ZoomEventLayout(events: events, window: window, width: plot.width).labels
+        drawEventMarks(labels, &clipped)
 
         // Beim ersten Erscheinen zeichnet sich die Kurve von links ein.
         var unveiled = clipped
@@ -195,7 +171,7 @@ private struct ZoomPainter {
             unveiled.clip(to: Path(CGRect(x: 0, y: 0, width: plot.width * eased, height: size.height)))
         }
         for series in content.series { drawSeries(series, &unveiled) }
-        drawEvents(&clipped)
+        drawEventLabels(labels, &clipped)
         drawSelection(&clipped)
     }
 
@@ -439,80 +415,41 @@ private struct ZoomPainter {
 
     // MARK: Termine
 
-    /// 0 = nur Punkte, 1 = Titel und Dauer sichtbar.
-    private var eventDetail: Double {
-        1 - ChartMath.smoothstep(log(window.span), log(1.6 * ChartMath.day), log(3.2 * ChartMath.day))
-    }
-
-    private func drawEventBands(_ context: inout GraphicsContext) {
-        guard eventDetail > 0.02 else { return }
-        for event in events where event.x1 >= window.start && event.x0 <= window.end {
-            let left = x(event.x0)
-            let rect = CGRect(x: left, y: plot.minY, width: max(x(event.x1) - left, 2), height: plot.height)
-            context.fill(Path(rect), with: .linearGradient(
-                Gradient(colors: [event.color.opacity(0.2 * eventDetail), event.color.opacity(0.03 * eventDetail)]),
-                startPoint: CGPoint(x: 0, y: plot.minY),
-                endPoint: CGPoint(x: 0, y: plot.maxY)
-            ))
-        }
-    }
-
-    private func drawEvents(_ context: inout GraphicsContext) {
-        guard !events.isEmpty else { return }
-        let middle = ZoomEventLayout.laneHeight / 2
-        let layout = ZoomEventLayout(events: events, window: window, width: plot.width)
-        for (index, cluster) in layout.clusters.enumerated() {
-            guard let event = cluster.events.first else { continue }
-            let width = x(event.x1) - x(event.x0)
-            let pill = cluster.events.count == 1 ? eventDetail * ChartMath.smoothstep(Double(width), 8, 26) : 0
-            let color = ZoomEvent(id: "", title: "", x0: 0, x1: 0, level: cluster.level).color
-            let dot = 3 + min(CGFloat(cluster.events.count - 1), 4) * 0.55
-            // Der Punkt wächst zur Kapsel, die so breit ist wie der Termin.
-            let half = dot + (max(width / 2 - 1, dot) - dot) * CGFloat(pill)
-            // Am Rand ganz sichtbar statt halb abgeschnitten.
-            let center = pill > 0.05 ? cluster.x : min(max(cluster.x, dot + 1), plot.width - dot - 1)
-            let thick = dot + (8 - dot) * CGFloat(pill)
-            let rect = CGRect(x: center - half, y: middle - thick, width: half * 2, height: thick * 2)
-            context.fill(Path(roundedRect: rect, cornerRadius: thick), with: .color(color.opacity(1 - 0.78 * pill)))
-            if marksEvents, cluster.level == .high, pill < 0.5 {
-                context.stroke(Path(ellipseIn: rect.insetBy(dx: -2, dy: -2)), with: .color(color), lineWidth: 1)
+    /// Dauer der gezeigten Termine als zarte Fläche, aus der Ferne nur ein Strich.
+    private func drawEventMarks(_ labels: [ZoomEventLayout.Label], _ context: inout GraphicsContext) {
+        let detail = 1 - ChartMath.smoothstep(log(window.span), log(1.6 * ChartMath.day), log(3.2 * ChartMath.day))
+        for label in labels {
+            let event = label.event
+            if detail > 0.02 {
+                let left = x(event.x0)
+                let rect = CGRect(x: left, y: plot.minY, width: max(x(event.x1) - left, 2), height: plot.height)
+                context.fill(Path(rect), with: .linearGradient(
+                    Gradient(colors: [event.color.opacity(0.2 * detail), event.color.opacity(0.03 * detail)]),
+                    startPoint: CGPoint(x: 0, y: plot.minY),
+                    endPoint: CGPoint(x: 0, y: plot.maxY)
+                ))
             }
-            if eventDetail > 0.05, cluster.events.count == 1, half <= 26 {
-                // Zu schmal für den Titel in der Kapsel: daneben, bis zum nächsten Termin.
-                let next = index + 1 < layout.clusters.count ? layout.clusters[index + 1].x - dot : plot.width
-                let room = next - rect.maxX - 8
-                let font = Font.system(size: 10, weight: .medium)
-                let color = Theme.textSecondary.opacity(eventDetail)
-                if room > 24, let title = fitted(event.title, font: font, width: room, context) {
-                    context.draw(Text(title).font(font).foregroundColor(color), at: CGPoint(x: rect.maxX + 4, y: middle), anchor: .leading)
-                } else if let title = fitted(event.title, font: font, width: rect.width - 8, context) {
-                    context.draw(Text(title).font(font).foregroundColor(event.color.opacity(pill)), at: CGPoint(x: rect.midX, y: middle))
-                }
-            } else if pill > 0.3 {
-                var label = context
-                label.clip(to: Path(roundedRect: rect.insetBy(dx: 5, dy: 0), cornerRadius: 4))
-                let text = label.resolve(Text(event.title).font(.system(size: 10, weight: .semibold)).foregroundColor(color.opacity(pill)))
-                let ideal = text.measure(in: CGSize(width: 1000, height: 20))
-                let fits = ideal.width <= rect.width - 10
-                label.draw(text, at: CGPoint(x: fits ? rect.midX : rect.minX + 6, y: middle), anchor: fits ? .center : .leading)
+            if detail < 0.98 {
+                var line = Path()
+                line.move(to: CGPoint(x: label.x, y: label.rect.maxY))
+                line.addLine(to: CGPoint(x: label.x, y: plot.maxY))
+                context.stroke(line, with: .color(event.color.opacity(0.4 * (1 - detail))), style: StrokeStyle(lineWidth: 1, dash: [2, 3]))
             }
         }
     }
 
-    /// Kürzt mit Auslassungszeichen; nil, wenn kaum etwas übrig bliebe.
-    private func fitted(_ title: String, font: Font, width: CGFloat, _ context: GraphicsContext) -> String? {
-        func fits(_ text: String) -> Bool {
-            context.resolve(Text(text).font(font)).measure(in: CGSize(width: 1000, height: 30)).width <= width
+    private func drawEventLabels(_ labels: [ZoomEventLayout.Label], _ context: inout GraphicsContext) {
+        for label in labels {
+            let shape = Path(roundedRect: label.rect, cornerRadius: label.rect.height / 2)
+            context.fill(shape, with: .color(label.event.color.opacity(0.16)))
+            if marksEvents, label.event.level == .high {
+                context.stroke(shape, with: .color(label.event.color), lineWidth: 1)
+            }
+            context.draw(
+                Text(label.event.label).font(Font(ZoomEvent.labelFont)).foregroundColor(label.event.color),
+                at: CGPoint(x: label.rect.midX, y: label.rect.midY)
+            )
         }
-        let title = String(title.prefix(40))
-        if fits(title) { return title }
-        var low = 0
-        var high = title.count
-        while low < high {
-            let middle = (low + high + 1) / 2
-            if fits(title.prefix(middle) + "…") { low = middle } else { high = middle - 1 }
-        }
-        return low >= 3 ? title.prefix(low).trimmingCharacters(in: .whitespaces) + "…" : nil
     }
 
     // MARK: Ablesung
@@ -640,7 +577,8 @@ private struct ZoomReadout: View {
 
     private func caption(window: ChartWindow, selection: Double?, series: ZoomSeries?) -> String {
         guard let selection else {
-            return "\(model.loc("Ø", "Avg")) · \(ZoomDates.range(window))"
+            let isSum = series?.isSum(for: window.span) ?? false
+            return "\(isSum ? model.loc("Summe", "Total") : model.loc("Ø", "Avg")) · \(ZoomDates.range(window))"
         }
         let lod = series?.dominant(for: window.span)
         let point = lod?.nearest(to: selection, tolerance: max(window.span * 0.02, 600))
@@ -661,24 +599,24 @@ private struct ZoomReadout: View {
 
 // MARK: - Stufenauswahl
 
-/// 12 h bis 1 Jahr. Die Markierung wandert beim Zoomen von selbst mit.
+/// 12 Stunden oder eine Woche; weiter hinaus geht es mit zwei Fingern. Dann ist
+/// nichts markiert, und ein Tipp führt zurück.
 struct ZoomLevelPicker: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let viewport: ZoomViewport
-    var levels: [ChartLevel] = ChartLevel.allCases
+    var levels: [ChartLevel] = [.halfDay, .week]
+    /// Für Seiten mit mehreren Diagrammen; sonst bewegt sich `viewport`.
+    var onShow: ((ChartLevel) -> Void)?
     @Namespace private var namespace
 
     var body: some View {
-        let current = levels.min { a, b in
-            let span = log(viewport.settledWindow.span)
-            return abs(log(a.span) - span) < abs(log(b.span) - span)
-        }
+        let current = ChartLevel.active(levels, span: viewport.settledWindow.span)
         HStack(spacing: 2) {
             ForEach(levels) { level in
                 Button {
                     UISelectionFeedbackGenerator().selectionChanged()
-                    viewport.show(level)
+                    if let onShow { onShow(level) } else { viewport.show(level) }
                 } label: {
                     Text(title(level))
                         .font(.system(.footnote, design: .rounded).weight(.semibold))
@@ -710,7 +648,7 @@ struct ZoomLevelPicker: View {
         switch level {
         case .halfDay: return "12 h"
         case .day: return "24 h"
-        case .week: return model.loc("1 W", "1 W")
+        case .week: return model.loc("Woche", "Week")
         case .month: return model.loc("1 M", "1 M")
         case .quarter: return model.loc("3 M", "3 M")
         case .year: return model.loc("1 J", "1 Y")
@@ -726,5 +664,33 @@ struct ZoomLevelPicker: View {
         case .quarter: return model.loc("Drei Monate", "Three months")
         case .year: return model.loc("Ein Jahr", "One year")
         }
+    }
+}
+
+/// Für Kennzahlen mit einem Wert pro Tag: Dort sagen 12 Stunden nichts, also
+/// gilt die Woche, und nach dem Zoomen führt eine Taste dorthin zurück.
+struct DailyRangeBar: View {
+    @Environment(AppModel.self) private var model
+    let viewport: ZoomViewport
+
+    var body: some View {
+        let isWeek = ChartLevel.active([.week], span: viewport.settledWindow.span) != nil
+        HStack {
+            Text(isWeek
+                ? model.loc("Woche · für Monate mit zwei Fingern zusammenziehen", "Week · pinch in for months")
+                : ZoomDates.range(viewport.settledWindow))
+                .foregroundStyle(Theme.textSecondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+            Spacer(minLength: 8)
+            if !isWeek {
+                Button(model.loc("Zurück zur Woche", "Back to week")) { viewport.show(.week) }
+                    .buttonStyle(.plain)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(Theme.textPrimary)
+            }
+        }
+        .font(.caption)
+        .frame(minHeight: 28)
     }
 }

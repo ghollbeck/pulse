@@ -211,7 +211,7 @@ private enum FitnessPick: Hashable {
 struct TrainingView: View {
     @Environment(AppModel.self) private var model
     @State private var pick = FitnessPick.all
-    @State private var range = FitnessRange.quarter
+    @State private var viewport = ZoomViewport(days: 7, firstKey: nil, rhythm: .daily)
     @State private var measure: FitnessMeasure?
     @State private var sessions: [FitnessSession] = []
     @State private var editing: LoggedWorkout?
@@ -261,6 +261,7 @@ struct TrainingView: View {
 
     private func rebuild() {
         sessions = model.fitnessSessions()
+        viewport.setBounds(ZoomViewport.bounds(from: sessions.map(\.day).min()))
         // Der letzte Eintrag dieser Übung wurde gelöscht.
         if case .exercise(let key) = pick, !log.data.workouts.contains(where: { $0.exercises.contains { $0.key == key } }) { pick = .all }
     }
@@ -329,7 +330,7 @@ struct TrainingView: View {
                         ForEach(overview.hints, id: \.self) { TrainingHintRow(hint: $0) }
                     }
                 }
-                FitnessCurveCard(curves: FitnessCurves.curves(sessions, sport: nil, today: today), range: $range, measure: $measure)
+                FitnessCurveCard(curves: FitnessCurves.curves(sessions, sport: nil, today: today), viewport: viewport, measure: $measure)
                 times(list)
                 if !overview.goals.isEmpty { SectionCard(model.loc("Ziele", "Goals")) { goals(overview.goals) } }
                 if !overview.records.isEmpty { SectionCard(model.loc("Neue Bestwerte", "New records")) { records(overview.records) } }
@@ -342,7 +343,7 @@ struct TrainingView: View {
             if list.isEmpty {
                 empty(sport)
             } else {
-                FitnessCurveCard(curves: FitnessCurves.curves(sessions, sport: sport, today: today), range: $range, measure: $measure)
+                FitnessCurveCard(curves: FitnessCurves.curves(sessions, sport: sport, today: today), viewport: viewport, measure: $measure)
                 times(list)
                 if sport == .gym {
                     if !overview.strength.isEmpty { SectionCard(model.loc("Kraft", "Strength")) { progress(overview.strength, open) } }
@@ -354,7 +355,7 @@ struct TrainingView: View {
                 }
             }
         case .exercise(let key):
-            FitnessCurveCard(curves: FitnessCurves.curves(exercise: key, in: log.data.workouts), range: $range, measure: $measure)
+            FitnessCurveCard(curves: FitnessCurves.curves(exercise: key, in: log.data.workouts), viewport: viewport, measure: $measure)
             SectionCard(model.loc("Verlauf", "History")) { history(key) }
         }
     }
@@ -375,12 +376,13 @@ struct TrainingView: View {
     // MARK: Zeiten
 
     private func times(_ list: [FitnessSession]) -> some View {
-        let shown = list.filter { $0.day >= range.start ?? "" }
+        // Gewohnheiten zeigen sich erst über Wochen, unabhängig vom Zoom.
+        let recent = list.filter { $0.day >= DayKey.addDays(DayKey.today(), -91) }
         let rows = Array(list.reversed().prefix(showAll ? 400 : 6))
         return SectionCard(model.loc("Wann du trainiert hast", "When you trained")) {
             VStack(alignment: .leading, spacing: 12) {
-                if let rhythm = TrainingRhythm(shown) { Text(text(rhythm)).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textPrimary) }
-                if shown.filter({ $0.start != nil }).count > 1 { TrainingTimesChart(sessions: shown) }
+                if let rhythm = TrainingRhythm(recent) { Text(text(rhythm)).font(.subheadline.weight(.medium)).foregroundStyle(Theme.textPrimary) }
+                if list.contains(where: { $0.start != nil }) { TrainingTimesChart(sessions: list, viewport: viewport) }
                 VStack(spacing: 0) {
                     ForEach(rows) { session in
                         Button { open(session) } label: { FitnessSessionRow(session: session) }.buttonStyle(.plain)

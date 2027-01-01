@@ -60,7 +60,17 @@ final class ZoomViewport {
     /// neu gesetzt werden müssen.
     private(set) var settledWindow: ChartWindow
     /// Ablesezeitpunkt.
-    var selection: Double?
+    var selection: Double? {
+        didSet { if selection != oldValue { onSelect?(selection) } }
+    }
+
+    @ObservationIgnored let rhythm: ChartRhythm
+    /// Mitten der Nächte, für Kennzahlen, die nur nachts gemessen werden.
+    @ObservationIgnored var nights: [Double] = []
+    /// Meldet Bewegungen durch den Finger an verbundene Diagramme.
+    @ObservationIgnored fileprivate var onDrive: ((ChartWindow) -> Void)?
+    @ObservationIgnored fileprivate var onSelect: ((Double?) -> Void)?
+    @ObservationIgnored private var isDriving = false
 
     @ObservationIgnored private(set) var bounds: ClosedRange<Double>
     @ObservationIgnored let spans: ClosedRange<Double>
@@ -83,7 +93,8 @@ final class ZoomViewport {
 
     var level: ChartLevel { ChartLevel.nearest(to: settledWindow.span) }
 
-    init(span: Double, end: Double? = nil, bounds: ClosedRange<Double>, spans: ClosedRange<Double> = 2 * ChartMath.hour...800 * ChartMath.day) {
+    init(span: Double, end: Double? = nil, bounds: ClosedRange<Double>, spans: ClosedRange<Double> = 2 * ChartMath.hour...800 * ChartMath.day, rhythm: ChartRhythm = .intraday) {
+        self.rhythm = rhythm
         let start = ChartWindow(start: (end ?? bounds.upperBound) - span, span: span).clamped(to: bounds)
         window = start
         settledWindow = start
@@ -93,8 +104,8 @@ final class ZoomViewport {
     }
 
     /// Von `daysBack` Tagen vor heute bis heute um Mitternacht.
-    convenience init(days: Double, firstKey: String?) {
-        self.init(span: days * ChartMath.day, bounds: Self.bounds(from: firstKey))
+    convenience init(days: Double, firstKey: String?, rhythm: ChartRhythm = .intraday) {
+        self.init(span: days * ChartMath.day, bounds: Self.bounds(from: firstKey), rhythm: rhythm)
     }
 
     static func bounds(from firstKey: String?) -> ClosedRange<Double> {
@@ -126,18 +137,36 @@ final class ZoomViewport {
     // MARK: Ziele
 
     func show(_ level: ChartLevel) {
+        isDriving = false
+        move(to: rhythm.window(for: goal(level), nights: nights))
+    }
+
+    /// Fenster einer Stufe: um den abgelesenen Zeitpunkt, sonst am aktuellen Rand.
+    fileprivate func goal(_ level: ChartLevel) -> ChartWindow {
         let now = Date().timeIntervalSinceReferenceDate
         // Stunden enden jetzt, Tage und mehr um Mitternacht.
         let latest = level == .halfDay || level == .day ? now : bounds.upperBound
-        let next: ChartWindow
         if let selection, selection >= window.start, selection <= window.end {
-            next = ChartWindow(start: selection - level.span / 2, span: level.span)
+            return ChartWindow(start: selection - level.span / 2, span: level.span)
         } else if window.end >= now - window.span * 0.05 {
-            next = ChartWindow(start: latest - level.span, span: level.span)
+            return ChartWindow(start: latest - level.span, span: level.span)
         } else {
-            next = ChartWindow(start: window.start + (window.span - level.span) / 2, span: level.span)
+            return ChartWindow(start: window.start + (window.span - level.span) / 2, span: level.span)
         }
-        move(to: next)
+    }
+
+    /// Folgt einem verbundenen Diagramm, übersetzt in den eigenen Rhythmus.
+    fileprivate func follow(_ other: ChartWindow, animated: Bool) {
+        isDriving = false
+        let next = rhythm.window(for: other, nights: nights).clamped(to: bounds)
+        if animated || next.span != other.span && rhythm == .nightly {
+            if case .spring(_, let goal, _) = motion, goal == next { return }
+            if next != window { move(to: next) }
+        } else {
+            motion = .idle
+            window = next
+            wake()
+        }
     }
 
     func move(to next: ChartWindow) {
@@ -152,16 +181,25 @@ final class ZoomViewport {
         wake()
     }
 
-    /// Springt zum gewählten Tag. Bis zu anderthalb Tagen Breite zeigt es genau
-    /// diesen Tag, darüber bleibt der Zoom und der Tag liegt am rechten Rand.
+    /// Springt zum gewählten Tag: nah dran auf seine letzten 12 Stunden bzw.
+    /// seine Nacht, sonst bleibt der Zoom und der Tag liegt am rechten Rand.
     func follow(_ day: DateInterval) {
         selection = nil
         let end = day.end.timeIntervalSinceReferenceDate
-        let span = window.span < 1.5 * ChartMath.day ? day.duration : window.span
-        move(to: ChartWindow(start: end - span, span: span))
+        guard window.span < 1.5 * ChartMath.day else {
+            move(to: ChartWindow(start: end - window.span, span: window.span))
+            return
+        }
+        let span = ChartLevel.halfDay.span
+        // Die Nacht eines Tages liegt an seinem Anfang, der Rest endet spätestens jetzt.
+        let start = rhythm == .nightly
+            ? day.start.timeIntervalSinceReferenceDate - span / 4
+            : min(end, Date().timeIntervalSinceReferenceDate) - span
+        move(to: rhythm.window(for: ChartWindow(start: start, span: span), nights: nights))
     }
 
     func zoom(by factor: Double, anchor: Double = 0.5) {
+        isDriving = true
         move(to: window.zoomed(by: factor, anchor: anchor, spans: spans))
     }
 
@@ -169,6 +207,7 @@ final class ZoomViewport {
 
     func beginGesture() {
         motion = .finger
+        isDriving = true
         haptics.prepare()
     }
 
@@ -176,6 +215,7 @@ final class ZoomViewport {
         var next = window
         next.start += seconds * (isOutside(next) ? 0.35 : 1)
         window = next
+        onDrive?(next)
         wake()
     }
 
@@ -183,6 +223,7 @@ final class ZoomViewport {
         var next = window.zoomed(by: factor, anchor: anchor, spans: spans)
         next.start += shift * (isOutside(next) ? 0.35 : 1)
         window = next
+        onDrive?(next)
         wake()
     }
 
@@ -216,6 +257,7 @@ final class ZoomViewport {
         lastFrame = link.timestamp
 
         var moving = false
+        let before = window
         switch motion {
         case .idle, .finger:
             break
@@ -242,6 +284,8 @@ final class ZoomViewport {
             }
             moving = true
         }
+
+        if isDriving, window != before { onDrive?(window) }
 
         for (key, entry) in scales {
             guard let scale = entry.scale else {
@@ -277,6 +321,74 @@ final class ZoomViewport {
                 return
             }
             MainActor.assumeIsolated { owner.tick(link) }
+        }
+    }
+}
+
+/// Mehrere Diagramme auf einer Seite: Eine Auswahl und ein Finger bewegen alle,
+/// aber jede Kennzahl bleibt dort, wo sie etwas zu zeigen hat.
+@MainActor
+final class ZoomGroup {
+    let intraday: ZoomViewport
+    let nightly: ZoomViewport
+    let daily: ZoomViewport
+    private var isMirroring = false
+
+    private var all: [ZoomViewport] { [intraday, nightly, daily] }
+
+    init(model: AppModel) {
+        func make(_ rhythm: ChartRhythm) -> ZoomViewport {
+            let viewport = ZoomViewport(days: 7, firstKey: model.availableKeys.first, rhythm: rhythm)
+            viewport.nights = model.nightCenters
+            return viewport
+        }
+        intraday = make(.intraday)
+        nightly = make(.nightly)
+        daily = make(.daily)
+        for viewport in all {
+            viewport.onDrive = { [weak self, weak viewport] window in
+                self?.all.forEach { if $0 !== viewport { $0.follow(window, animated: false) } }
+            }
+            viewport.onSelect = { [weak self, weak viewport] time in self?.mirror(time, from: viewport) }
+        }
+    }
+
+    func viewport(for metric: ChartMetric) -> ZoomViewport {
+        switch metric.rhythm {
+        case .intraday: return intraday
+        case .nightly: return nightly
+        case .daily: return daily
+        }
+    }
+
+    func show(_ level: ChartLevel) {
+        let goal = intraday.goal(level).clamped(to: intraday.bounds)
+        all.forEach { $0.follow(goal, animated: true) }
+    }
+
+    func update(model: AppModel) {
+        let bounds = ZoomViewport.bounds(from: model.availableKeys.first)
+        for viewport in all {
+            viewport.nights = model.nightCenters
+            viewport.setBounds(bounds)
+        }
+    }
+
+    private func mirror(_ time: Double?, from source: ZoomViewport?) {
+        guard !isMirroring else { return }
+        isMirroring = true
+        defer { isMirroring = false }
+        for viewport in all where viewport !== source {
+            viewport.selection = time.flatMap { $0 >= viewport.window.start && $0 <= viewport.window.end ? $0 : nil }
+        }
+    }
+}
+
+extension AppModel {
+    /// Mitten aller Hauptnächte, chronologisch.
+    var nightCenters: [Double] {
+        store.sortedKeys.compactMap { key in
+            store.days[key]?.mainSleep.map { ($0.start.timeIntervalSinceReferenceDate + $0.end.timeIntervalSinceReferenceDate) / 2 }
         }
     }
 }

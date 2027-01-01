@@ -212,6 +212,6 @@ struct StrainDetailView: View {
     }
 
     private var trendCard: some View {
-        MetricChartCard(title: model.loc("Strain-Verlauf", "Strain over time"), metric: .strain, days: 14, endingAt: model.selectedDayKey)
+        MetricChartCard(title: model.loc("Strain-Verlauf", "Strain over time"), metric: .strain, endingAt: model.selectedDayKey)
     }
 }

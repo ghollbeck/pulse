@@ -26,10 +26,10 @@ struct TrendsTab: View {
     }
 }
 
-/// Alle Diagramme teilen sich ein Zeitfenster: Zoomt man eines, zoomen alle.
+/// Alle Diagramme bewegen sich gemeinsam: Zoomt man eines, zoomen alle.
 struct TrendsView: View {
     @Environment(AppModel.self) private var model
-    @State private var viewport: ZoomViewport?
+    @State private var group: ZoomGroup?
 
     private static let metrics: [ChartMetric] = [
         .recoveryStrain, .heartRate, .stress, .bodyBattery, .hrv, .sleep, .restingHR, .steps, .respiration, .spo2,
@@ -39,9 +39,9 @@ struct TrendsView: View {
         Group {
             ZStack {
                 Theme.bg.ignoresSafeArea()
-                if model.hasData, let viewport {
+                if model.hasData, let group {
                     VStack(spacing: 0) {
-                        ZoomLevelPicker(viewport: viewport)
+                        ZoomLevelPicker(viewport: group.intraday, onShow: group.show)
                             .padding(.horizontal, 16)
                             .padding(.vertical, 8)
                         ScrollView {
@@ -50,15 +50,15 @@ struct TrendsView: View {
                                     let content = ChartContentCache.shared.content(metric, model: model)
                                     if !content.isEmpty {
                                         SectionCard(metric.title(model.language)) {
-                                            MetricChart(metric: metric, viewport: viewport)
+                                            MetricChart(metric: metric, viewport: group.viewport(for: metric))
                                         }
                                     }
                                 }
                                 EventImpactCard()
                                 journalInsightsCard
                                 Text(model.loc(
-                                    "Zwei Finger zoomen, ein Finger schiebt, Halten liest ab. Punkte über den Diagrammen sind Termine: antippen für Details.",
-                                    "Pinch to zoom, drag to move, hold to read values. Dots above the charts are events: tap one for details."
+                                    "12 h zeigt die letzten Stunden, bei Schlaf und HRV die Nacht. Was nur einen Wert pro Tag hat, bleibt bei der Woche. Zwei Finger zoomen bis auf Monate, Halten liest ab. Termine antippen für Details.",
+                                    "12 h shows the last hours, and the night for sleep and HRV. Anything with one value per day stays on the week. Pinch to zoom out to months, hold to read values. Tap an event for details."
                                 ))
                                 .font(.caption2)
                                 .foregroundStyle(Theme.textSecondary)
@@ -83,8 +83,7 @@ struct TrendsView: View {
     }
 
     private func prepare() {
-        let bounds = ZoomViewport.bounds(from: model.availableKeys.first)
-        if let viewport { viewport.setBounds(bounds) } else { viewport = ZoomViewport(span: 30 * ChartMath.day, bounds: bounds) }
+        if let group { group.update(model: model) } else { group = ZoomGroup(model: model) }
     }
 
     private var journalInsightsCard: some View {
