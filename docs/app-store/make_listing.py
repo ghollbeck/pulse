@@ -23,7 +23,7 @@ TODAY
 
 VITALS AND TRENDS
 • Stress, Energy Reserve, Training Readiness, HRV Status and VO2 max, each with an explanation
-• Charts you can zoom from 12 hours to a year
+• Charts for the last 12 hours or the whole week; pinch to see months
 • Pulse Age, an estimate from your fitness, sleep and heart rate
 
 YOUR DAY ON A MAP
@@ -63,7 +63,7 @@ HEUTE
 
 VITALWERTE UND TRENDS
 • Stress, Energiereserve, Trainingsbereitschaft, HFV-Status und VO2max, jeweils mit Erklärung
-• Diagramme, die du von 12 Stunden bis zu einem Jahr zoomst
+• Diagramme für die letzten 12 Stunden oder die ganze Woche; mit zwei Fingern siehst du Monate
 • Pulse Alter, eine Schätzung aus Fitness, Schlaf und Puls
 
 DEIN TAG AUF DER KARTE
