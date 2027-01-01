@@ -87,7 +87,7 @@ Pulse ist kein Medizinprodukt. Die Werte sind Sch√§tzungen und ersetzen keinen √
     },
     "reviewNotes": """No account is needed to review Pulse. On the first screen tap "Let's go", then "Start with demo data first". This loads 120 days of generated sample data, and every tab works with it: Today, Map, Fitness, Diet, Trends. The app is in English or German; switch on the first screen or in Settings (gear on Today).
 
-Own data: Google is still reviewing the app, so its sign-in shows an "unverified app" warning for now; please use the demo data for the review. "Connect Google Health" reads data from the user's Google Health (Fitbit) account through Google's official Google Health API, read-only, after an in-app notice. There is no Pulse server and no Pulse account.
+Own data: Google's verification of the app is still pending, so its sign-in shows an "unverified app" warning for now. Please use the demo mode for the review; the taps are above. "Connect Google Health" reads data from the user's Google Health (Fitbit) account through Google's official Google Health API, read-only, after an in-app notice. There is no Pulse server and no Pulse account.
 
 Background location: only if the user turns on "Record routes" (Settings, Map). It records the user's route through the day to draw it on the Map tab, coloured by heart rate. iOS shows its location indicator, and recording can be switched off and deleted at any time. Demo mode shows sample routes without location access.
 

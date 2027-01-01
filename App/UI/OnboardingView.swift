@@ -299,6 +299,11 @@ struct ConnectSheet: View {
                         if !model.clientID.isEmpty && !model.oauthConfig.isValid {
                             Text(model.loc("Die Client-ID muss auf .apps.googleusercontent.com enden.", "The client ID must end in .apps.googleusercontent.com."))
                                 .foregroundStyle(Theme.red)
+                        } else if !AppModel.bundledClientID.isEmpty {
+                            Text(model.loc(
+                                "Google hat Pulse noch nicht geprüft und zeigt deshalb eventuell die Warnung „App nicht überprüft“. Du kannst trotzdem fortfahren oder unten deine eigene Client-ID verwenden.",
+                                "Google has not verified Pulse yet, so it may show an “unverified app” warning. You can continue anyway, or use your own client ID below."
+                            ))
                         }
                     }
 

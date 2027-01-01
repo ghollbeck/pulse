@@ -23,6 +23,7 @@ All notable changes to this project are documented here. The format is based on
   German messages when the app runs in English.
 - **No AI training on health data**: before real data goes to the coach or a voice conversation, you
   confirm that OpenAI or Google may not use it to train models. Everyone is asked once more.
+- **The Google sign-in explains the “unverified app” warning** and that you can use your own client ID.
 - **Loading demo data asks first** when Pulse already holds your own health data.
 - **Your age comes from Google Health** until you set it yourself. Settings show where it comes from, and
   one tap switches back to Google's. Name, sex and birthday are no longer
