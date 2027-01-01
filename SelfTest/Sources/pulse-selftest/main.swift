@@ -1164,6 +1164,7 @@ try? FileManager.default.removeItem(at: tempDir)
 runHistoryTests()
 runChartTests()
 runCalendarTests()
+runEventLabelTests()
 
 // MARK: Vitalwerte
 

@@ -112,10 +112,10 @@ struct RecoveryDetailView: View {
     }
 
     private var hrvCard: some View {
-        MetricChartCard(title: "HRV", metric: .hrv, days: 30, endingAt: model.selectedDayKey, note: model.loc("Band = persönliche Baseline ± 1 SD. Höher als das Band ist gut, darunter deutet auf Belastung hin.", "Band = personal baseline ± 1 SD. Above the band is good, below suggests strain."))
+        MetricChartCard(title: "HRV", metric: .hrv, endingAt: model.selectedDayKey, note: model.loc("Band = persönliche Baseline ± 1 SD. Höher als das Band ist gut, darunter deutet auf Belastung hin.", "Band = personal baseline ± 1 SD. Above the band is good, below suggests strain."))
     }
 
     private var rhrCard: some View {
-        MetricChartCard(title: model.loc("Ruhepuls", "Resting HR"), metric: .restingHR, days: 30, endingAt: model.selectedDayKey, note: model.loc("Ein erhöhter Ruhepuls gegenüber der Baseline ist ein frühes Zeichen für Stress, Krankheit oder unvollständige Erholung.", "A resting heart rate above your baseline is an early sign of stress, illness or incomplete recovery."))
+        MetricChartCard(title: model.loc("Ruhepuls", "Resting HR"), metric: .restingHR, endingAt: model.selectedDayKey, note: model.loc("Ein erhöhter Ruhepuls gegenüber der Baseline ist ein frühes Zeichen für Stress, Krankheit oder unvollständige Erholung.", "A resting heart rate above your baseline is an early sign of stress, illness or incomplete recovery."))
     }
 }

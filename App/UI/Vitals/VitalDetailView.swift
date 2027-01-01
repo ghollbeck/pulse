@@ -226,15 +226,7 @@ struct VitalsCurve: View {
                 if interactive {
                     VitalsZoomCurve(kind: kind, window: window)
                 } else {
-                VitalsIntradayChart(
-                    points: kind == .stress ? day.stressPoints : day.batteryPoints,
-                    window: window,
-                    color: kind.color,
-                    style: kind == .stress ? .bars { StressBand($0).color } : .area,
-                    spans: day.spans(.asleep, color: Theme.sleepPurple) + day.spans(.active, color: Theme.textPrimary),
-                    height: height,
-                    interactive: false
-                )
+                    halfDay
                 }
                 HStack(spacing: 14) {
                     legend(Theme.sleepPurple.opacity(0.35), model.loc("Schlaf", "Sleep"))
@@ -244,6 +236,27 @@ struct VitalsCurve: View {
                 .foregroundStyle(Theme.textSecondary)
                 .accessibilityHidden(true)
             }
+        }
+    }
+
+    /// Die letzten 12 Stunden des Tages; morgens gehört der Vorabend dazu.
+    @ViewBuilder
+    private var halfDay: some View {
+        if let window = IntradaySeries.window(dayKey: day.dateKey, hours: 12) {
+            let days = [model.vitals[DayKey.addDays(day.dateKey, -1)], day].compactMap { $0 }
+            let points = days.flatMap { kind == .stress ? $0.stressPoints : $0.batteryPoints }
+            let spans = days.flatMap { $0.spans(.asleep, color: Theme.sleepPurple) + $0.spans(.active, color: Theme.textPrimary) }
+            VitalsIntradayChart(
+                points: IntradaySeries.points(points.filter { window.contains($0.t) }.map { (t: $0.t, value: $0.value) }, maxGap: 900),
+                window: window,
+                color: kind.color,
+                style: kind == .stress ? .bars { StressBand($0).color } : .area,
+                spans: spans.filter { $0.end > window.start && $0.start < window.end }.map {
+                    VitalsSpan(start: max($0.start, window.start), end: min($0.end, window.end), color: $0.color)
+                },
+                height: height,
+                interactive: false
+            )
         }
     }
 
@@ -305,14 +318,14 @@ private struct VitalsZoomCurve: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             if let viewport {
-                ZoomLevelPicker(viewport: viewport, levels: [.halfDay, .day, .week, .month])
+                ZoomLevelPicker(viewport: viewport)
                 MetricChart(metric: kind == .stress ? .stress : .bodyBattery, viewport: viewport)
             }
         }
         .onAppear {
             guard viewport == nil else { return }
             viewport = ZoomViewport(
-                span: window.duration, end: window.end.timeIntervalSinceReferenceDate,
+                span: ChartLevel.halfDay.span, end: min(window.end, Date()).timeIntervalSinceReferenceDate,
                 bounds: ZoomViewport.bounds(from: model.availableKeys.first)
             )
         }

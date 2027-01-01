@@ -122,15 +122,27 @@ final class CalendarModel {
     }
 
     private func rebuildChartEvents() {
-        chartEvents = showsOnCharts
-            ? visibleEvents.filter { !$0.isAllDay }.map {
-                ZoomEvent(
-                    id: $0.id, title: $0.title,
-                    x0: $0.start.timeIntervalSinceReferenceDate, x1: $0.end.timeIntervalSinceReferenceDate,
-                    level: impacts[$0.id]?.level
-                )
-            }
-            : []
+        guard showsOnCharts else {
+            chartEvents = []
+            return
+        }
+        let timed = visibleEvents.filter { !$0.isAllDay }
+        let repeats = Dictionary(timed.map { (EventLabel.plain($0.title), 1) }, uniquingKeysWith: +)
+        chartEvents = timed.compactMap { event -> ZoomEvent? in
+            let level = impacts[event.id]?.level
+            guard let label = EventLabel(
+                title: event.title, level: level,
+                repeats: repeats[EventLabel.plain(event.title)] ?? 1, language: PulseLanguage.current
+            ) else { return nil }
+            return ZoomEvent(
+                id: event.id, title: event.title,
+                label: label.text, labelWidth: ZoomEvent.width(label.text), importance: label.importance,
+                x0: event.start.timeIntervalSinceReferenceDate, x1: event.end.timeIntervalSinceReferenceDate,
+                level: level
+            )
+        }
+        // Wichtiges zuerst, bei Gleichstand das Neuere.
+        .sorted { ($0.importance, $0.x0, $0.id) > ($1.importance, $1.x0, $1.id) }
     }
 
     // MARK: Verbinden

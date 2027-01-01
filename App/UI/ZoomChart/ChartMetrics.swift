@@ -6,6 +6,14 @@ enum ChartMetric: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
+    var rhythm: ChartRhythm {
+        switch self {
+        case .heartRate, .stress, .bodyBattery: return .intraday
+        case .sleep, .hrv: return .nightly
+        default: return .daily
+        }
+    }
+
     func title(_ lang: PulseLanguage) -> String {
         let de = lang == .de
         switch self {
@@ -325,7 +333,6 @@ struct MetricChartCard: View {
     @Environment(AppModel.self) private var model
     let title: String
     let metric: ChartMetric
-    var days: Double = 14
     var endingAt: String?
     var note: String?
     @State private var viewport: ZoomViewport?
@@ -333,7 +340,7 @@ struct MetricChartCard: View {
     var body: some View {
         SectionCard(title) {
             if let viewport {
-                ZoomLevelPicker(viewport: viewport)
+                if metric.rhythm == .daily { DailyRangeBar(viewport: viewport) } else { ZoomLevelPicker(viewport: viewport) }
                 MetricChart(metric: metric, viewport: viewport)
             }
             if let note {
@@ -346,7 +353,9 @@ struct MetricChartCard: View {
             guard viewport == nil else { return }
             let bounds = ZoomViewport.bounds(from: model.availableKeys.first)
             let end = endingAt.flatMap { DayKey.date(from: DayKey.addDays($0, 1)) }?.timeIntervalSinceReferenceDate
-            viewport = ZoomViewport(span: days * ChartMath.day, end: end, bounds: bounds)
+            let next = ZoomViewport(span: ChartLevel.week.span, end: end, bounds: bounds, rhythm: metric.rhythm)
+            next.nights = model.nightCenters
+            viewport = next
         }
         .onChange(of: endingAt) { _, key in
             guard let start = key.flatMap(DayKey.date(from:)),
@@ -367,14 +376,13 @@ struct TrendZoomChart: View {
     var minimumRange: Double = 10
     var colorForValue: ((Double) -> Color)?
     var format: (Double) -> String = { "\(Int($0.rounded()))" }
-    var days: Double = 30
     var height: CGFloat = 170
     @State private var viewport: ZoomViewport?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             if let viewport {
-                ZoomLevelPicker(viewport: viewport, levels: [.week, .month, .quarter, .year])
+                DailyRangeBar(viewport: viewport)
                 ZoomChart(
                     content: ZoomChartContent(
                         series: [ZoomSeries(
@@ -395,7 +403,7 @@ struct TrendZoomChart: View {
             }
         }
         .onAppear {
-            if viewport == nil { viewport = ZoomViewport(days: days, firstKey: points.first?.key) }
+            if viewport == nil { viewport = ZoomViewport(days: 7, firstKey: points.first?.key, rhythm: .daily) }
         }
     }
 }

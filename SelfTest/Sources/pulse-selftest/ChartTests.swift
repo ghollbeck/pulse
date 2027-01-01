@@ -169,3 +169,35 @@ final class CalendarStub: URLProtocol {
         client?.urlProtocolDidFinishLoading(self)
     }
 }
+
+func runEventLabelTests() {
+    section("Kalender: Namen statt Punkte")
+    check(EventKind.detect("Investor Pitch") == .presentation && EventKind.detect("Abschlusspräsentation BSc") == .presentation, "Präsentation erkannt")
+    check(EventKind.detect("Job Interview") == .interview && EventKind.detect("Vorstellungsgespräch ETH") == .interview, "Interview erkannt")
+    check(EventKind.detect("Stalker film night") == nil && EventKind.detect("Gym training") == nil, "Kurze Wörter nur allein")
+    check(EventLabel(title: "  ", level: .high, repeats: 1, language: .en) == nil, "Ohne Titel kein Name")
+    let long = EventLabel(title: "Quarterly planning with everyone", level: nil, repeats: 1, language: .en)
+    check(long?.text == "Quarterly…", "Lange Titel enden am Wort (\(long?.text ?? "-"))")
+    let standup = EventLabel(title: "Team Standup", level: .calm, repeats: 50, language: .en)!
+    let pitch = EventLabel(title: "Investor Pitch", level: .high, repeats: 17, language: .de)!
+    check(standup.importance < 1 && pitch.importance >= EventLabel.notable && pitch.text == "Präsentation", "Routine zählt wenig, Auftritte viel")
+
+    let day = ChartMath.day
+    let items = (0..<40).map { EventLabelLayout.Item(id: $0, x: Double($0) * day / 5, width: 70, importance: 40 - $0) }
+    let week = EventLabelLayout(items, window: ChartWindow(start: 0, span: 7 * day), width: 300)
+    check(week.placed.count == 3, "Höchstens drei Namen je Woche")
+    let sorted = week.placed.sorted { $0.left < $1.left }
+    check(zip(sorted, sorted.dropFirst()).allSatisfy { $0.left + $0.width <= $1.left } && sorted.allSatisfy { $0.left >= 0 && $0.left + $0.width <= 300 }, "Namen überlappen nicht und bleiben im Bild")
+    check(EventLabelLayout(items.suffix(20).map { $0 }, window: ChartWindow(start: 0, span: 30 * day), width: 300).placed.allSatisfy { items[$0.id].importance >= EventLabel.notable }, "Im Monat nur Wichtiges")
+
+    section("Diagramme: 12 Stunden oder Woche")
+    let half = ChartWindow(start: 10 * day, span: day / 2)
+    check(ChartRhythm.intraday.window(for: half) == half, "Laufende Werte zeigen die Stunden")
+    let daily = ChartRhythm.daily.window(for: half)
+    check(daily.span == 7 * day && abs(daily.start + daily.span / 2 - 10.25 * day) < 1, "Tageswerte bleiben bei der Woche")
+    let night = ChartRhythm.nightly.window(for: half, nights: [9.1 * day, 10.1 * day, 11.1 * day])
+    check(night.span == day / 2 && abs(night.start + day / 4 - 10.1 * day) < 1, "Schlaf zeigt die nächste Nacht")
+    check(ChartRhythm.nightly.window(for: half, nights: [2 * day]) == half, "Ohne Nacht in der Nähe bleibt das Fenster")
+    let month = ChartWindow(start: 0, span: 30 * day)
+    check(ChartRhythm.daily.window(for: month) == month && ChartLevel.active([.halfDay, .week], span: month.span) == nil, "Weiter draußen ist nichts markiert")
+}

@@ -1,4 +1,3 @@
-import Charts
 import SwiftUI
 
 extension Nutrient {
@@ -228,58 +227,94 @@ enum DietText {
     }
 }
 
-/// Balken je Tag mit Ziellinie. Tage ohne Eintrag bleiben leer.
+/// Woche: Balken je Tag mit Ziellinie, Tage ohne Eintrag bleiben leer.
+/// 12 Stunden: was man wann gegessen hat.
 private struct DietHistoryCard: View {
     @Environment(AppModel.self) private var model
     @State private var nutrient = Nutrient.calories
-    @State private var span = 30
+    @State private var viewport: ZoomViewport?
 
     var body: some View {
-        let today = DayKey.today()
-        let start = DayKey.addDays(today, 1 - span)
-        let days = DietLog.shared.data.totals(from: start, to: today)
-        let goal = model.dietTargets[nutrient]
-        // Heute ist noch nicht vorbei und würde den Schnitt drücken.
-        let average = DietLog.shared.data.average(from: start, to: DayKey.addDays(today, -1))
         SectionCard(model.loc("Verlauf", "History")) {
             VStack(alignment: .leading, spacing: 14) {
                 Picker(model.loc("Wert", "Value"), selection: $nutrient) {
                     ForEach(Nutrient.allCases) { Text($0.label(model.language)).tag($0) }
                 }
                 .pickerStyle(.segmented)
-                HStack(alignment: .top) {
-                    StatCell(label: model.loc("Schnitt am Tag", "Daily average"), value: average.map { nutrient.text($0[nutrient], model.language) } ?? "–")
-                    StatCell(label: nutrient.isLimit ? model.loc("Obergrenze", "Limit") : model.loc("Ziel", "Goal"), value: nutrient.text(goal, model.language))
+                if let viewport {
+                    ZoomLevelPicker(viewport: viewport)
+                    ZoomChart(content: content, viewport: viewport, height: 170, accessibilityName: nutrient.label(model.language))
+                        .id(nutrient)
                 }
-                Chart {
-                    ForEach(days, id: \.day) { item in
-                        BarMark(x: .value("d", DayKey.date(from: item.day) ?? Date(), unit: .day), y: .value("v", item.total[nutrient]))
-                            .cornerRadius(2)
-                            .foregroundStyle(nutrient.isLimit && item.total[nutrient] > goal ? Theme.red : nutrient.color)
-                            .accessibilityLabel(Fmt.dayShort(item.day))
-                            .accessibilityValue(nutrient.text(item.total[nutrient], model.language))
-                    }
-                    RuleMark(y: .value("g", goal)).lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4])).foregroundStyle(Theme.textSecondary)
-                }
-                .chartXScale(domain: (DayKey.date(from: start) ?? Date())...(DayKey.date(from: DayKey.addDays(today, 1)) ?? Date()))
-                .chartXAxis {
-                    AxisMarks(values: .automatic(desiredCount: 4)) { _ in
-                        AxisValueLabel(format: .dateTime.day().month(.abbreviated).locale(Locale(identifier: model.language.localeIdentifier)))
-                    }
-                }
-                .chartYAxis {
-                    AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { value in
-                        AxisGridLine().foregroundStyle(Theme.stroke)
-                        AxisValueLabel { if let number = value.as(Double.self) { Text(TrainingFormat.number(number, model.language, 0)) } }
-                    }
-                }
-                .frame(height: 170)
-                Picker(model.loc("Zeitraum", "Range"), selection: $span) {
-                    ForEach([7, 30, 90], id: \.self) { Text(model.loc("\($0) Tage", "\($0) days")).tag($0) }
-                }
-                .pickerStyle(.segmented)
+                Text((nutrient.isLimit ? model.loc("Gestrichelt: Obergrenze ", "Dashed: daily limit ") : model.loc("Gestrichelt: Tagesziel ", "Dashed: daily goal "))
+                    + nutrient.text(model.dietTargets[nutrient], model.language))
+                    .font(.caption)
+                    .foregroundStyle(Theme.textSecondary)
             }
         }
+        .onAppear {
+            let bounds = ZoomViewport.bounds(from: DietLog.shared.data.entries.map(\.day).min())
+            if let viewport { viewport.setBounds(bounds) } else { viewport = ZoomViewport(span: ChartLevel.week.span, bounds: bounds) }
+        }
+    }
+
+    private static let mealLimit = 1.6 * ChartMath.day
+
+    private var content: ZoomChartContent {
+        let data = DietLog.shared.data
+        let today = DayKey.today()
+        let nutrient = nutrient
+        let language = model.language
+        let goal = model.dietTargets[nutrient]
+        let days = data.totals(from: "", to: today).map { (key: $0.day, value: $0.total[nutrient]) }
+
+        // Gleichzeitig Eingetragenes ist eine Mahlzeit.
+        var byTime: [Double: Double] = [:]
+        for entry in data.entries {
+            guard let time = entry.eatenAt?.timeIntervalSinceReferenceDate else { continue }
+            byTime[time, default: 0] += entry.nutrients[nutrient]
+        }
+        let meals: [ChartPoint] = byTime.keys.sorted().map { time in
+            let amount = byTime[time] ?? 0
+            return ChartPoint(x0: time - 1200, x1: time + 1200, lo: amount, mean: amount, hi: amount)
+        }
+        let mealLOD = ChartLOD(unit: .sample, maxSpan: Self.mealLimit, points: meals)
+        let noGoal = ChartLOD(unit: .sample, maxSpan: Self.mealLimit, points: [])
+        var bars = ZoomSeries(
+            id: nutrient.rawValue, name: nutrient.label(language), color: nutrient.color, style: .bars,
+            lods: [mealLOD] + ChartBuilder.calendarLODs(days),
+            colorForValue: { nutrient.isLimit && $0 > goal ? Theme.red : nutrient.color },
+            format: { nutrient.text($0, language) }
+        )
+        bars.summed = [.sample]
+        // Heute ist noch nicht vorbei und würde den Schnitt drücken.
+        bars.openFrom = DayKey.date(from: today)?.timeIntervalSinceReferenceDate
+
+        let first = min(days.first?.key ?? today, DayKey.addDays(today, -14))
+        let goals = DayKey.keys(from: first, to: today).map { (key: $0, value: goal) }
+        let line = ZoomSeries(
+            id: "goal", name: model.loc("Ziel", "Goal"), color: Theme.textSecondary, style: .dashed,
+            lods: [noGoal] + ChartBuilder.calendarLODs(goals),
+            lineWidth: 1,
+            format: { nutrient.text($0, language) }, showsInReadout: false
+        )
+        return ZoomChartContent(
+            series: [bars, line],
+            domain: .fitted(minimum: max(goal * 0.2, 1), floor: 0),
+            axisFormat: { TrainingFormat.number($0, language, 0) }
+        )
+    }
+}
+
+private extension FoodEntry {
+    /// Ohne Uhrzeit zählt, wann es eingetragen wurde, sofern am selben Tag.
+    var eatenAt: Date? {
+        if let time {
+            let parts = time.split(separator: ":").compactMap { Int($0) }
+            guard parts.count == 2, let midnight = DayKey.date(from: day) else { return nil }
+            return Calendar.current.date(bySettingHour: parts[0], minute: parts[1], second: 0, of: midnight)
+        }
+        return DayKey.string(from: loggedAt) == day ? loggedAt : nil
     }
 }
 

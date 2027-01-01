@@ -2,7 +2,7 @@ import SwiftUI
 
 struct HealthMonitorView: View {
     @Environment(AppModel.self) private var model
-    @State private var viewport: ZoomViewport?
+    @State private var group: ZoomGroup?
 
     var body: some View {
         Group {
@@ -16,7 +16,7 @@ struct HealthMonitorView: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
 
                         if model.hasData {
-                            if let viewport { ZoomLevelPicker(viewport: viewport) }
+                            if let group { ZoomLevelPicker(viewport: group.intraday, onShow: group.show) }
                             ForEach(model.healthStatuses, id: \.kind) { status in
                                 metricCard(status)
                             }
@@ -29,7 +29,7 @@ struct HealthMonitorView: View {
                 }
             }
             .onAppear {
-                if viewport == nil { viewport = ZoomViewport(days: 30, firstKey: model.availableKeys.first) }
+                if let group { group.update(model: model) } else { group = ZoomGroup(model: model) }
             }
         }
     }
@@ -68,8 +68,8 @@ struct HealthMonitorView: View {
                         .foregroundStyle(Theme.textSecondary)
                 }
 
-                if let viewport {
-                    MetricChart(metric: status.kind.chartMetric, viewport: viewport, height: 130, showsEvents: false, compactReadout: true)
+                if let group {
+                    MetricChart(metric: status.kind.chartMetric, viewport: group.viewport(for: status.kind.chartMetric), height: 130, showsEvents: false, compactReadout: true)
                 }
             }
         }

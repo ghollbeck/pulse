@@ -61,7 +61,7 @@ struct VitalsIntradayChart: View {
         .chartXScale(domain: window.start...window.end, range: .plotDimension(padding: 0))
         .chartYScale(domain: 0...100, range: .plotDimension(padding: 0))
         .chartXAxis {
-            AxisMarks(values: .stride(by: .hour, count: 6)) { value in
+            AxisMarks(values: .stride(by: .hour, count: 3)) { value in
                 AxisGridLine().foregroundStyle(Theme.stroke)
                 AxisValueLabel(anchor: .top) {
                     if let date = value.as(Date.self) {

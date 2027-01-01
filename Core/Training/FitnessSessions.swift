@@ -284,9 +284,19 @@ public struct FitnessCurve: Hashable, Identifiable, Sendable {
 
     public let measure: FitnessMeasure
     public let points: [Point]
+    /// Nur bei Wochensummen: dieselben Werte je Tag, für den Blick auf eine Woche.
+    public let daily: [Point]
     public var id: String { measure.rawValue }
 
-    public func since(_ day: String) -> FitnessCurve { FitnessCurve(measure: measure, points: points.filter { $0.day >= day }) }
+    init(measure: FitnessMeasure, points: [Point], daily: [Point] = []) {
+        self.measure = measure
+        self.points = points
+        self.daily = daily
+    }
+
+    public func since(_ day: String) -> FitnessCurve {
+        FitnessCurve(measure: measure, points: points.filter { $0.day >= day }, daily: daily.filter { $0.day >= day })
+    }
 
     /// Mittel des letzten Drittels gegen das erste, in Prozent. Erst ab sechs
     /// Werten, darunter wäre es Zufall. Die laufende Woche zählt nicht mit.
@@ -311,11 +321,16 @@ public enum FitnessCurves {
         var week = TrainingAnalyzer.monday(of: first.day)
         while week <= today { weeks.append(week); week = DayKey.addDays(week, 7) }
         let byWeek = Dictionary(grouping: list) { TrainingAnalyzer.monday(of: $0.day) }
-        var result = [FitnessCurve(measure: .sessions, points: weeks.map { .init(day: $0, value: Double(byWeek[$0]?.count ?? 0)) })]
+        let byDay = Dictionary(grouping: list, by: \.day).sorted { $0.key < $1.key }
+        var result = [FitnessCurve(
+            measure: .sessions,
+            points: weeks.map { .init(day: $0, value: Double(byWeek[$0]?.count ?? 0)) },
+            daily: byDay.map { .init(day: $0.key, value: Double($0.value.count)) }
+        )]
         if list.contains(where: { minutes($0) != nil }) {
             result.append(FitnessCurve(measure: .weeklyMinutes, points: weeks.map { week in
                 .init(day: week, value: (byWeek[week] ?? []).compactMap(minutes).reduce(0, +))
-            }))
+            }, daily: byDay.map { .init(day: $0.key, value: $0.value.compactMap(minutes).reduce(0, +)) }))
         }
         guard let sport else { return result }
 

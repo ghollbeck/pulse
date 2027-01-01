@@ -8,6 +8,11 @@ All notable changes to this project are documented here. The format is based on
 
 ### Changed
 
+- **12 hours or a week** is the one range switch for time charts. Pinching still zooms out to months.
+  At 12 hours, sleep and HRV show the night and the Diet history shows meals by time of day. Charts
+  with one value per day stay on the week.
+- **Calendar events have names** above the charts, such as "Presentation" or "Interview": at most
+  three, the most important ones first, instead of a row of dots.
 - **Ready for the App Store, version 1.0**: privacy policy, licences, methods and sources inside the
   app, a clear notice before the Google sign-in, German and English permission texts, and no more
   German messages when the app runs in English.
