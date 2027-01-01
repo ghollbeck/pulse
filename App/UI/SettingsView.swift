@@ -6,6 +6,7 @@ struct SettingsView: View {
     @State private var showConnectSheet = false
     @State private var confirmReset = false
     @State private var confirmDemoEnd = false
+    @State private var confirmDemoStart = false
     @State private var confirmDeleteTracks = false
     @Environment(\.openURL) private var openURL
     @Environment(\.dismiss) private var dismiss
@@ -291,9 +292,15 @@ struct SettingsView: View {
                 }
             } else {
                 Button(model.loc("Demo-Daten laden", "Load demo data")) {
-                    model.startDemo()
+                    if model.hasData { confirmDemoStart = true } else { model.startDemo() }
                 }
                 .disabled(model.isConnected)
+                .confirmationDialog(model.loc("Deine Gesundheitsdaten auf diesem iPhone durch Demo-Daten ersetzen? Wenn du die Demo beendest, wird auch dein Journal gelöscht. Das lässt sich nicht rückgängig machen.", "Replace your health data on this iPhone with demo data? Ending the demo also deletes your journal. This cannot be undone."), isPresented: $confirmDemoStart, titleVisibility: .visible) {
+                    Button(model.loc("Ersetzen", "Replace"), role: .destructive) {
+                        model.startDemo()
+                    }
+                    Button(model.loc("Abbrechen", "Cancel"), role: .cancel) {}
+                }
             }
         }
     }

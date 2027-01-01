@@ -23,7 +23,9 @@ All notable changes to this project are documented here. The format is based on
   German messages when the app runs in English.
 - **No AI training on health data**: before real data goes to the coach or a voice conversation, you
   confirm that OpenAI or Google may not use it to train models. Everyone is asked once more.
-- **Your age comes from Google Health** until you set it yourself. Name, sex and birthday are no longer
+- **Loading demo data asks first** when Pulse already holds your own health data.
+- **Your age comes from Google Health** until you set it yourself. Settings show where it comes from, and
+  one tap switches back to Google's. Name, sex and birthday are no longer
   looked for, because Google's interface does not offer them. The age from Google is forgotten when you disconnect, start the demo or delete all
   data. In demo mode the coach gets a sample profile. Delete all data also resets your body data.
 - **Energy Reserve** is the new name for what was called Body Battery, which is Garmin's brand name.

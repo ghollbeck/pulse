@@ -93,7 +93,37 @@ final class AppModel {
         didSet {
             defaults.set(age, forKey: Keys.age)
             defaults.removeObject(forKey: Keys.ageFromGoogle)
+            ageFromGoogle = false
             recomputeAll()
+        }
+    }
+    private(set) var ageFromGoogle: Bool
+    private(set) var loadingGoogleAge = false
+    private(set) var googleAgeError: String?
+
+    private func setGoogleAge(_ value: Int) {
+        age = value // löst recomputeAll() aus
+        defaults.set(true, forKey: Keys.ageFromGoogle)
+        ageFromGoogle = true
+        googleAgeError = nil
+    }
+
+    /// Ersetzt das eingetragene Alter erst, wenn Google wirklich eins liefert.
+    func useGoogleAge() async {
+        guard isConnected, !demoMode, !loadingGoogleAge else { return }
+        loadingGoogleAge = true
+        googleAgeError = nil
+        defer { loadingGoogleAge = false }
+        do {
+            let profile = try await HealthAPIClient(auth: auth, config: oauthConfig).fetchProfile()
+            guard isConnected, !demoMode else { return }
+            if let value = profile.age {
+                setGoogleAge(value)
+            } else {
+                googleAgeError = loc("In deinem Google-Profil steht kein Alter. Pulse nutzt weiter dein eigenes.", "Your Google profile has no age. Pulse keeps using your own.")
+            }
+        } catch {
+            googleAgeError = loc("Das Alter konnte nicht von Google geladen werden. Bitte versuch es noch einmal.", "Could not load your age from Google. Please try again.")
         }
     }
     var sex: BiologicalSex {
@@ -106,7 +136,8 @@ final class AppModel {
 
     /// Daten aus dem Google-Profil enden mit der Verbindung; eigene Angaben bleiben.
     private func forgetGoogleProfile() {
-        if defaults.bool(forKey: Keys.ageFromGoogle) { resetAge() }
+        googleAgeError = nil
+        if ageFromGoogle { resetAge() }
         if defaults.bool(forKey: Keys.sexFromGoogle) { sex = .unspecified }
     }
 
@@ -254,6 +285,7 @@ final class AppModel {
         historyCursor = defaults.string(forKey: Keys.historyCursor)
         baseSleepNeedMinutes = (defaults.object(forKey: Keys.sleepNeed) as? Double) ?? 456
         age = (defaults.object(forKey: Keys.age) as? Int) ?? Self.defaultAge
+        ageFromGoogle = defaults.bool(forKey: Keys.ageFromGoogle)
         sex = (defaults.string(forKey: Keys.sex)).flatMap(BiologicalSex.init(rawValue:)) ?? .unspecified
         heightCm = (defaults.object(forKey: Keys.heightCm) as? Double) ?? 175
         weightKg = (defaults.object(forKey: Keys.weightKg) as? Double) ?? 75
@@ -677,10 +709,9 @@ final class AppModel {
         keepPulseForTracks()
         store.save()
         syncLog = daily.log
-        let ageIsOwn = defaults.object(forKey: Keys.age) != nil && !defaults.bool(forKey: Keys.ageFromGoogle)
+        let ageIsOwn = defaults.object(forKey: Keys.age) != nil && !ageFromGoogle
         if !ageIsOwn, let profileAge = daily.profile?.age {
-            age = profileAge // löst recomputeAll() aus
-            defaults.set(true, forKey: Keys.ageFromGoogle)
+            setGoogleAge(profileAge)
         } else {
             recomputeAll()
         }

@@ -185,7 +185,25 @@ struct ProfileFields: View {
     var body: some View {
         Section {
             Stepper(value: $model.age, in: 14...90) {
-                LabeledContent(model.loc("Alter", "Age"), value: "\(model.age)")
+                LabeledContent {
+                    Text("\(model.age)")
+                } label: {
+                    Text(model.loc("Alter", "Age"))
+                    if model.ageFromGoogle {
+                        Text(model.loc("Aus Google Health", "From Google Health"))
+                    }
+                }
+            }
+            if model.isConnected, !model.demoMode, !model.ageFromGoogle {
+                Button(model.loc("Alter aus Google Health übernehmen", "Use age from Google Health")) {
+                    Task { await model.useGoogleAge() }
+                }
+                .disabled(model.loadingGoogleAge)
+                if let error = model.googleAgeError {
+                    Text(error)
+                        .font(.footnote)
+                        .foregroundStyle(Theme.textSecondary)
+                }
             }
             Picker(model.loc("Geschlecht", "Sex"), selection: $model.sex) {
                 ForEach(BiologicalSex.allCases, id: \.self) { sex in
