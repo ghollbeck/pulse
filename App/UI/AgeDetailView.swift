@@ -150,7 +150,7 @@ struct AgeDetailView: View {
     private var methodCard: some View {
         SectionCard(model.loc("Wie wird das gerechnet?", "How is this calculated?")) {
             VStack(alignment: .leading, spacing: 10) {
-                methodRow("1.", model.loc("VO₂max → Fitness-Alter", "VO₂max → fitness age"), model.loc("VO₂max ist der stärkste Einzelprädiktor der Lebenserwartung. Der Messwert wird über die FRIEND-Normwerte (50. Perzentil, geschlechtsspezifisch) in ein Alter übersetzt.", "VO₂max is the strongest single predictor of life expectancy. The value is translated into an age via the FRIEND reference norms (50th percentile, sex-specific)."))
+                methodRow("1.", model.loc("VO₂max → Fitness-Alter", "VO₂max → fitness age"), model.loc("VO₂max hängt in Studien eng mit der Gesundheit im Alter zusammen. Der Messwert wird über die FRIEND-Normwerte (50. Perzentil, geschlechtsspezifisch) in ein Alter übersetzt.", "In studies, VO₂max is closely linked to health in later life. The value is translated into an age via the FRIEND reference norms (50th percentile, sex-specific)."))
                 methodRow("2.", model.loc("HRV → HRV-Alter", "HRV → HRV age"), model.loc("Der nächtliche RMSSD wird gegen alterstypische Referenzwerte verglichen.", "Nightly RMSSD is compared against age-typical reference values."))
                 methodRow("3.", model.loc("Korrekturen", "Corrections"), model.loc("Ruhepuls (Mortalitäts-Gradient), Schlafperformance und Aktivität justieren das Ergebnis gedeckelt nach.", "Resting HR (mortality gradient), sleep performance and activity adjust the result within caps."))
                 Divider().background(Theme.stroke)

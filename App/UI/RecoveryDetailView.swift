@@ -116,6 +116,6 @@ struct RecoveryDetailView: View {
     }
 
     private var rhrCard: some View {
-        MetricChartCard(title: model.loc("Ruhepuls", "Resting HR"), metric: .restingHR, endingAt: model.selectedDayKey, note: model.loc("Ein erhöhter Ruhepuls gegenüber der Baseline ist ein frühes Zeichen für Stress, Krankheit oder unvollständige Erholung.", "A resting heart rate above your baseline is an early sign of stress, illness or incomplete recovery."))
+        MetricChartCard(title: model.loc("Ruhepuls", "Resting HR"), metric: .restingHR, endingAt: model.selectedDayKey, note: model.loc("Ein erhöhter Ruhepuls gegenüber der Baseline zeigt oft, dass du noch nicht ganz erholt bist, etwa nach Stress, wenig Schlaf oder hartem Training.", "A resting heart rate above your baseline often shows that you have not fully recovered, for example after stress, little sleep or hard training."))
     }
 }

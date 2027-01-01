@@ -183,15 +183,15 @@ enum VitalKind: String, CaseIterable, Identifiable {
                    "30-day median VO2 max on the FRIEND reference curve for your sex. BMI and activity are not included. Pulse Age is a broader value with HRV, sleep and steps.")
         case .restingHR:
             return de
-                ? ("Dein Puls in völliger Ruhe. Steigt er über deinen Normalbereich, steckt oft Stress, Krankheit oder zu wenig Erholung dahinter.",
+                ? ("Dein Puls in völliger Ruhe. Steigt er über deinen Normalbereich, steckt oft Stress, Alkohol oder zu wenig Erholung dahinter.",
                    "Gemessen von Google Health. Der Normalbereich ist dein eigenes Mittel aus 30 Nächten ± 1,65 Standardabweichungen.")
-                : ("Your heart rate at complete rest. Rising above your normal range often means stress, illness or too little recovery.",
+                : ("Your heart rate at complete rest. Rising above your normal range often means stress, alcohol or too little recovery.",
                    "Measured by Google Health. The normal range is your own 30-night average ± 1.65 standard deviations.")
         case .respiration:
             return de
-                ? ("Atemzüge pro Minute im Schlaf. Der Wert ist meist sehr stabil; ein Anstieg kann ein frühes Krankheitszeichen sein.",
+                ? ("Atemzüge pro Minute im Schlaf. Der Wert ist meist sehr stabil; ein Anstieg kann auf Belastung, Alkohol oder eine warme Nacht zurückgehen.",
                    "Gemessen von Google Health in der Nacht. Eine Kurve über den Tag gibt es nicht. Der Normalbereich ist dein Mittel aus 30 Nächten.")
-                : ("Breaths per minute during sleep. It is usually very stable; a rise can be an early sign of illness.",
+                : ("Breaths per minute during sleep. It is usually very stable; a rise can come from strain, alcohol or a warm night.",
                    "Measured by Google Health overnight. There is no daytime curve. The normal range is your 30-night average.")
         case .pulseOx:
             return de

@@ -10,7 +10,7 @@ struct HealthMonitorView: View {
                 Theme.bg.ignoresSafeArea()
                 ScrollView {
                     VStack(spacing: 14) {
-                        Text(model.loc("Nächtliche Messwerte im Vergleich zu deinem persönlichen 30-Tage-Baseline-Band (± 1,65 SD). Ausreißer sind frühe Warnzeichen für Krankheit oder Übertraining.", "Overnight measurements compared to your personal 30-day baseline band (± 1.65 SD). Outliers are early warning signs of illness or overtraining."))
+                        Text(model.loc("Nächtliche Messwerte im Vergleich zu deinem persönlichen 30-Tage-Baseline-Band (± 1,65 SD). Werte außerhalb können viele Gründe haben, zum Beispiel Alkohol, wenig Schlaf oder hartes Training.", "Overnight measurements compared to your personal 30-day baseline band (± 1.65 SD). Values outside it can have many reasons, such as alcohol, little sleep or hard training."))
                             .font(.footnote)
                             .foregroundStyle(Theme.textSecondary)
                             .frame(maxWidth: .infinity, alignment: .leading)
