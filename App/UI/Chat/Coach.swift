@@ -13,8 +13,8 @@ final class Coach {
     private enum Keys {
         /// Mit dem Ernährungstagebuch geht mehr nach außen als in der
         /// Fassung davor, deshalb fragt Pulse unter neuem Namen noch einmal.
-        static let consent = "coach.consent.3"
-        static let demoConsent = "coach.consent.3.demo"
+        static let consent = "coach.consent.4"
+        static let demoConsent = "coach.consent.4.demo"
         static let weather = "coach.weatherAtLocation"
         static let provider = "coach.provider"
         static let model = "coach.model."

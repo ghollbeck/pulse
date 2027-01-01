@@ -22,7 +22,7 @@ final class VoiceSettings {
         provider = defaults.string(forKey: "voice.provider").flatMap(VoiceProvider.init(rawValue:)) ?? .openAI
         for item in VoiceProvider.allCases {
             if secrets.load(Self.account(item)) != nil { keys.insert(item) }
-            if defaults.bool(forKey: "voice.consent." + item.rawValue) { consents.insert(item) }
+            if defaults.bool(forKey: "voice.consent.2." + item.rawValue) { consents.insert(item) }
             voices[item] = defaults.string(forKey: "voice.voice." + item.rawValue)
         }
         #if DEBUG
@@ -59,6 +59,8 @@ final class VoiceSettings {
         try await VoiceKeyCheck.run(provider, key: key)
         guard secrets.save(Data(key.utf8), Self.account(provider)) else { throw VoiceError.server("Keychain") }
         keys.insert(provider)
+        // Ein neuer Schlüssel kann zu einem anderen Konto gehören: neu bestätigen lassen.
+        withdrawConsent(provider)
         self.provider = provider
     }
 
@@ -69,12 +71,16 @@ final class VoiceSettings {
 
     func giveConsent(_ provider: VoiceProvider) {
         consents.insert(provider)
-        defaults.set(true, forKey: "voice.consent." + provider.rawValue)
+        defaults.set(true, forKey: "voice.consent.2." + provider.rawValue)
     }
 
     func revokeConsent() {
-        for provider in VoiceProvider.allCases { defaults.removeObject(forKey: "voice.consent." + provider.rawValue) }
-        consents = []
+        VoiceProvider.allCases.forEach(withdrawConsent)
+    }
+
+    private func withdrawConsent(_ provider: VoiceProvider) {
+        consents.remove(provider)
+        defaults.removeObject(forKey: "voice.consent.2." + provider.rawValue)
     }
 
     /// Teil von „Alle Daten löschen“.
@@ -140,6 +146,9 @@ struct VoiceKeySheet: View {
                     VStack(alignment: .leading, spacing: 8) {
                         if let error { Text(error.message(model.language, provider)).foregroundStyle(Theme.red) }
                         Text(model.loc("Der Schlüssel liegt nur im Schlüsselbund dieses iPhones und geht nur an \(provider.company). Gespräche werden über dein Konto dort abgerechnet; ein Ausgabenlimit für den Schlüssel ist eine gute Idee.", "The key is stored only in this iPhone's keychain and is sent only to \(provider.company). Conversations are billed to your account there; setting a spending limit on the key is a good idea."))
+                        if provider == .gemini {
+                            Text(model.loc("Nimm nur einen Schlüssel mit eingeschalteter Abrechnung. Bei kostenlosen Schlüsseln nutzt Google Inhalte, um seine Produkte zu verbessern, und dafür sind deine Gesundheitsdaten nicht da.", "Only use a key with billing turned on. With free keys, Google uses content to improve its products, and your health data is not meant for that."))
+                        }
                     }
                 }
                 .themedRows()

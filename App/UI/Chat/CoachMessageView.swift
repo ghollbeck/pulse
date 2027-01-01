@@ -179,6 +179,8 @@ struct CoachMessageView: View {
 
 /// Kräftiger Knopf in Graustufen, wie der Rest der App.
 struct CoachPrimaryButton: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.subheadline.weight(.semibold))
@@ -186,6 +188,7 @@ struct CoachPrimaryButton: ButtonStyle {
             .padding(.horizontal, 16)
             .frame(minHeight: 44)
             .background(Capsule().fill(Theme.textPrimary.opacity(configuration.isPressed ? 0.7 : 1)))
+            .opacity(isEnabled ? 1 : 0.4)
     }
 }
 

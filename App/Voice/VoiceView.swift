@@ -9,6 +9,8 @@ struct VoiceView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var session = VoiceSession()
     @State private var addingKey: VoiceProvider?
+    /// Bestätigung, dass der Anbieter die Daten nicht zum Training nutzt; gilt je Anbieter.
+    @State private var confirmedNoTraining: VoiceProvider?
     private let settings = VoiceSettings.shared
 
     private var provider: VoiceProvider { settings.provider }
@@ -59,7 +61,10 @@ struct VoiceView: View {
                 .pickerStyle(.segmented)
                 point("mic", model.loc("Was gesendet wird", "What is sent"), provider == .openAI
                     ? model.loc("Solange das Gespräch offen ist, geht der Ton deines Mikrofons an OpenAI, dazu ein Überblick deiner Gesundheitsdaten der letzten vier Wochen und der bisherige Chat. Nachgeschlagene Daten laufen über den Coach, ebenfalls bei OpenAI.", "While the conversation is open, your microphone audio goes to OpenAI, along with an overview of your health data from the last four weeks and the chat so far. Data that gets looked up goes through the coach, also at OpenAI.")
-                    : model.loc("Solange das Gespräch offen ist, geht der Ton deines Mikrofons an Google, dazu ein Überblick deiner Gesundheitsdaten der letzten vier Wochen, der bisherige Chat und alles, was für eine Antwort nachgeschlagen wird: auch Journal, Trainingstagebuch und, falls freigegeben, Termine. Bei kostenlosen Schlüsseln kann Google Inhalte zur Verbesserung seiner Produkte nutzen.", "While the conversation is open, your microphone audio goes to Google, along with an overview of your health data from the last four weeks, the chat so far and anything looked up for an answer: including journal, training log and, if shared, calendar events. With free keys, Google may use content to improve its products."))
+                    : model.loc("Solange das Gespräch offen ist, geht der Ton deines Mikrofons an Google, dazu ein Überblick deiner Gesundheitsdaten der letzten vier Wochen, der bisherige Chat und alles, was für eine Antwort nachgeschlagen wird: auch Journal, Trainingstagebuch und, falls freigegeben, Termine.", "While the conversation is open, your microphone audio goes to Google, along with an overview of your health data from the last four weeks, the chat so far and anything looked up for an answer: including journal, training log and, if shared, calendar events."))
+                point("brain", model.loc("Kein KI-Training", "No AI training"), provider == .openAI
+                    ? model.loc("Deine Gesundheitsdaten sollen keine KI-Modelle trainieren. In deinem OpenAI-API-Konto darf das Teilen von Daten nicht eingeschaltet sein, und in ChatGPT muss „Das Modell für alle verbessern“ aus sein. Pulse kann das nicht selbst prüfen.", "Your health data should not train AI models. Data sharing must not be turned on in your OpenAI API account, and \u{201C}Improve the model for everyone\u{201D} must be off in ChatGPT. Pulse cannot check this itself.")
+                    : model.loc("Deine Gesundheitsdaten sollen keine KI-Modelle trainieren. Nutze deshalb nur einen Gemini-Schlüssel mit eingeschalteter Abrechnung. Pulse kann das nicht selbst prüfen.", "Your health data should not train AI models. So only use a Gemini key with billing turned on. Pulse cannot check this itself."))
                 point("creditcard", model.loc("Kosten", "Cost"), model.loc("\(provider.company) rechnet nach Gesprächsdauer über deinen API-Schlüssel ab. Nach drei Minuten Stille beendet Pulse das Gespräch.", "\(provider.company) bills your API key for the time you talk. Pulse ends the conversation after three minutes of silence."))
                 point("text.bubble", model.loc("Danach", "Afterwards"), model.loc("Pulse speichert keinen Ton. Der Text des Gesprächs steht im Chat auf diesem iPhone.", "Pulse stores no audio. The text of the conversation is in the chat on this iPhone."))
             }
@@ -67,13 +72,24 @@ struct VoiceView: View {
             .padding(20)
         }
         .safeAreaInset(edge: .bottom) {
-            Button {
-                if settings.keys.contains(provider) { settings.giveConsent(provider) } else { addingKey = provider }
-            } label: {
-                Text(settings.keys.contains(provider) ? model.loc("Zustimmen und sprechen", "Agree and talk") : model.loc("API-Schlüssel hinterlegen", "Add an API key"))
-                    .frame(maxWidth: .infinity)
+            VStack(spacing: 12) {
+                if settings.keys.contains(provider) {
+                    Toggle(provider == .openAI
+                        ? model.loc("Training ist in meinen OpenAI-Konten aus", "Training is off in my OpenAI accounts")
+                        : model.loc("Für meinen Gemini-Schlüssel ist die Abrechnung an", "Billing is on for my Gemini key"),
+                        isOn: Binding(get: { confirmedNoTraining == provider }, set: { confirmedNoTraining = $0 ? provider : nil }))
+                        .font(.subheadline)
+                        .tint(Theme.teal)
+                }
+                Button {
+                    if settings.keys.contains(provider) { settings.giveConsent(provider) } else { addingKey = provider }
+                } label: {
+                    Text(settings.keys.contains(provider) ? model.loc("Zustimmen und sprechen", "Agree and talk") : model.loc("API-Schlüssel hinterlegen", "Add an API key"))
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(CoachPrimaryButton())
+                .disabled(settings.keys.contains(provider) && confirmedNoTraining != provider)
             }
-            .buttonStyle(CoachPrimaryButton())
             .padding(20)
             .background(Theme.bg)
         }

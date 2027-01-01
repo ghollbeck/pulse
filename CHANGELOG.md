@@ -16,6 +16,8 @@ All notable changes to this project are documented here. The format is based on
 - **Ready for the App Store, version 1.0**: privacy policy, licences, methods and sources inside the
   app, a clear notice before the Google sign-in, German and English permission texts, and no more
   German messages when the app runs in English.
+- **No AI training on health data**: before real data goes to the coach or a voice conversation, you
+  confirm that OpenAI or Google may not use it to train models. Everyone is asked once more.
 - **Energy Reserve** is the new name for what was called Body Battery, which is Garmin's brand name.
   Values, history and backup files stay the same.
 - A build can include a Google client ID, so people can sign in without their own Google project.

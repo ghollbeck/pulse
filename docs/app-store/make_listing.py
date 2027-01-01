@@ -87,13 +87,13 @@ Pulse ist kein Medizinprodukt. Die Werte sind Sch√§tzungen und ersetzen keinen √
     },
     "reviewNotes": """No account is needed to review Pulse. On the first screen tap "Let's go", then "Start with demo data first". This loads 120 days of generated sample data, and every tab works with it: Today, Map, Fitness, Diet, Trends. The app is in English or German; switch on the first screen or in Settings (gear on Today).
 
-Own data: "Connect Google Health" reads data from the user's Google Health (Fitbit) account through Google's official Google Health API, read-only, after an in-app notice. There is no Pulse server and no Pulse account.
+Own data: Google is still reviewing the app, so its sign-in shows an "unverified app" warning for now; please use the demo data for the review. "Connect Google Health" reads data from the user's Google Health (Fitbit) account through Google's official Google Health API, read-only, after an in-app notice. There is no Pulse server and no Pulse account.
 
 Background location: only if the user turns on "Record routes" (Settings, Map). It records the user's route through the day to draw it on the Map tab, coloured by heart rate. iOS shows its location indicator, and recording can be switched off and deleted at any time. Demo mode shows sample routes without location access.
 
 Background fetch: refreshes the health data for the optional morning notification.
 
-Coach (optional, third-party AI): before the first message a screen lists what is sent to OpenAI and asks for consent, which can be withdrawn in Settings, Coach. The user connects their own ChatGPT plan or API key. Voice asks for separate consent (OpenAI or Google Gemini). Nothing is sold in the app.
+Coach (optional, third-party AI): before the first message a screen lists what is sent to OpenAI and asks for consent, which can be withdrawn in Settings, Coach. The user connects their own ChatGPT plan or API key. Voice asks for separate consent (OpenAI or Google Gemini). With real health data the user must also confirm that the provider does not use it to train AI models. Nothing is sold in the app.
 
 Health: Pulse is a wellness app, not a medical device. Settings, About, "Methods and sources" lists the studies behind the values. Pulse does not use HealthKit.
 

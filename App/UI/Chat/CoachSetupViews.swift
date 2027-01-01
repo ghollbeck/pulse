@@ -47,6 +47,11 @@ struct ContinueWithChatGPTButton: View {
 struct CoachConsentView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @State private var trainingIsOff = false
+
+    /// Daten aus Google Health dürfen keine KI-Modelle trainieren. Pulse kann die
+    /// Einstellung bei OpenAI nicht abfragen, also bestätigt sie der Nutzer.
+    private var needsTrainingOff: Bool { !model.demoMode }
 
     var body: some View {
         ScrollView {
@@ -74,6 +79,11 @@ struct CoachConsentView: View {
                 point("building.2", model.loc("Bei OpenAI", "At OpenAI"), model.loc(
                     "Die Daten laufen über dein eigenes OpenAI-Konto, es gelten dessen Bedingungen. Pulse bittet darum, Antworten nicht zu speichern. OpenAI kann Daten trotzdem zeitweise aufbewahren, zum Beispiel zur Missbrauchskontrolle.",
                     "The data goes through your own OpenAI account under its terms. Pulse asks OpenAI not to store responses. OpenAI may still keep data for a while, for example to check for abuse."))
+                if needsTrainingOff {
+                    point("brain", model.loc("Kein KI-Training", "No AI training"), model.loc(
+                        "Deine Gesundheitsdaten sollen keine KI-Modelle trainieren. Schalte dafür in ChatGPT unter „Einstellungen → Datenkontrollen“ die Option „Das Modell für alle verbessern“ aus. Bei einem API-Schlüssel darf das Teilen von Daten mit OpenAI nicht eingeschaltet sein. Pulse kann das nicht selbst prüfen.",
+                        "Your health data should not train AI models. In ChatGPT, go to Settings → Data controls and turn off \u{201C}Improve the model for everyone\u{201D}. With an API key, sharing data with OpenAI must not be turned on. Pulse cannot check this itself."))
+                }
                 point("arrow.uturn.backward", model.loc("Widerrufen", "Taking it back"), model.loc(
                     "Jederzeit unter „Einstellungen → Coach“. Chats liegen nur auf diesem iPhone und lassen sich dort löschen.",
                     "Any time under Settings → Coach. Chats are stored only on this iPhone and can be deleted there."))
@@ -89,12 +99,19 @@ struct CoachConsentView: View {
         }
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 4) {
+                if needsTrainingOff {
+                    Toggle(model.loc("Training ist in jedem OpenAI-Konto aus, das ich hier nutze", "Training is off in every OpenAI account I use here"), isOn: $trainingIsOff)
+                        .font(.subheadline)
+                        .tint(Theme.teal)
+                        .padding(.bottom, 8)
+                }
                 Button {
                     Coach.shared.giveConsent(demo: model.demoMode)
                 } label: {
                     Text(model.loc("Zustimmen", "Agree")).frame(maxWidth: .infinity)
                 }
                 .buttonStyle(CoachPrimaryButton())
+                .disabled(needsTrainingOff && !trainingIsOff)
                 Button(model.loc("Nicht jetzt", "Not now")) { dismiss() }
                     .font(.subheadline)
                     .foregroundStyle(Theme.textSecondary)
