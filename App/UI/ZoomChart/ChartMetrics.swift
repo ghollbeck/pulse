@@ -350,7 +350,7 @@ struct MetricChartCard: View {
     var body: some View {
         SectionCard(title) {
             if let viewport {
-                if metric.rhythm == .daily { DailyRangeBar(viewport: viewport) } else { ZoomLevelPicker(viewport: viewport) }
+                if metric.rhythm == .daily { DailyRangeBar(viewport: viewport) }
                 MetricChart(metric: metric, viewport: viewport)
             }
             if let note {
@@ -358,6 +358,8 @@ struct MetricChartCard: View {
                     .font(.caption2)
                     .foregroundStyle(Theme.textSecondary)
             }
+        } accessory: {
+            if let viewport, metric.rhythm != .daily { ZoomLevelPicker(viewport: viewport, compact: true) }
         }
         .onAppear {
             guard viewport == nil else { return }

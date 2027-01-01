@@ -633,6 +633,8 @@ struct ZoomLevelPicker: View {
     var levels: [ChartLevel] = [.halfDay, .week]
     /// Für Seiten mit mehreren Diagrammen; sonst bewegt sich `viewport`.
     var onShow: ((ChartLevel) -> Void)?
+    /// Schmal, für die Titelzeile einer Karte.
+    var compact = false
     @Namespace private var namespace
 
     var body: some View {
@@ -648,7 +650,8 @@ struct ZoomLevelPicker: View {
                         .foregroundStyle(level == current ? Theme.textPrimary : Theme.textSecondary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
-                        .frame(maxWidth: .infinity, minHeight: 32)
+                        .padding(.horizontal, compact ? 12 : 0)
+                        .frame(maxWidth: compact ? nil : .infinity, minHeight: compact ? 26 : 32)
                         .background {
                             if level == current {
                                 Capsule()
@@ -657,7 +660,10 @@ struct ZoomLevelPicker: View {
                                     .matchedGeometryEffect(id: "level", in: namespace)
                             }
                         }
-                        .contentShape(Capsule())
+                        // Schmal sind nur 26 pt zu sehen, tippen lassen sich 44.
+                        .padding(.vertical, compact ? 9 : 0)
+                        .contentShape(Rectangle())
+                        .padding(.vertical, compact ? -9 : 0)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(spoken(level))
@@ -666,6 +672,7 @@ struct ZoomLevelPicker: View {
         }
         .padding(3)
         .background(Capsule().fill(Theme.cardElevated))
+        .fixedSize(horizontal: compact, vertical: false)
         .animation(reduceMotion ? nil : .snappy(duration: 0.28), value: current)
     }
 

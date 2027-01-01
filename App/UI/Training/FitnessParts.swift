@@ -29,6 +29,26 @@ struct FitnessBadge: View {
     }
 }
 
+/// Leise Auswahl in einer Karte: welcher Wert im Diagramm steht.
+struct MeasureChip: View {
+    let text: String
+    let active: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(text)
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(active ? Theme.textPrimary : Theme.textSecondary)
+                .padding(.horizontal, 12).frame(minHeight: 32)
+                .background(Capsule().fill(active ? Theme.cardElevated : .clear))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(active ? .isSelected : [])
+    }
+}
+
 /// Eine Zeile Badges, die bis an den Bildschirmrand scrollt.
 struct BadgeRow<Content: View>: View {
     @ViewBuilder let content: Content
@@ -37,6 +57,8 @@ struct BadgeRow<Content: View>: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) { content }.padding(.horizontal, 16)
         }
+        // Zugeklappt liegt rechts vom Inhalt des iPhone Duo die Uhr.
+        .clipped()
         .padding(.horizontal, -16)
     }
 }
@@ -151,16 +173,7 @@ struct FitnessCurveCard: View {
     private func measures(_ active: FitnessMeasure) -> some View {
         BadgeRow {
             ForEach(curves) { curve in
-                Button { measure = curve.measure } label: {
-                    Text(curve.measure.label(model.language))
-                        .font(.footnote.weight(.medium))
-                        .foregroundStyle(curve.measure == active ? Theme.textPrimary : Theme.textSecondary)
-                        .padding(.horizontal, 12).frame(minHeight: 32)
-                        .background(Capsule().fill(curve.measure == active ? Theme.cardElevated : .clear))
-                        .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(curve.measure == active ? .isSelected : [])
+                MeasureChip(text: curve.measure.label(model.language), active: curve.measure == active) { measure = curve.measure }
             }
         }
     }

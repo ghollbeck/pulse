@@ -118,9 +118,9 @@ struct TrackMapView: View {
                     style: style,
                     selection: selection,
                     obscured: UIEdgeInsets(
-                        top: geometry.safeAreaInsets.top + headerHeight + 8,
+                        top: geometry.safeAreaInsets.top + FloatingEdge.top(geometry.safeAreaInsets.top) + headerHeight + 4,
                         left: 0,
-                        bottom: geometry.safeAreaInsets.bottom + cardHeight + 8,
+                        bottom: geometry.safeAreaInsets.bottom + FloatingEdge.bottom(geometry.safeAreaInsets.bottom) + cardHeight,
                         right: 0
                     ),
                     showsUser: showsUser,
@@ -136,9 +136,9 @@ struct TrackMapView: View {
                     mapStatus
                     card
                 }
-                .padding(.horizontal, 12)
-                .padding(.top, 4)
-                .padding(.bottom, 8)
+                .padding(.horizontal, 16)
+                .padding(.top, FloatingEdge.top(geometry.safeAreaInsets.top))
+                .padding(.bottom, FloatingEdge.bottom(geometry.safeAreaInsets.bottom))
                 .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: hasMoved)
                 .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: isLoading)
             }
@@ -212,7 +212,7 @@ struct TrackMapView: View {
                     showsCalendar = true
                 } label: {
                     Text(title)
-                        .font(.callout.weight(.semibold))
+                        .font(.headline)
                         .foregroundStyle(Theme.textPrimary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
@@ -227,10 +227,11 @@ struct TrackMapView: View {
                     go(to: period.shifted(day, by: 1))
                 }
             }
-            TrackPeriodSwitch(period: $period)
+            GlassSwitch(label: model.loc("Zeitraum", "Period"), options: TrackPeriod.allCases, selection: $period, title: TrackText.name)
                 .padding([.horizontal, .bottom], 5)
         }
-        .frame(maxWidth: 340)
+        // So breit wie das Panel unten, aufgeklappt aber nicht über den ganzen Schirm.
+        .frame(maxWidth: 440)
         .trackGlass(in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .animation(reduceMotion ? nil : .smooth(duration: 0.3), value: title)
@@ -509,46 +510,6 @@ private struct TrackMapLayer: View {
             },
             onMoveChange: onMoveChange
         )
-    }
-}
-
-// MARK: - Zeitraum
-
-private struct TrackPeriodSwitch: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Binding var period: TrackPeriod
-    @Namespace private var namespace
-
-    var body: some View {
-        HStack(spacing: 0) {
-            ForEach(TrackPeriod.allCases) { item in
-                let isSelected = item == period
-                Button {
-                    withAnimation(reduceMotion ? nil : .smooth(duration: 0.3)) { period = item }
-                } label: {
-                    Text(TrackText.name(item))
-                        .font(.subheadline.weight(isSelected ? .semibold : .medium))
-                        .foregroundStyle(isSelected ? Theme.textPrimary : Theme.textSecondary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                        .frame(maxWidth: .infinity, minHeight: 36)
-                        .background {
-                            if isSelected {
-                                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                    .fill(Theme.textPrimary.opacity(0.13))
-                                    .matchedGeometryEffect(id: "selection", in: namespace)
-                            }
-                        }
-                        // Nach unten etwas mehr Fläche: 44 pt zum Tippen.
-                        .contentShape(Rectangle().inset(by: -4))
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(isSelected ? .isSelected : [])
-            }
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(model.loc("Zeitraum", "Period"))
     }
 }
 

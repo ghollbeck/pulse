@@ -8,6 +8,11 @@ All notable changes to this project are documented here. The format is based on
 
 ### Changed
 
+- **Every tab is built the same way**: large title at the top, coach on the left, the page's own
+  actions on the right, same margins. Diet has the day strip from Today and adds food with +.
+- **12 h / Week sits on the chart it changes**, in the card's title row. Trends / Health moved to the
+  bottom of the page. Charts with one value per day no longer have a switch that does nothing.
+- **Map on the iPhone Duo**: the controls line up with the other pages and the tab bar.
 - **12 hours or a week** is the one range switch for time charts. Pinching still zooms out to months.
   At 12 hours, sleep and HRV show the night and the Diet history shows meals by time of day. Charts
   with one value per day stay on the week.

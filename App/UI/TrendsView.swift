@@ -1,32 +1,39 @@
 import SwiftUI
 
-/// Verläufe und nächtliche Messwerte in einem Tab.
+/// Verläufe und nächtliche Messwerte in einem Tab. Umgeschaltet wird unten,
+/// damit oben wie auf jeder Seite der Titel steht.
 struct TrendsTab: View {
     @Environment(AppModel.self) private var model
     @State private var showsHealth = false
+    @State private var bottomInset: CGFloat = 80
 
     var body: some View {
         NavigationStack {
             Group {
                 if showsHealth { HealthMonitorView() } else { TrendsView() }
             }
-            .navigationTitle(showsHealth ? model.loc("Gesundheit", "Health") : "Trends")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .principal) {
-                    Picker(model.loc("Ansicht", "View"), selection: $showsHealth) {
-                        Text("Trends").tag(false)
-                        Text(model.loc("Gesundheit", "Health")).tag(true)
-                    }
-                    .pickerStyle(.segmented)
-                    .frame(width: 210)
-                }
-            }
+            .safeAreaInset(edge: .bottom, spacing: 0) { viewSwitch }
+            .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { bottomInset = $0 }
+            .navigationTitle(name(showsHealth))
+            .navigationBarTitleDisplayMode(.large)
+            .coachEntry()
         }
     }
+
+    private var viewSwitch: some View {
+        GlassSwitch(label: model.loc("Ansicht", "View"), options: [false, true], selection: $showsHealth, title: name)
+            .padding(5)
+            .frame(maxWidth: 260)
+            .trackGlass(in: Capsule())
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            .padding(.bottom, FloatingEdge.bottom(bottomInset))
+    }
+
+    private func name(_ health: Bool) -> String { health ? model.loc("Gesundheit", "Health") : "Trends" }
 }
 
 /// Alle Diagramme bewegen sich gemeinsam: Zoomt man eines, zoomen alle.
+/// 12 h / Woche steht nur an Karten, an denen es etwas ändert.
 struct TrendsView: View {
     @Environment(AppModel.self) private var model
     @State private var group: ZoomGroup?
@@ -36,50 +43,39 @@ struct TrendsView: View {
     ]
 
     var body: some View {
-        Group {
-            ZStack {
-                Theme.bg.ignoresSafeArea()
-                if model.hasData, let group {
-                    VStack(spacing: 0) {
-                        ZoomLevelPicker(viewport: group.intraday, onShow: group.show)
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 8)
-                        ScrollView {
-                            LazyVStack(spacing: 14) {
-                                ForEach(Self.metrics) { metric in
-                                    let content = ChartContentCache.shared.content(metric, model: model)
-                                    if !content.isEmpty {
-                                        SectionCard(metric.title(model.language)) {
-                                            MetricChart(metric: metric, viewport: group.viewport(for: metric))
-                                        }
-                                    }
-                                }
-                                EventImpactCard()
-                                journalInsightsCard
-                                Text(model.loc(
-                                    "12 h zeigt die letzten Stunden, bei Schlaf und HRV die Nacht. Was nur einen Wert pro Tag hat, bleibt bei der Woche. Zwei Finger zoomen bis auf Monate, Halten liest ab. Termine antippen für Details.",
-                                    "12 h shows the last hours, and the night for sleep and HRV. Anything with one value per day stays on the week. Pinch to zoom out to months, hold to read values. Tap an event for details."
-                                ))
-                                .font(.caption2)
-                                .foregroundStyle(Theme.textSecondary)
-                                .multilineTextAlignment(.center)
-                                .padding(.horizontal, 24)
+        TabPage {
+            if model.hasData, let group {
+                LazyVStack(spacing: 14) {
+                    ForEach(Self.metrics) { metric in
+                        let content = ChartContentCache.shared.content(metric, model: model)
+                        if !content.isEmpty {
+                            SectionCard(metric.title(model.language)) {
+                                MetricChart(metric: metric, viewport: group.viewport(for: metric))
+                            } accessory: {
+                                if metric.rhythm != .daily { ZoomLevelPicker(viewport: group.intraday, onShow: group.show, compact: true) }
                             }
-                            .padding(.horizontal, 16)
-                            .padding(.bottom, 24)
                         }
                     }
-                } else {
-                    EmptyDataHint(text: model.loc("Keine Daten vorhanden.", "No data available."))
-                        .padding(16)
+                    EventImpactCard()
+                    journalInsightsCard
+                    Text(model.loc(
+                        "12 h und Woche gelten für alle Diagramme mit diesem Schalter; Schlaf und HRV zeigen bei 12 h die Nacht. Zwei Finger zoomen bis auf Monate, Halten liest ab. Termine antippen für Details.",
+                        "12 h and Week apply to every chart with that switch; sleep and HRV show the night at 12 h. Pinch to zoom out to months, hold to read values. Tap an event for details."
+                    ))
+                    .font(.caption2)
+                    .foregroundStyle(Theme.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 24)
                 }
+            } else if !model.hasData {
+                EmptyDataHint(text: model.loc("Keine Daten vorhanden.", "No data available."))
             }
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) { CalendarToggle() }
-            }
-            .onAppear(perform: prepare)
-            .onChange(of: model.chartRevision) { prepare() }
         }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) { CalendarToggle() }
+        }
+        .onAppear(perform: prepare)
+        .onChange(of: model.chartRevision) { prepare() }
     }
 
     private func prepare() {

@@ -221,25 +221,20 @@ struct TrainingView: View {
     var body: some View {
         let overview = TrainingAnalyzer.overview(log.data, today: DayKey.today(), language: model.language)
         ScrollViewReader { scroll in
-            ScrollView {
-                VStack(spacing: 14) {
-                    if log.isUnreadable {
-                        SectionCard {
-                            Text(model.loc("Das Trainingstagebuch lässt sich nicht lesen. Pulse schreibt nichts hinein, damit nichts verloren geht.", "The training log cannot be read. Pulse writes nothing to it so nothing gets lost."))
-                                .font(.footnote).foregroundStyle(Theme.textPrimary)
-                        }
-                    }
-                    badges(overview).id("top")
-                    content(overview) { key in
-                        pick = .exercise(key)
-                        withAnimation(.snappy) { scroll.scrollTo("top", anchor: .top) }
+            TabPage {
+                if log.isUnreadable {
+                    SectionCard {
+                        Text(model.loc("Das Trainingstagebuch lässt sich nicht lesen. Pulse schreibt nichts hinein, damit nichts verloren geht.", "The training log cannot be read. Pulse writes nothing to it so nothing gets lost."))
+                            .font(.footnote).foregroundStyle(Theme.textPrimary)
                     }
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
+                badges(overview).id("top")
+                content(overview) { key in
+                    pick = .exercise(key)
+                    withAnimation(.snappy) { scroll.scrollTo("top", anchor: .top) }
+                }
             }
         }
-        .background(Theme.bg.ignoresSafeArea())
         .navigationTitle("Fitness")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {

@@ -2,22 +2,98 @@ import SwiftUI
 
 // MARK: - Karten
 
-struct SectionCard<Content: View>: View {
+/// Gemeinsamer Rahmen aller Tab-Seiten: gleiche Ränder und Abstände unter dem
+/// großen Titel. Die Karte hat ihren eigenen Aufbau.
+struct TabPage<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 14) { content }
+                .padding(.horizontal, 16)
+                .padding(.top, 4)
+                .padding(.bottom, 24)
+        }
+        .background(Theme.bg.ignoresSafeArea())
+    }
+}
+
+/// Abstände für schwebende Elemente. Zugeklappt hat das iPhone Duo oben keinen
+/// und unten nur einen kleinen sicheren Bereich, weil Uhr und Leisten rechts
+/// stehen; dort gilt derselbe Abstand zum Rand wie für die Leisten.
+enum FloatingEdge {
+    private static let railGap: CGFloat = 24
+
+    static func top(_ inset: CGFloat) -> CGFloat { max(4, railGap - inset) }
+    static func bottom(_ inset: CGFloat) -> CGFloat { inset < 50 ? railGap - inset : 8 }
+}
+
+/// Umschalter mit gleich breiten Feldern für schwebende Glasflächen.
+struct GlassSwitch<Option: Hashable>: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let label: String
+    let options: [Option]
+    @Binding var selection: Option
+    let title: (Option) -> String
+    @Namespace private var namespace
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(options, id: \.self) { item in
+                let isSelected = item == selection
+                Button {
+                    withAnimation(reduceMotion ? nil : .smooth(duration: 0.3)) { selection = item }
+                } label: {
+                    Text(title(item))
+                        .font(.subheadline.weight(isSelected ? .semibold : .medium))
+                        .foregroundStyle(isSelected ? Theme.textPrimary : Theme.textSecondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .frame(maxWidth: .infinity, minHeight: 36)
+                        .background {
+                            if isSelected {
+                                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                    .fill(Theme.textPrimary.opacity(0.13))
+                                    .matchedGeometryEffect(id: "selection", in: namespace)
+                            }
+                        }
+                        // Nach unten etwas mehr Fläche: 44 pt zum Tippen.
+                        .contentShape(Rectangle().inset(by: -4))
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(label)
+    }
+}
+
+struct SectionCard<Content: View, Accessory: View>: View {
     let title: String?
     let content: Content
+    let accessory: Accessory
 
-    init(_ title: String? = nil, @ViewBuilder content: () -> Content) {
+    /// `accessory` steht rechts neben dem Titel, z. B. der Umschalter 12 h / Woche.
+    init(_ title: String?, @ViewBuilder content: () -> Content, @ViewBuilder accessory: () -> Accessory) {
         self.title = title
         self.content = content()
+        self.accessory = accessory()
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             if let title {
-                Text(title.uppercased())
-                    .font(.system(.caption, design: .rounded).weight(.semibold))
-                    .kerning(1.1)
-                    .foregroundStyle(Theme.textSecondary)
+                HStack(spacing: 12) {
+                    Text(title.uppercased())
+                        .font(.system(.caption, design: .rounded).weight(.semibold))
+                        .kerning(1.1)
+                        .foregroundStyle(Theme.textSecondary)
+                    if Accessory.self != EmptyView.self {
+                        Spacer(minLength: 0)
+                        accessory
+                    }
+                }
             }
             content
         }
@@ -28,6 +104,12 @@ struct SectionCard<Content: View>: View {
                 .fill(Theme.card)
                 .strokeBorder(Theme.stroke, lineWidth: 0.5)
         )
+    }
+}
+
+extension SectionCard where Accessory == EmptyView {
+    init(_ title: String? = nil, @ViewBuilder content: () -> Content) {
+        self.init(title, content: content, accessory: { EmptyView() })
     }
 }
 

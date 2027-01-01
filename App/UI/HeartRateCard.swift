@@ -9,9 +9,10 @@ struct HeartRateCard: View {
     var body: some View {
         SectionCard(model.loc("Herzfrequenz", "Heart rate")) {
             if let viewport {
-                ZoomLevelPicker(viewport: viewport)
                 MetricChart(metric: .heartRate, viewport: viewport, height: 200)
             }
+        } accessory: {
+            if let viewport { ZoomLevelPicker(viewport: viewport, compact: true) }
         }
         .onAppear { if viewport == nil { place() } }
         .onChange(of: model.selectedDayKey) { place() }

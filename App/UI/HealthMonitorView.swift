@@ -5,32 +5,22 @@ struct HealthMonitorView: View {
     @State private var group: ZoomGroup?
 
     var body: some View {
-        Group {
-            ZStack {
-                Theme.bg.ignoresSafeArea()
-                ScrollView {
-                    VStack(spacing: 14) {
-                        Text(model.loc("Nächtliche Messwerte im Vergleich zu deinem persönlichen 30-Tage-Baseline-Band (± 1,65 SD). Werte außerhalb können viele Gründe haben, zum Beispiel Alkohol, wenig Schlaf oder hartes Training.", "Overnight measurements compared to your personal 30-day baseline band (± 1.65 SD). Values outside it can have many reasons, such as alcohol, little sleep or hard training."))
-                            .font(.footnote)
-                            .foregroundStyle(Theme.textSecondary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
+        TabPage {
+            Text(model.loc("Nächtliche Messwerte im Vergleich zu deinem persönlichen 30-Tage-Baseline-Band (± 1,65 SD). Werte außerhalb können viele Gründe haben, zum Beispiel Alkohol, wenig Schlaf oder hartes Training.", "Overnight measurements compared to your personal 30-day baseline band (± 1.65 SD). Values outside it can have many reasons, such as alcohol, little sleep or hard training."))
+                .font(.footnote)
+                .foregroundStyle(Theme.textSecondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
 
-                        if model.hasData {
-                            if let group { ZoomLevelPicker(viewport: group.intraday, onShow: group.show) }
-                            ForEach(model.healthStatuses, id: \.kind) { status in
-                                metricCard(status)
-                            }
-                        } else {
-                            EmptyDataHint(text: model.loc("Keine Daten vorhanden.", "No data available."))
-                        }
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 24)
+            if model.hasData {
+                ForEach(model.healthStatuses, id: \.kind) { status in
+                    metricCard(status)
                 }
+            } else {
+                EmptyDataHint(text: model.loc("Keine Daten vorhanden.", "No data available."))
             }
-            .onAppear {
-                if let group { group.update(model: model) } else { group = ZoomGroup(model: model) }
-            }
+        }
+        .onAppear {
+            if let group { group.update(model: model) } else { group = ZoomGroup(model: model) }
         }
     }
 
@@ -72,6 +62,8 @@ struct HealthMonitorView: View {
                     MetricChart(metric: status.kind.chartMetric, viewport: group.viewport(for: status.kind.chartMetric), height: 130, showsEvents: false, compactReadout: true)
                 }
             }
+        } accessory: {
+            if let group, status.kind.chartMetric.rhythm != .daily { ZoomLevelPicker(viewport: group.intraday, onShow: group.show, compact: true) }
         }
     }
 }

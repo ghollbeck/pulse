@@ -38,32 +38,31 @@ struct DietView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 14) {
-                    dayPicker
-                    if log.isUnreadable {
-                        SectionCard {
-                            Text(model.loc("Das Ernährungstagebuch lässt sich nicht lesen. Pulse schreibt nichts hinein, damit nichts verloren geht.", "The food log cannot be read. Pulse writes nothing to it so nothing gets lost."))
-                                .font(.footnote).foregroundStyle(Theme.textPrimary)
-                        }
-                    } else {
-                        SectionCard { DietSummary(total: log.data.total(on: day), goals: model.dietTargets) }
-                        addButton
-                        meals
-                        if !log.data.entries.isEmpty { DietHistoryCard() }
+            TabPage {
+                if log.isUnreadable {
+                    SectionCard {
+                        Text(model.loc("Das Ernährungstagebuch lässt sich nicht lesen. Pulse schreibt nichts hinein, damit nichts verloren geht.", "The food log cannot be read. Pulse writes nothing to it so nothing gets lost."))
+                            .font(.footnote).foregroundStyle(Theme.textPrimary)
                     }
+                } else {
+                    days
+                    SectionCard(Fmt.dayTitle(day)) { DietSummary(total: log.data.total(on: day), goals: model.dietTargets) }
+                    meals
+                    if !log.data.entries.isEmpty { DietHistoryCard() }
                 }
-                .padding(.horizontal, 16)
-                .padding(.bottom, 24)
             }
-            .background(Theme.bg.ignoresSafeArea())
             .navigationTitle(model.loc("Ernährung", "Diet"))
-            .navigationBarTitleDisplayMode(.inline)
+            .navigationBarTitleDisplayMode(.large)
             .coachEntry()
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showGoals = true } label: { Image(systemName: "target") }
                         .accessibilityLabel(model.loc("Tagesziele", "Daily goals"))
+                        .disabled(log.isUnreadable)
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { isAdding = true } label: { Image(systemName: "plus") }
+                        .accessibilityLabel(model.loc("Essen hinzufügen", "Add food"))
                         .disabled(log.isUnreadable)
                 }
             }
@@ -77,60 +76,49 @@ struct DietView: View {
         }
     }
 
-    private var dayPicker: some View {
-        HStack {
-            step(-1, "chevron.left", model.loc("Vorheriger Tag", "Previous day"))
-            Spacer()
-            Text(Fmt.dayTitle(day)).font(.headline).foregroundStyle(Theme.textPrimary)
-            Spacer()
-            step(1, "chevron.right", model.loc("Nächster Tag", "Next day")).disabled(day >= DayKey.today())
-        }
+    /// Dieselbe Tagesleiste wie auf Heute; der Punkt heißt hier: etwas eingetragen.
+    private var days: some View {
+        let logged = Set(log.data.entries.map(\.day))
+        return DayChipRow(
+            selection: Binding(get: { day }, set: { key in
+                day = key
+                followsToday = key == DayKey.today()
+            }),
+            first: logged.min()
+        ) { logged.contains($0) ? Nutrient.calories.color : nil }
     }
 
-    private func step(_ days: Int, _ symbol: String, _ label: String) -> some View {
-        Button {
-            day = DayKey.addDays(day, days)
-            followsToday = day == DayKey.today()
-        } label: {
-            Image(systemName: symbol).font(.subheadline.weight(.semibold)).frame(width: 44, height: 44).contentShape(Rectangle())
-        }
-        .tint(Theme.textPrimary)
-        .accessibilityLabel(label)
-    }
-
-    private var addButton: some View {
-        Button { isAdding = true } label: {
-            Label(model.loc("Essen hinzufügen", "Add food"), systemImage: "plus")
-                .font(.subheadline.weight(.semibold))
-                .frame(maxWidth: .infinity, minHeight: 48)
-                .foregroundStyle(Theme.bg)
-                .background(Capsule().fill(Theme.textPrimary))
-        }
-        .buttonStyle(.plain)
-    }
-
-    @ViewBuilder
     private var meals: some View {
         let entries = log.data.entries(on: day)
-        if entries.isEmpty {
-            Text(model.loc("Noch nichts eingetragen. Du kannst es auch dem Coach sagen: „Zwei Eier und ein Vollkornbrot“.", "Nothing logged yet. You can also tell the coach: “Two eggs and a slice of wholegrain bread”."))
-                .font(.footnote).foregroundStyle(Theme.textSecondary)
-                .multilineTextAlignment(.center).padding(.horizontal, 24).padding(.vertical, 8)
-        } else {
-            SectionCard {
-                VStack(spacing: 0) {
-                    ForEach(entries) { entry in
-                        Button { editing = entry } label: { FoodRow(entry: entry) }
-                            .buttonStyle(.plain)
-                            .contextMenu {
-                                Button(model.loc("Löschen", "Delete"), systemImage: "trash", role: .destructive) {
-                                    try? log.change { data in data.entries.removeAll { $0.id == entry.id } }
-                                }
-                            }
-                        if entry.id != entries.last?.id { Divider().overlay(Theme.stroke) }
-                    }
+        return SectionCard(model.loc("Mahlzeiten", "Meals")) {
+            VStack(alignment: .leading, spacing: 0) {
+                if entries.isEmpty {
+                    Text(model.loc("Noch nichts eingetragen. Du kannst es auch dem Coach sagen: „Zwei Eier und ein Vollkornbrot“.", "Nothing logged yet. You can also tell the coach: “Two eggs and a slice of wholegrain bread”."))
+                        .font(.footnote).foregroundStyle(Theme.textSecondary)
+                        .padding(.bottom, 10)
                 }
+                ForEach(entries) { entry in
+                    Button { editing = entry } label: { FoodRow(entry: entry) }
+                        .buttonStyle(.plain)
+                        .contextMenu {
+                            Button(model.loc("Löschen", "Delete"), systemImage: "trash", role: .destructive) {
+                                try? log.change { data in data.entries.removeAll { $0.id == entry.id } }
+                            }
+                        }
+                    Divider().overlay(Theme.stroke)
+                }
+                Button { isAdding = true } label: {
+                    Label(model.loc("Essen hinzufügen", "Add food"), systemImage: "plus")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Theme.textPrimary)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
             }
+            // Die äußeren Zeilen bringen eigenen Abstand mit.
+            .padding(.top, entries.isEmpty ? 0 : -10)
+            .padding(.bottom, -10)
         }
     }
 }
@@ -237,12 +225,12 @@ private struct DietHistoryCard: View {
     var body: some View {
         SectionCard(model.loc("Verlauf", "History")) {
             VStack(alignment: .leading, spacing: 14) {
-                Picker(model.loc("Wert", "Value"), selection: $nutrient) {
-                    ForEach(Nutrient.allCases) { Text($0.label(model.language)).tag($0) }
+                BadgeRow {
+                    ForEach(Nutrient.allCases) { item in
+                        MeasureChip(text: item.label(model.language), active: item == nutrient) { nutrient = item }
+                    }
                 }
-                .pickerStyle(.segmented)
                 if let viewport {
-                    ZoomLevelPicker(viewport: viewport)
                     ZoomChart(content: content, viewport: viewport, height: 170, accessibilityName: nutrient.label(model.language))
                         .id(nutrient)
                 }
@@ -251,6 +239,8 @@ private struct DietHistoryCard: View {
                     .font(.caption)
                     .foregroundStyle(Theme.textSecondary)
             }
+        } accessory: {
+            if let viewport { ZoomLevelPicker(viewport: viewport, compact: true) }
         }
         .onAppear {
             let bounds = ZoomViewport.bounds(from: DietLog.shared.data.entries.map(\.day).min())

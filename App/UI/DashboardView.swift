@@ -69,27 +69,23 @@ struct DashboardView: View {
     }
 
     private var content: some View {
-        ScrollView {
-            VStack(spacing: 14) {
-                DayChips()
+        TabPage {
+            DayChips()
 
-                if model.syncing {
-                    syncBanner
-                }
-                if let error = model.lastError, !model.syncing {
-                    errorBanner(error)
-                }
-                if let alert = model.healthAlert {
-                    alertBanner(alert)
-                }
-
-                ForEach(model.visibleModules) { module in
-                    moduleView(module)
-                }
-                footer
+            if model.syncing {
+                syncBanner
             }
-            .padding(.horizontal, 16)
-            .padding(.bottom, 24)
+            if let error = model.lastError, !model.syncing {
+                errorBanner(error)
+            }
+            if let alert = model.healthAlert {
+                alertBanner(alert)
+            }
+
+            ForEach(model.visibleModules) { module in
+                moduleView(module)
+            }
+            footer
         }
         .refreshable {
             if model.isConnected {
@@ -498,32 +494,47 @@ struct DashboardView: View {
 struct DayChips: View {
     @Environment(AppModel.self) private var model
 
+    var body: some View {
+        @Bindable var model = model
+        DayChipRow(selection: $model.selectedDayKey) { key in
+            model.recovery(for: key).map { Theme.recoveryColor(score: $0.score) }
+        }
+    }
+}
+
+/// Tage zum Antippen, der Punkt sagt etwas über den Tag.
+struct DayChipRow: View {
+    @Binding var selection: String
+    /// Frühester Tag; mindestens drei Wochen sind immer da.
+    var first: String?
+    let dot: (String) -> Color?
+
     private var keys: [String] {
         let today = DayKey.today()
-        return DayKey.keys(from: DayKey.addDays(today, -20), to: today)
+        let start = DayKey.addDays(today, -20)
+        return DayKey.keys(from: min(first ?? start, start), to: today)
     }
 
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
+                LazyHStack(spacing: 8) {
                     ForEach(keys, id: \.self) { key in
                         chip(key).id(key)
                     }
                 }
-                .padding(.vertical, 2)
             }
+            .frame(height: 64)
             .onAppear {
-                proxy.scrollTo(model.selectedDayKey, anchor: .trailing)
+                proxy.scrollTo(selection, anchor: .trailing)
             }
         }
     }
 
     private func chip(_ key: String) -> some View {
-        let isSelected = key == model.selectedDayKey
-        let score = model.recovery(for: key)?.score
+        let isSelected = key == selection
         return Button {
-            model.selectedDayKey = key
+            selection = key
         } label: {
             VStack(spacing: 5) {
                 Text(Fmt.weekdayLetter(key))
@@ -533,7 +544,7 @@ struct DayChips: View {
                     .font(.system(.subheadline, design: .rounded).weight(.semibold))
                     .foregroundStyle(Theme.textPrimary)
                 Circle()
-                    .fill(score.map { Theme.recoveryColor(score: $0) } ?? Theme.stroke)
+                    .fill(dot(key) ?? Theme.stroke)
                     .frame(width: 6, height: 6)
             }
             .frame(width: 42, height: 64)
