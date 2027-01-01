@@ -238,8 +238,18 @@ struct MetricContentBuilder {
         }
         return ZoomChartContent(
             series: [bars, line], domain: .fitted(minimum: 6, floor: 0), axisFormat: { "\(Int($0.rounded())) h" },
-            spans: spans, spansAsLanes: true, spanLimit: Self.nightLimit
+            spans: spans, spansAsLanes: true, stageName: stageName, spanLimit: Self.nightLimit
         )
+    }
+
+    private func stageName(_ stage: SleepStage) -> String {
+        switch stage {
+        case .awake: return model.loc("Wach", "Awake")
+        case .rem: return "REM"
+        case .light: return model.loc("Leicht", "Light")
+        case .deep: return model.loc("Tief", "Deep")
+        default: return ""
+        }
     }
 
     private static let nightLimit = 2.2 * ChartMath.day

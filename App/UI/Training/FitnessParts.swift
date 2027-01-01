@@ -99,7 +99,7 @@ extension FitnessMeasure {
         case .weeklyMinutes: return Fmt.hm(value) + " h"
         case .duration: return value >= 59.5 ? Fmt.hm(value) + " h" : TrainingFormat.duration(value >= 10 ? value.rounded() * 60 : value * 60)
         case .distance: return TrainingFormat.number(value / 1000, language, 1) + " km"
-        case .pace: return Fmt.hm(value / 60) + " /km"
+        case .pace: return Fmt.hm(value) + " /km"
         case .heartRate: return "\(Int(value.rounded())) bpm"
         case .strain: return TrainingFormat.number(value, language)
         case .oneRepMax, .weight: return TrainingFormat.number(value, language) + " kg"
@@ -114,7 +114,7 @@ extension FitnessMeasure {
         case .weeklyMinutes: return TrainingFormat.number(value / 60, language) + " h"
         case .duration: return TrainingFormat.number(value, language) + " min"
         case .distance: return TrainingFormat.number(value / 1000, language) + " km"
-        case .pace: return Fmt.hm(value / 60)
+        case .pace: return Fmt.hm(value)
         case .volume: return TrainingFormat.number(value / 1000, language) + " t"
         case .oneRepMax, .weight: return TrainingFormat.number(value, language) + " kg"
         default: return TrainingFormat.number(value, language)
@@ -195,7 +195,8 @@ struct FitnessCurveCard: View {
         return ZoomChartContent(
             series: [series],
             domain: .fitted(minimum: minimum, floor: measure.lowerIsBetter ? nil : 0),
-            axisFormat: { measure.axis($0 * sign, language) }
+            // Halbe Einheiten gibt es nicht.
+            axisFormat: { measure == .sessions && $0 != $0.rounded() ? "" : measure.axis($0 * sign, language) }
         )
     }
 }

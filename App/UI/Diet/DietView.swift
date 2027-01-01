@@ -246,7 +246,7 @@ private struct DietHistoryCard: View {
                     ZoomChart(content: content, viewport: viewport, height: 170, accessibilityName: nutrient.label(model.language))
                         .id(nutrient)
                 }
-                Text((nutrient.isLimit ? model.loc("Gestrichelt: Obergrenze ", "Dashed: daily limit ") : model.loc("Gestrichelt: Tagesziel ", "Dashed: daily goal "))
+                Text((nutrient.isLimit ? model.loc("Obergrenze am Tag: ", "Daily limit: ") : model.loc("Tagesziel: ", "Daily goal: "))
                     + nutrient.text(model.dietTargets[nutrient], model.language))
                     .font(.caption)
                     .foregroundStyle(Theme.textSecondary)

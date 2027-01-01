@@ -181,6 +181,8 @@ private struct ZoomPainter {
         let perPoint = window.span / Double(max(plot.width, 1))
         let ticks = ChartTicks.ticks(from: window.start, to: window.end, minSpacing: perPoint * 16)
         var labels: [CGFloat] = []
+        // Auf Wochenbreite steht der Name mitten im Tag, unter dessen Werten.
+        let middle = window.span > 3 * ChartMath.day && window.span < 16 * ChartMath.day ? x(window.start + ChartMath.day / 2) : 0
         for tick in ticks {
             let position = x(tick.x)
             let spacing = tick.spacing / perPoint
@@ -190,30 +192,51 @@ private struct ZoomPainter {
             path.addLine(to: CGPoint(x: position, y: plot.maxY))
             context.stroke(path, with: .color(Theme.stroke.opacity(line * (tick.kind == .hour ? 0.7 : 1))), lineWidth: tick.kind <= .month ? 1 : 0.6)
 
-            let distance = labels.map { abs($0 - position) }.min() ?? .infinity
+            let center = tick.kind == .hour ? position : position + middle
+            let distance = labels.map { abs($0 - center) }.min() ?? .infinity
             let alpha = ChartMath.smoothstep(spacing, tick.kind == .month ? 26 : 38, tick.kind == .month ? 36 : 58)
                 * ChartMath.smoothstep(Double(distance), tick.kind == .month ? 24 : 36, tick.kind == .month ? 32 : 50)
-                * ChartMath.smoothstep(Double(min(position, plot.width + 20 - position)), 4, 18)
+                * ChartMath.smoothstep(Double(min(center, plot.width + 20 - center)), 4, 18)
             guard alpha > 0.02 else { continue }
-            labels.append(position)
+            labels.append(center)
             let strong = tick.kind <= .month || (tick.kind == .day && window.span < 3 * ChartMath.day)
             context.draw(
-                Text(ZoomDates.label(tick))
+                Text(ZoomDates.label(tick, span: window.span))
                     .font(.system(size: 10, weight: strong ? .semibold : .regular).monospacedDigit())
                     .foregroundColor((strong ? Theme.textPrimary : Theme.textSecondary).opacity(alpha)),
-                at: CGPoint(x: position, y: plot.maxY + 11)
+                at: CGPoint(x: center, y: plot.maxY + 11)
             )
         }
     }
 
+    /// Nahe an einer Nacht stehen rechts die Schlafphasen statt Stunden.
+    private func drawStageAxis(_ context: inout GraphicsContext) -> Double {
+        guard content.spansAsLanes else { return 0 }
+        let alpha = ChartMath.weights([content.spanLimit], span: window.span)[0]
+        guard alpha > 0.02 else { return 0 }
+        let height = plot.height / CGFloat(Self.lanes.count)
+        for (index, stage) in Self.lanes.enumerated() {
+            context.draw(
+                Text(content.stageName(stage)).font(.system(size: 10)).foregroundColor(Theme.textSecondary.opacity(alpha)),
+                at: CGPoint(x: size.width, y: plot.minY + (CGFloat(index) + 0.5) * height),
+                anchor: .trailing
+            )
+        }
+        return alpha
+    }
+
+    private static let lanes: [SleepStage] = [.awake, .rem, .light, .deep]
+
     private func drawValueAxis(_ context: inout GraphicsContext) {
+        let visible = 1 - drawStageAxis(&context)
+        guard visible > 0.02 else { return }
         let range = upper - lower
         let perUnit = Double(plot.height) / range
         var drawn = Set<Int>()
         let steps = ChartMath.niceSteps(for: range)
         guard let finest = steps.last else { return }
         for step in steps {
-            let alpha = ChartMath.smoothstep(step * perUnit, 18, 24)
+            let alpha = ChartMath.smoothstep(step * perUnit, 18, 24) * visible
             guard alpha > 0.02 else { break }
             var value = (lower / step).rounded(.up) * step
             while value <= upper {
@@ -253,7 +276,7 @@ private struct ZoomPainter {
             let rect = CGRect(x: left, y: plot.minY, width: max(x(shade.x1) - left, 1), height: plot.height)
             context.fill(Path(rect), with: .color(shade.color.opacity(0.12 * alpha)))
         }
-        let lanes: [SleepStage] = [.awake, .rem, .light, .deep]
+        let lanes = Self.lanes
         let laneHeight = plot.height / CGFloat(lanes.count)
         for span in content.spans where span.x1 >= window.start && span.x0 <= window.end {
             let left = x(span.x0)
@@ -489,10 +512,11 @@ enum ZoomDates {
         return formatter
     }
 
-    nonisolated static func label(_ tick: ChartTick) -> String {
+    nonisolated static func label(_ tick: ChartTick, span: Double) -> String {
         MainActor.assumeIsolated {
             let date = Date(timeIntervalSinceReferenceDate: tick.x)
-            switch tick.kind {
+            // Aus der Nähe ist auch der Monatserste ein Tag: „Fr 1." statt „2027".
+            switch tick.kind < .week && span < 16 * ChartMath.day ? .day : tick.kind {
             case .year: return formatter("yyyy").string(from: date)
             case .month: return formatter("MMM").string(from: date)
             case .week, .day: return formatter("EEEd").string(from: date).replacingOccurrences(of: ",", with: "")
@@ -577,6 +601,7 @@ private struct ZoomReadout: View {
 
     private func caption(window: ChartWindow, selection: Double?, series: ZoomSeries?) -> String {
         guard let selection else {
+            if series?.isNight(for: window.span) == true { return ZoomDates.range(window) }
             let isSum = series?.isSum(for: window.span) ?? false
             return "\(isSum ? model.loc("Summe", "Total") : model.loc("Ø", "Avg")) · \(ZoomDates.range(window))"
         }
@@ -677,7 +702,7 @@ struct DailyRangeBar: View {
         let isWeek = ChartLevel.active([.week], span: viewport.settledWindow.span) != nil
         HStack {
             Text(isWeek
-                ? model.loc("Woche · für Monate mit zwei Fingern zusammenziehen", "Week · pinch in for months")
+                ? model.loc("Woche · für Monate mit zwei Fingern zusammenziehen", "Week · pinch to see months")
                 : ZoomDates.range(viewport.settledWindow))
                 .foregroundStyle(Theme.textSecondary)
                 .lineLimit(1)

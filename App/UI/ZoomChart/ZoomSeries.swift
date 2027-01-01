@@ -37,8 +37,15 @@ struct ZoomSeries: Identifiable {
         return lods[best]
     }
 
+    /// Die Reihe macht hier den Schlafphasen Platz und hat selbst keine Punkte.
+    func isNight(for span: Double) -> Bool { dominant(for: span)?.points.isEmpty ?? false }
+
     func average(in window: ChartWindow) -> Double? {
         guard let lod = dominant(for: window.span) else { return nil }
+        if lod.points.isEmpty {
+            // Dann gilt der Tageswert dieser Nacht; sie zählt zum Tag des Aufwachens.
+            return lods.first { $0.unit == .day }?.nearest(to: window.start + window.span / 2 + 3 * ChartMath.hour, tolerance: 0)?.mean
+        }
         let points = lod.points[lod.visible(from: window.start, to: window.end)]
             .filter { $0.x >= window.start && $0.x <= window.end }
         guard !points.isEmpty else { return nil }
@@ -111,6 +118,7 @@ struct ZoomChartContent {
     /// Schlafphasen, sichtbar bis zu dieser Fensterbreite
     var spans: [ZoomSpan] = []
     var spansAsLanes = false
+    var stageName: (SleepStage) -> String = { _ in "" }
     var shades: [ZoomShade] = []
     var spanLimit = 2.6 * ChartMath.day
     /// Gewohnter Bereich als ruhiges Band
