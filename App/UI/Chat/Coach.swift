@@ -502,14 +502,15 @@ extension AppModel {
         var snapshot = CoachSnapshot(
             days: store.days, recovery: recoveryResults, sleep: sleepAnalyses, strain: strainResults, ages: ageResults,
             journal: journalEntries.filter { !$0.value.isEmpty }, insights: journalInsights, bedtime: bedtimeTonight,
-            profile: .init(
+            // Im Demo-Modus geht ein festes Beispielprofil mit, nie das eigene.
+            profile: demoMode ? .sample : .init(
                 age: age, sex: sex, heightCm: heightCm, weightKg: weightKg,
                 maxHR: strainConfig.maxHR, maxHRIsManual: maxHROverride > 0, baseSleepNeedMinutes: baseSleepNeedMinutes
             ),
             language: language, isDemo: demoMode, lastSync: lastSyncAt
         )
         snapshot.vitals = vitals
-        if CalendarModel.shared.sharesWithCoach {
+        if CalendarModel.shared.sharesWithCoach, !demoMode {
             snapshot.events = CalendarModel.shared.visibleEvents
             snapshot.eventImpacts = CalendarModel.shared.impacts
         }

@@ -22,6 +22,8 @@ final class AppModel {
         static let sleepNeed = "calc.sleepNeedMinutes"
         static let age = "calc.age"
         static let sex = "calc.sex"
+        /// Das Geschlecht kam aus dem Google-Profil, nicht vom Nutzer.
+        static let sexFromGoogle = "calc.sexFromGoogle"
         static let heightCm = "profile.heightCm"
         static let weightKg = "profile.weightKg"
         static let maxHR = "calc.maxHROverride"
@@ -93,8 +95,15 @@ final class AppModel {
     var sex: BiologicalSex {
         didSet {
             defaults.set(sex.rawValue, forKey: Keys.sex)
+            defaults.removeObject(forKey: Keys.sexFromGoogle)
             recomputeAll()
         }
+    }
+
+    /// Daten aus dem Google-Profil enden mit der Verbindung; eigene Angaben bleiben.
+    private func forgetGoogleProfile() {
+        profileName = nil
+        if defaults.bool(forKey: Keys.sexFromGoogle) { sex = .unspecified }
     }
     /// Körpergröße in cm (Profil; fließt aktuell in keine Score-Berechnung ein).
     var heightCm: Double {
@@ -559,6 +568,7 @@ final class AppModel {
 
     func startDemo() {
         keepPulseForTracks() // echte Daten werden gleich ersetzt
+        forgetGoogleProfile()
         store.replaceAll(Self.demoDays())
         store.save()
         demoMode = true
@@ -661,6 +671,7 @@ final class AppModel {
         profileName = daily.profile?.displayName ?? profileName
         if sex == .unspecified, let profileSex = daily.profile?.sex, profileSex != .unspecified {
             sex = profileSex // löst recomputeAll() aus
+            defaults.set(true, forKey: Keys.sexFromGoogle)
         } else {
             recomputeAll()
         }
@@ -786,6 +797,7 @@ final class AppModel {
     func disconnect() {
         auth.disconnect()
         connectedAt = nil
+        forgetGoogleProfile()
         PulseNotifications.cancelTokenExpiry()
         BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Self.refreshTaskID)
     }
@@ -799,6 +811,11 @@ final class AppModel {
         Coach.shared.wipe()
         TrainingLog.shared.wipe()
         DietLog.shared.wipe()
+        age = 30
+        sex = .unspecified
+        heightCm = 175
+        weightKg = 75
+        maxHROverride = 0
         resetMetrics()
     }
 

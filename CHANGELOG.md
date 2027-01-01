@@ -18,6 +18,8 @@ All notable changes to this project are documented here. The format is based on
   German messages when the app runs in English.
 - **No AI training on health data**: before real data goes to the coach or a voice conversation, you
   confirm that OpenAI or Google may not use it to train models. Everyone is asked once more.
+- **Sex from your Google profile is forgotten** when you disconnect, start the demo or delete all
+  data. In demo mode the coach gets a sample profile. Delete all data also resets your body data.
 - **Energy Reserve** is the new name for what was called Body Battery, which is Garmin's brand name.
   Values, history and backup files stay the same.
 - A build can include a Google client ID, so people can sign in without their own Google project.

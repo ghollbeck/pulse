@@ -60,7 +60,7 @@ struct CoachConsentView: View {
                     .font(.title2.bold())
                     .accessibilityAddTraits(.isHeader)
                 Text(model.demoMode
-                    ? model.loc("Du bist im Demo-Modus: an OpenAI gehen erzeugte Beispieldaten, das Alter, Geschlecht, die Größe und das Gewicht aus deinem Profil und deine Nachrichten. Bevor echte Daten gesendet werden, fragt Pulse noch einmal.", "You are in demo mode: generated sample data, the age, sex, height and weight in your profile and your messages go to OpenAI. Pulse asks again before any real data is sent.")
+                    ? model.loc("Du bist im Demo-Modus: an OpenAI gehen erzeugte Beispieldaten mit einem Beispielprofil und deine Nachrichten. Bevor echte Daten gesendet werden, fragt Pulse noch einmal.", "You are in demo mode: generated sample data with a sample profile and your messages go to OpenAI. Pulse asks again before any real data is sent.")
                     : model.loc("Deine Gesundheitsdaten bleiben sonst auf deinem iPhone. Für Antworten müssen Gesundheitsdaten zu OpenAI, und das passiert nur mit deiner Zustimmung.", "Your health data otherwise stays on your iPhone. To answer you, some of it has to go to OpenAI, and that only happens with your consent."))
                     .foregroundStyle(Theme.textSecondary)
 

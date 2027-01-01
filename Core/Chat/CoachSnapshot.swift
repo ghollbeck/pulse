@@ -23,6 +23,12 @@ public struct CoachSnapshot: Sendable {
             self.maxHRIsManual = maxHRIsManual
             self.baseSleepNeedMinutes = baseSleepNeedMinutes
         }
+
+        /// Beispielprofil für den Demo-Modus.
+        public static let sample = Profile(
+            age: 30, sex: .unspecified, heightCm: 175, weightKg: 75,
+            maxHR: StrainConfig(age: 30).maxHR, maxHRIsManual: false, baseSleepNeedMinutes: 456
+        )
     }
 
     public var days: [String: DayRecord]
