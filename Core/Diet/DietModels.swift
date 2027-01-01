@@ -230,7 +230,7 @@ public enum DemoDiet {
             let plan = back == 0 ? Array(meals[0].prefix(5)) : meals[back % meals.count]
             for (time, id, grams) in plan {
                 guard let food = FoodCatalog.all.first(where: { $0.id == id }) else { continue }
-                entries.append(food.entry(grams: grams * (back % 3 == 1 ? 1.15 : 1), day: day, time: time, language: .en,
+                entries.append(food.entry(grams: grams * (back % 3 == 1 ? 1.15 : 1), day: day, time: time, language: PulseLanguage.current,
                                           loggedAt: (DayKey.date(from: day) ?? Date()).addingTimeInterval(12 * 3600)))
             }
         }
