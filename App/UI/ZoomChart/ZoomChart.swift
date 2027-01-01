@@ -194,8 +194,8 @@ private struct ZoomPainter {
 
             let center = tick.kind == .hour ? position : position + middle
             let distance = labels.map { abs($0 - center) }.min() ?? .infinity
-            let alpha = ChartMath.smoothstep(spacing, tick.kind == .month ? 26 : 38, tick.kind == .month ? 36 : 58)
-                * ChartMath.smoothstep(Double(distance), tick.kind == .month ? 24 : 36, tick.kind == .month ? 32 : 50)
+            let alpha = ChartMath.smoothstep(spacing, tick.kind == .month ? 26 : 30, tick.kind == .month ? 36 : 38)
+                * ChartMath.smoothstep(Double(distance), tick.kind == .month ? 24 : 30, tick.kind == .month ? 32 : 38)
                 * ChartMath.smoothstep(Double(min(center, plot.width + 20 - center)), 4, 18)
             guard alpha > 0.02 else { continue }
             labels.append(center)
